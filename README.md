@@ -23,11 +23,11 @@ _[Completar]_
 
 ### **0.3. Descripción breve del proyecto:**
 
-CorreduCloud da a una correduría de seguros una **visión única de cada cliente**, sea cual sea la aseguradora con la que tenga contratadas sus pólizas. Un back-end en Go recibe los ficheros **EIAC** (XML) que distribuye la plataforma **CIMA**. Los valida, los normaliza en un repositorio unificado (PostgreSQL) y **publica la información en Nextcloud**: fichas de cliente, pólizas, recibos y siniestros como documentos etiquetados; contactos en la libreta de direcciones; y vencimientos en el calendario. Nextcloud es la interfaz de trabajo diaria y el gestor documental de la correduría.
+CorreduCloud da a una correduría de seguros una **visión única de cada cliente**, sea cual sea la aseguradora con la que tenga contratadas sus pólizas. Un back-end en Go recibe los ficheros **EIAC** (XML) que distribuye la plataforma **CIMA** (https://www.cimaseg.es/wp-content/uploads/2026/10/209_IAC_ESP_DOC_DOCS-ESTANDAR-EIAC-V07-1_V06.pdf). Los valida, los normaliza en un repositorio unificado (PostgreSQL) y **publica la información en Nextcloud**: fichas de cliente, pólizas, recibos y siniestros como documentos etiquetados; contactos en la libreta de direcciones; y vencimientos en el calendario. Nextcloud es la interfaz de trabajo diaria y el gestor documental de la correduría.
 
 ### **0.4. URL del proyecto:**
 
-_[Completar: p. ej. `https://cloud.correducloud.example` (instancia Nextcloud) y `https://api.correducloud.example` (back-end)]_
+Pendiente de Generar el MPV
 
 ### 0.5. URL o archivo comprimido del repositorio
 
