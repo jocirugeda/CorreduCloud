@@ -31,7 +31,7 @@ Pendiente de Generar el MPV
 
 ### 0.5. URL o archivo comprimido del repositorio
 
-_[Completar: URL del repositorio GitHub]_
+https://github.com/jocirugeda/CorreduCloud
 
 ---
 
