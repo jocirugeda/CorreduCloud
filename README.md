@@ -15,7 +15,7 @@
 
 ### **0.1. Tu nombre completo:**
 
-_[Completar]_
+Javier Ortega Cirugeda 
 
 ### **0.2. Nombre del proyecto:**
 
@@ -27,7 +27,7 @@ CorreduCloud da a una correduría de seguros una **visión única de cada client
 
 ### **0.4. URL del proyecto:**
 
-Pendiente de Generar el MPV
+**Pendiente de Generar el MPV**
 
 ### 0.5. URL o archivo comprimido del repositorio
 
