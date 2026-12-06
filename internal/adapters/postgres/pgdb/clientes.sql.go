@@ -12,6 +12,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearContactoPrincipal = `-- name: ClearContactoPrincipal :exec
+UPDATE contacto_cliente
+SET principal = false
+WHERE cliente_id = $1 AND tipo = $2 AND principal AND valor <> $3
+`
+
+type ClearContactoPrincipalParams struct {
+	ClienteID uuid.UUID
+	Tipo      string
+	Valor     string
+}
+
+// Desmarca el principal anterior de un tipo antes de guardar uno nuevo con
+// principal = true (índice contacto_cliente_principal_uk). Regla: el contacto
+// principal es el que consta cuando el cliente actúa como tomador.
+func (q *Queries) ClearContactoPrincipal(ctx context.Context, arg ClearContactoPrincipalParams) error {
+	_, err := q.db.Exec(ctx, clearContactoPrincipal, arg.ClienteID, arg.Tipo, arg.Valor)
+	return err
+}
+
 const fusionarCliente = `-- name: FusionarCliente :exec
 UPDATE cliente
 SET fusionado_en = $1
@@ -304,8 +324,9 @@ type UpsertClienteRow struct {
 }
 
 // Alta o actualización idempotente por documento normalizado. Los datos que
-// llegan vacíos no borran los que ya había. La decisión de sobrescribir el
-// nombre cuando difiere mucho corresponde al servicio de unificación.
+// llegan vacíos no borran los que ya había. Si el nombre que llega es muy
+// distinto del guardado (domain.NombreMuyDistinto), el servicio de ingesta
+// pasa el nombre guardado y registra un aviso NOMBRE_DISCREPANTE (HU2).
 func (q *Queries) UpsertCliente(ctx context.Context, arg UpsertClienteParams) (UpsertClienteRow, error) {
 	row := q.db.QueryRow(ctx, upsertCliente,
 		arg.TipoDocumento,
@@ -340,7 +361,8 @@ const upsertContactoCliente = `-- name: UpsertContactoCliente :one
 INSERT INTO contacto_cliente (cliente_id, tipo, valor, principal, origen_fichero_id)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (cliente_id, tipo, valor) DO UPDATE
-    SET origen_fichero_id = COALESCE(EXCLUDED.origen_fichero_id, contacto_cliente.origen_fichero_id)
+    SET principal         = contacto_cliente.principal OR EXCLUDED.principal,
+        origen_fichero_id = COALESCE(EXCLUDED.origen_fichero_id, contacto_cliente.origen_fichero_id)
 RETURNING id, cliente_id, tipo, valor, principal, origen_fichero_id
 `
 
@@ -352,6 +374,8 @@ type UpsertContactoClienteParams struct {
 	OrigenFicheroID uuid.NullUUID
 }
 
+// Un contacto que llega como principal lo pasa a ser; uno que llega sin
+// marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
 func (q *Queries) UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (ContactoCliente, error) {
 	row := q.db.QueryRow(ctx, upsertContactoCliente,
 		arg.ClienteID,

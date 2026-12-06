@@ -36,11 +36,14 @@ const (
 )
 
 // Poliza es un contrato con una compañía. Se identifica por la clave natural
-// (CompaniaDGS, NumeroPoliza); los identificadores internos los asigna el repositorio.
+// (CompaniaDGS, NumeroPoliza, Certificado); los identificadores internos los
+// asigna el repositorio. Certificado distingue los certificados (aplicaciones)
+// de una misma póliza colectiva, que comparten número; vacío en las individuales.
 type Poliza struct {
 	CompaniaDGS       string       `json:"companiaDGS"`
 	RamoCodigo        string       `json:"ramoCodigo"`
 	NumeroPoliza      string       `json:"numeroPoliza"`
+	Certificado       string       `json:"certificado,omitempty"`
 	Estado            EstadoPoliza `json:"estado"`
 	FechaEfecto       time.Time    `json:"fechaEfecto"`
 	FechaVencimiento  *time.Time   `json:"fechaVencimiento,omitempty"`

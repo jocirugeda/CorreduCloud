@@ -24,7 +24,7 @@ func (q *Queries) DeleteIntervinientesPoliza(ctx context.Context, polizaID uuid.
 }
 
 const getPoliza = `-- name: GetPoliza :one
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en FROM poliza
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
 WHERE id = $1
 `
 
@@ -46,22 +46,24 @@ func (q *Queries) GetPoliza(ctx context.Context, id uuid.UUID) (Poliza, error) {
 		&i.NcCarpetaPath,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.Certificado,
 	)
 	return i, err
 }
 
 const getPolizaByNumero = `-- name: GetPolizaByNumero :one
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en FROM poliza
-WHERE compania_id = $1 AND numero_poliza = $2
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
+WHERE compania_id = $1 AND numero_poliza = $2 AND certificado = $3
 `
 
 type GetPolizaByNumeroParams struct {
 	CompaniaID   uuid.UUID
 	NumeroPoliza string
+	Certificado  string
 }
 
 func (q *Queries) GetPolizaByNumero(ctx context.Context, arg GetPolizaByNumeroParams) (Poliza, error) {
-	row := q.db.QueryRow(ctx, getPolizaByNumero, arg.CompaniaID, arg.NumeroPoliza)
+	row := q.db.QueryRow(ctx, getPolizaByNumero, arg.CompaniaID, arg.NumeroPoliza, arg.Certificado)
 	var i Poliza
 	err := row.Scan(
 		&i.ID,
@@ -78,6 +80,7 @@ func (q *Queries) GetPolizaByNumero(ctx context.Context, arg GetPolizaByNumeroPa
 		&i.NcCarpetaPath,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.Certificado,
 	)
 	return i, err
 }
@@ -150,7 +153,7 @@ func (q *Queries) ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID)
 }
 
 const listPolizasCliente = `-- name: ListPolizasCliente :many
-SELECT p.id, p.numero_poliza, p.estado, p.fecha_efecto, p.fecha_vencimiento,
+SELECT p.id, p.numero_poliza, p.certificado, p.estado, p.fecha_efecto, p.fecha_vencimiento,
        p.prima_total, p.nc_carpeta_path,
        c.nombre AS compania, r.nombre AS ramo, pi.rol
 FROM poliza_interviniente pi
@@ -164,6 +167,7 @@ ORDER BY p.estado, p.fecha_vencimiento NULLS LAST, c.nombre
 type ListPolizasClienteRow struct {
 	ID               uuid.UUID
 	NumeroPoliza     string
+	Certificado      string
 	Estado           string
 	FechaEfecto      pgtype.Date
 	FechaVencimiento pgtype.Date
@@ -187,6 +191,7 @@ func (q *Queries) ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) (
 		if err := rows.Scan(
 			&i.ID,
 			&i.NumeroPoliza,
+			&i.Certificado,
 			&i.Estado,
 			&i.FechaEfecto,
 			&i.FechaVencimiento,
@@ -207,7 +212,7 @@ func (q *Queries) ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) (
 }
 
 const listVencimientos = `-- name: ListVencimientos :many
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en FROM poliza
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
 WHERE estado = 'VIGENTE'
   AND fecha_vencimiento BETWEEN $1 AND $2
 ORDER BY fecha_vencimiento
@@ -244,6 +249,7 @@ func (q *Queries) ListVencimientos(ctx context.Context, arg ListVencimientosPara
 			&i.NcCarpetaPath,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
+			&i.Certificado,
 		); err != nil {
 			return nil, err
 		}
@@ -290,10 +296,10 @@ func (q *Queries) UpsertInterviniente(ctx context.Context, arg UpsertIntervinien
 
 const upsertPoliza = `-- name: UpsertPoliza :one
 INSERT INTO poliza (
-    compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento,
-    forma_pago, prima_total, producto, descripcion_riesgo
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT (compania_id, numero_poliza) DO UPDATE
+    compania_id, ramo_id, numero_poliza, certificado, estado, fecha_efecto,
+    fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (compania_id, numero_poliza, certificado) DO UPDATE
     SET ramo_id            = EXCLUDED.ramo_id,
         estado             = EXCLUDED.estado,
         fecha_efecto       = EXCLUDED.fecha_efecto,
@@ -302,13 +308,14 @@ ON CONFLICT (compania_id, numero_poliza) DO UPDATE
         prima_total        = EXCLUDED.prima_total,
         producto           = EXCLUDED.producto,
         descripcion_riesgo = EXCLUDED.descripcion_riesgo
-RETURNING id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
+RETURNING id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertPolizaParams struct {
 	CompaniaID        uuid.UUID
 	RamoID            int16
 	NumeroPoliza      string
+	Certificado       string
 	Estado            string
 	FechaEfecto       pgtype.Date
 	FechaVencimiento  pgtype.Date
@@ -333,16 +340,19 @@ type UpsertPolizaRow struct {
 	NcCarpetaPath     pgtype.Text
 	CreadoEn          pgtype.Timestamptz
 	ActualizadoEn     pgtype.Timestamptz
+	Certificado       string
 	Insertado         bool
 }
 
-// Alta o actualización idempotente por (compania_id, numero_poliza).
+// Alta o actualización idempotente por (compania_id, numero_poliza, certificado).
+// certificado es ” en las pólizas individuales.
 // actualizado_en solo cambia si algún dato es distinto (trigger).
 func (q *Queries) UpsertPoliza(ctx context.Context, arg UpsertPolizaParams) (UpsertPolizaRow, error) {
 	row := q.db.QueryRow(ctx, upsertPoliza,
 		arg.CompaniaID,
 		arg.RamoID,
 		arg.NumeroPoliza,
+		arg.Certificado,
 		arg.Estado,
 		arg.FechaEfecto,
 		arg.FechaVencimiento,
@@ -367,6 +377,7 @@ func (q *Queries) UpsertPoliza(ctx context.Context, arg UpsertPolizaParams) (Ups
 		&i.NcCarpetaPath,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.Certificado,
 		&i.Insertado,
 	)
 	return i, err

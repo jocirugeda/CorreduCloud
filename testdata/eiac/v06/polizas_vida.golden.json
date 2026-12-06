@@ -29,7 +29,8 @@
             "contactos": [
               {
                 "tipo": "DIRECCION",
-                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP",
+                "principal": true
               }
             ]
           }

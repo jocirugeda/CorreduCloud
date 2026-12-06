@@ -76,6 +76,7 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 	}
 
 	fechas := m.base.Hijo("Fechas")
+	// La ficha muestra el efecto del periodo en curso, no FechaEfectoInicial.
 	efecto, _ := m.fecha(x.Fechas.FechaEfectoActual, fechas.Hijo("FechaEfectoActual"), true)
 	vencimiento, _ := m.fecha(x.Fechas.FechaVencimiento, fechas.Hijo("FechaVencimiento"), true)
 	if vencimiento != nil && vencimiento.Equal(eiac.FechaIndefinida) {
@@ -86,6 +87,7 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 		CompaniaDGS:       strings.TrimSpace(x.DatosPoliza.CodigoEntidad.CodigoDGS),
 		RamoCodigo:        strings.TrimSpace(x.DatosPoliza.DatosRamo.RamoDGS),
 		NumeroPoliza:      num,
+		Certificado:       strings.TrimSpace(x.DatosPoliza.IdAplicacion),
 		Estado:            estado,
 		FechaVencimiento:  vencimiento,
 		FormaPago:         m.formaPago(x.FraccionPago),
@@ -216,9 +218,14 @@ func (m *mapper) intervinientes(x *xmlPoliza) []domain.Interviniente {
 		dup := slices.ContainsFunc(res, func(i domain.Interviniente) bool {
 			return i.Rol == rol && i.Cliente.Documento == c.Documento
 		})
-		if !dup {
-			res = append(res, domain.Interviniente{Rol: rol, Cliente: *c})
+		if dup {
+			return
 		}
+		cli := *c
+		if rol == domain.RolTomador {
+			cli.Contactos = domain.MarcarPrincipales(cli.Contactos)
+		}
+		res = append(res, domain.Interviniente{Rol: rol, Cliente: cli})
 	}
 
 	add(domain.RolTomador, m.persona(x.Tomador, m.base.Hijo("Tomador"), true))

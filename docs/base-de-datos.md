@@ -9,8 +9,13 @@ El esquema se gestiona con migraciones de `golang-migrate` y el acceso desde Go 
 db/
 ├── migrations/
 │   ├── 000001_init.up.sql / .down.sql             # esquema inicial (CC-05)
-│   └── 000002_eiac_v06_claves.up.sql / .down.sql  # enumerados ampliados para EIAC V06 (CC-12)
-├── queries/        # 58 consultas para sqlc, agrupadas por área
+│   ├── 000002_eiac_v06_claves.up.sql / .down.sql  # enumerados ampliados para EIAC V06 (CC-12)
+│   ├── 000003_ramo_etiqueta_nc                    # etiqueta de Nextcloud de cada ramo
+│   ├── 000004_forma_pago_irregular                # FraccionPago EX → IRREGULAR
+│   ├── 000005_poliza_certificado                  # certificado en la clave de la póliza (colectivas)
+│   ├── 000006_fichero_eiac_mixto                  # tipo de mensaje MIXTO
+│   └── 000007_auditoria                           # tabla y trigger de auditoría (RGPD)
+├── queries/        # 63 consultas para sqlc, agrupadas por área
 └── seed/           # datos semilla idempotentes (ramos, compañías, etiquetas)
 ```
 
@@ -34,12 +39,12 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 | `compania` | `UNIQUE (codigo_dgs)`, `UNIQUE (cif)` |
 | `ramo` | `UNIQUE (codigo)`; `datos_salud` marca datos de categoría especial (RGPD art. 9) |
 | `etiqueta` | `UNIQUE (nombre)`, `UNIQUE (nc_tag_id)`; `categoria` ∈ COMPANIA, RAMO, ESTADO, ANIO, TIPO_DOC |
-| `fichero_eiac` | `UNIQUE (sha256)` (idempotencia de la ingesta); `sha256` validado como 64 hex en minúscula; `registros_ok <= registros_total` |
+| `fichero_eiac` | `UNIQUE (sha256)` (idempotencia de la ingesta); `tipo_mensaje` ∈ POLIZA, RECIBO, SINIESTRO, LIQUIDACION, MIXTO; `sha256` validado como 64 hex en minúscula; `registros_ok <= registros_total` |
 | `incidencia_ingesta` | `severidad` ∈ ERROR, AVISO; `xpath` para localizar el error en el XML |
 | `cliente` | `UNIQUE (documento)` normalizado (`^[0-9A-Z]+$`); `tipo_documento` ∈ NIF, NIE, CIF, PAS, OTR; `fusionado_en` autorreferencia (no puede apuntar a sí mismo) |
 | `contacto_cliente` | `UNIQUE (cliente_id, tipo, valor)`; como mucho un `principal` por cliente y tipo (índice único parcial) |
 | `comunicacion` | `canal` ∈ EMAIL, TELEFONO, TALK, CARTA; `sentido` ∈ ENTRANTE, SALIENTE |
-| `poliza` | `UNIQUE (compania_id, numero_poliza)`; `fecha_vencimiento >= fecha_efecto`; `forma_pago` ∈ ANUAL, SEMESTRAL, CUATRIMESTRAL, TRIMESTRAL, BIMESTRAL, MENSUAL, UNICA, IRREGULAR |
+| `poliza` | `UNIQUE (compania_id, numero_poliza, certificado)` (`certificado = ''` en las individuales); `fecha_vencimiento >= fecha_efecto`; `forma_pago` ∈ ANUAL, SEMESTRAL, CUATRIMESTRAL, TRIMESTRAL, BIMESTRAL, MENSUAL, UNICA, IRREGULAR |
 | `poliza_interviniente` | PK `(poliza_id, cliente_id, rol)`; `rol` ∈ TOMADOR, ASEGURADO, BENEFICIARIO, CONDUCTOR |
 | `movimiento_poliza` | Histórico inmutable; `datos_origen JSONB` con el fragmento EIAC normalizado |
 | `recibo` | `UNIQUE (poliza_id, numero_recibo)`; `prima_total >= 0` salvo `EXTORNO` |
@@ -48,6 +53,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 | `documento` | `UNIQUE (nc_file_id)`; `CHECK (num_nonnulls(cliente_id, poliza_id, siniestro_id) >= 1)` |
 | `documento_etiqueta` | PK `(documento_id, etiqueta_id)` |
 | `outbox` | Cola de publicación; `agregado_id` sin FK (referencia polimórfica) |
+| `auditoria` | Sin FK (el histórico sobrevive a los borrados); `accion` ∈ INSERT, UPDATE, DELETE; índices por `(tabla, registro_id)` y por `cliente_id` |
 
 ### Añadidos respecto al diagrama del README
 
@@ -74,17 +80,20 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 |---|---|
 | `catalogos.sql` | `GetCompaniaByCodigoDGS`, `ListCompaniasActivas`, `GetRamoByCodigo`, `ListRamos`, `ListEtiquetas`, `GetEtiquetaByNombre`, `UpsertEtiqueta`, `SetEtiquetaNCTagID` |
 | `ficheros.sql` | `InsertFicheroEIAC`, `GetFicheroEIAC`, `GetFicheroEIACBySHA256`, `UpdateFicheroEIACEstado`, `ListFicherosEIAC`, `InsertIncidenciaIngesta`, `ListIncidenciasByFichero` |
-| `clientes.sql` | `UpsertCliente`, `GetCliente`, `GetClienteByDocumento`, `SearchClientes`, `SetClienteNextcloud`, `FusionarCliente`, `UpsertContactoCliente`, `ListContactosCliente`, `InsertComunicacion`, `ListComunicacionesCliente` |
+| `clientes.sql` | `UpsertCliente`, `GetCliente`, `GetClienteByDocumento`, `SearchClientes`, `SetClienteNextcloud`, `FusionarCliente`, `ClearContactoPrincipal`, `UpsertContactoCliente`, `ListContactosCliente`, `InsertComunicacion`, `ListComunicacionesCliente` |
 | `polizas.sql` | `UpsertPoliza`, `GetPoliza`, `GetPolizaByNumero`, `SetPolizaNCCarpeta`, `UpsertInterviniente`, `DeleteIntervinientesPoliza`, `InsertMovimientoPoliza`, `ListMovimientosPoliza`, `ListPolizasCliente`, `ListVencimientos` |
 | `recibos.sql` | `UpsertRecibo`, `GetRecibo`, `SetReciboNCEvento`, `ListRecibosPoliza`, `ListRecibosPendientes`, `CountRecibosPendientesCliente` |
 | `siniestros.sql` | `UpsertSiniestro`, `GetSiniestro`, `SetSiniestroNCCarpeta`, `ListSiniestrosAbiertos`, `CountSiniestrosAbiertosCliente`, `InsertNotaSiniestro`, `ListNotasSiniestro` |
 | `documentos.sql` | `UpsertDocumento`, `GetDocumentoByNCFileID`, `ListDocumentosCliente`, `AddDocumentoEtiqueta`, `RemoveDocumentoEtiqueta`, `ListEtiquetasDocumento` |
 | `outbox.sql` | `EnqueueOutbox`, `ClaimOutbox`, `MarkOutboxPublicado`, `MarkOutboxFallido` |
+| `auditoria.sql` | `SetAutorAuditoria`, `ListAuditoriaRegistro`, `ListAuditoriaCliente`, `DeleteAuditoriaCliente` |
 
 Comportamientos a tener en cuenta:
 
 - **Upserts** (`INSERT … ON CONFLICT … DO UPDATE … RETURNING`): devuelven la fila y `insertado` (`xmax = 0`) para saber si fue alta o actualización.
-- **`UpsertCliente`**: los datos que llegan vacíos no borran los existentes (`COALESCE`). Decidir si se sobrescribe un nombre muy distinto es tarea del servicio de unificación.
+- **`UpsertCliente`**: los datos que llegan vacíos no borran los existentes (`COALESCE`). Si el nombre que llega es muy distinto del guardado (`domain.NombreMuyDistinto`), el servicio de ingesta pasa el nombre guardado y registra el aviso `NOMBRE_DISCREPANTE`.
+- **Contacto principal**: es el del tomador. Antes de guardar un contacto con `principal = true` se llama a `ClearContactoPrincipal` (índice único parcial); `UpsertContactoCliente` no quita la marca a un contacto que vuelve a llegar sin ella.
+- **Auditoría**: el trigger `auditar()` toma el autor de `correducloud.autor`; el repositorio lo fija al inicio de cada transacción con `SetAutorAuditoria` (`ingesta:<fichero>`, `usuario:<uid>`). Sin él, consta el usuario de la base de datos.
 - **`InsertFicheroEIAC`**: si el SHA-256 ya existe no devuelve filas (`pgx.ErrNoRows`), lo que identifica un fichero duplicado.
 - **`ClaimOutbox`**: `FOR UPDATE SKIP LOCKED`, para varios workers en paralelo. Debe ejecutarse dentro de una transacción.
 - **`MarkOutboxFallido`**: reintento con espera exponencial `10 s · 2^intentos`, con un máximo de 1 hora.
@@ -98,11 +107,9 @@ Se cargan con `make seed`; son idempotentes (`ON CONFLICT`) y pueden ejecutarse 
 
 | Fichero | Contenido |
 |---|---|
-| `01_ramos.sql` | 12 ramos con códigos **provisionales** (`AUTOS`, `HOGAR`, `VIDA`…) |
-| `02_companias.sql` | 5 compañías con códigos DGS **provisionales** |
-| `03_etiquetas.sql` | Una etiqueta por compañía y por ramo, más estados (`estado:*`) y tipos de documento (`tipo_doc:*`) |
-
-Ver [PENDIENTES.md](PENDIENTES.md): los códigos deben sustituirse por los oficiales.
+| `01_ramos.sql` | 24 ramos con las `claves_ramo` de EIAC y su denominación (`xsd/catalogo_ramos_dgs_eiac.json`) y su etiqueta de Nextcloud |
+| `02_companias.sql` | 22 compañías con código DGS y CIF (`xsd/aseguradoras_dgsfp.json`) |
+| `03_etiquetas.sql` | Etiquetas de compañía y de ramo tomadas de los catálogos, más estados (`estado:*`) y tipos de documento (`tipo_doc:*`) |
 
 ## Uso
 

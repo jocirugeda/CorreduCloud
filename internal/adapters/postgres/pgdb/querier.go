@@ -16,8 +16,14 @@ type Querier interface {
 	// El worker reclama un lote de eventos pendientes dentro de una transacción.
 	// SKIP LOCKED permite varios workers en paralelo sin bloquearse.
 	ClaimOutbox(ctx context.Context, limit int32) ([]Outbox, error)
+	// Desmarca el principal anterior de un tipo antes de guardar uno nuevo con
+	// principal = true (índice contacto_cliente_principal_uk). Regla: el contacto
+	// principal es el que consta cuando el cliente actúa como tomador.
+	ClearContactoPrincipal(ctx context.Context, arg ClearContactoPrincipalParams) error
 	CountRecibosPendientesCliente(ctx context.Context, clienteID uuid.UUID) (int64, error)
 	CountSiniestrosAbiertosCliente(ctx context.Context, clienteID uuid.UUID) (int64, error)
+	// Derecho de supresión (RGPD): borra el rastro de auditoría de un cliente.
+	DeleteAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) (int64, error)
 	// Para reemplazar los intervinientes cuando llega un suplemento.
 	DeleteIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) error
 	// Debe ejecutarse en la misma transacción que el cambio de negocio.
@@ -42,6 +48,9 @@ type Querier interface {
 	InsertIncidenciaIngesta(ctx context.Context, arg InsertIncidenciaIngestaParams) error
 	InsertMovimientoPoliza(ctx context.Context, arg InsertMovimientoPolizaParams) (MovimientoPoliza, error)
 	InsertNotaSiniestro(ctx context.Context, arg InsertNotaSiniestroParams) (NotaSiniestro, error)
+	// Rastro de un cliente para el derecho de acceso (RGPD).
+	ListAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Auditorium, error)
+	ListAuditoriaRegistro(ctx context.Context, arg ListAuditoriaRegistroParams) ([]Auditorium, error)
 	ListCompaniasActivas(ctx context.Context) ([]Companium, error)
 	ListComunicacionesCliente(ctx context.Context, arg ListComunicacionesClienteParams) ([]Comunicacion, error)
 	ListContactosCliente(ctx context.Context, clienteID uuid.UUID) ([]ContactoCliente, error)
@@ -67,6 +76,9 @@ type Querier interface {
 	RemoveDocumentoEtiqueta(ctx context.Context, arg RemoveDocumentoEtiquetaParams) error
 	// Búsqueda de texto completo por nombre y apellidos.
 	SearchClientes(ctx context.Context, arg SearchClientesParams) ([]Cliente, error)
+	// Fija el autor de los cambios de la transacción en curso (trigger auditar).
+	// Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<uid de Nextcloud>'.
+	SetAutorAuditoria(ctx context.Context, autor string) error
 	SetClienteNextcloud(ctx context.Context, arg SetClienteNextcloudParams) error
 	SetEtiquetaNCTagID(ctx context.Context, arg SetEtiquetaNCTagIDParams) error
 	SetPolizaNCCarpeta(ctx context.Context, arg SetPolizaNCCarpetaParams) error
@@ -74,15 +86,19 @@ type Querier interface {
 	SetSiniestroNCCarpeta(ctx context.Context, arg SetSiniestroNCCarpetaParams) error
 	UpdateFicheroEIACEstado(ctx context.Context, arg UpdateFicheroEIACEstadoParams) error
 	// Alta o actualización idempotente por documento normalizado. Los datos que
-	// llegan vacíos no borran los que ya había. La decisión de sobrescribir el
-	// nombre cuando difiere mucho corresponde al servicio de unificación.
+	// llegan vacíos no borran los que ya había. Si el nombre que llega es muy
+	// distinto del guardado (domain.NombreMuyDistinto), el servicio de ingesta
+	// pasa el nombre guardado y registra un aviso NOMBRE_DISCREPANTE (HU2).
 	UpsertCliente(ctx context.Context, arg UpsertClienteParams) (UpsertClienteRow, error)
+	// Un contacto que llega como principal lo pasa a ser; uno que llega sin
+	// marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
 	UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (ContactoCliente, error)
 	// nc_file_id es estable en Nextcloud aunque el fichero se mueva.
 	UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams) (Documento, error)
 	UpsertEtiqueta(ctx context.Context, arg UpsertEtiquetaParams) (Etiquetum, error)
 	UpsertInterviniente(ctx context.Context, arg UpsertIntervinienteParams) error
-	// Alta o actualización idempotente por (compania_id, numero_poliza).
+	// Alta o actualización idempotente por (compania_id, numero_poliza, certificado).
+	// certificado es '' en las pólizas individuales.
 	// actualizado_en solo cambia si algún dato es distinto (trigger).
 	UpsertPoliza(ctx context.Context, arg UpsertPolizaParams) (UpsertPolizaRow, error)
 	UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (UpsertReciboRow, error)

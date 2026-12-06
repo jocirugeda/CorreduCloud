@@ -1,11 +1,12 @@
 -- name: UpsertPoliza :one
--- Alta o actualización idempotente por (compania_id, numero_poliza).
+-- Alta o actualización idempotente por (compania_id, numero_poliza, certificado).
+-- certificado es '' en las pólizas individuales.
 -- actualizado_en solo cambia si algún dato es distinto (trigger).
 INSERT INTO poliza (
-    compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento,
-    forma_pago, prima_total, producto, descripcion_riesgo
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT (compania_id, numero_poliza) DO UPDATE
+    compania_id, ramo_id, numero_poliza, certificado, estado, fecha_efecto,
+    fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (compania_id, numero_poliza, certificado) DO UPDATE
     SET ramo_id            = EXCLUDED.ramo_id,
         estado             = EXCLUDED.estado,
         fecha_efecto       = EXCLUDED.fecha_efecto,
@@ -22,7 +23,7 @@ WHERE id = $1;
 
 -- name: GetPolizaByNumero :one
 SELECT * FROM poliza
-WHERE compania_id = $1 AND numero_poliza = $2;
+WHERE compania_id = $1 AND numero_poliza = $2 AND certificado = $3;
 
 -- name: SetPolizaNCCarpeta :exec
 UPDATE poliza
@@ -51,7 +52,7 @@ ORDER BY fecha_movimiento, id;
 
 -- name: ListPolizasCliente :many
 -- Pólizas de un cliente con cualquier rol, para la ficha 360º.
-SELECT p.id, p.numero_poliza, p.estado, p.fecha_efecto, p.fecha_vencimiento,
+SELECT p.id, p.numero_poliza, p.certificado, p.estado, p.fecha_efecto, p.fecha_vencimiento,
        p.prima_total, p.nc_carpeta_path,
        c.nombre AS compania, r.nombre AS ramo, pi.rol
 FROM poliza_interviniente pi

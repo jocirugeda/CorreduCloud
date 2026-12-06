@@ -45,7 +45,13 @@ Recursos de documentacion :
 -- Documentacion de un software de Correduria y los servicios que se pueden desarrollar https://softqs.com/ ejemplo de Software de Correduria
 ```
 
-**Prompt 2:**
+**Prompt 2** (publicación en Nextcloud como wiki Markdown navegable, Claude Code):
+
+```
+quiero añadir en el punto 0.3 del Readme  lo siguiente , la informacion aque se va a publicar en Nextcloud sera un arbol de directorios , que usando la aplicacion de nextcloud https://github.com/JoaoMSacramento/markdown-wiki   genere un arbol de ficheros navegable Markdown compatible con esta aplicacion de nextclud , esta funcionalidad  hace que los generadores de ficheros tengan en cuanta las referencias de las rutas relativas  dentro del arbol general de ficheros
+```
+
+*Resultado:* párrafo en la sección 0.3 del README: árbol de ficheros Markdown navegable con Markdown Wiki y enlaces siempre por rutas relativas.
 
 **Prompt 3:**
 
@@ -113,9 +119,45 @@ revisa el repositorio y que implementes la estructra de ficheros y la parte del 
 
 *Resultado:* migración `db/migrations/000001_init` con las 17 tablas del modelo, semillas en `db/seed`, consultas sqlc en `db/queries` con su código Go generado, tests de integración y PR #1.
 
-**Prompt 2:**
+**Prompt 2** (catálogos de compañías y ramos a partir de los datos maestros DGS/EIAC, Claude Code):
 
-**Prompt 3:**
+```
+en el fichero xsd/aseguradoras_dgsfp.json   estan los datos maestros de las compañias aseguradoras , utilizalos para resolver el  tema pendiente 1.1
+```
+
+```
+utiliza el fichero xsd/catalogo_ramos_dgs_eiac.json  para resolver el punto 1.2  de pendientes
+```
+
+```
+confirmo los guessed code y usa los commercial groupings  como tagas
+```
+
+*Resultado:* semilla de 22 compañías con CIF (corrige ALLIANZ `C0010` → `C0109`), semilla de las 24 `claves_ramo` del XSD con su denominación, columna `ramo.etiqueta_nc` (migración `000003`) con las agrupaciones comerciales como etiquetas (`ramo:auto`, `ramo:salud`, `ramo:multirriesgo`) y limpieza de los códigos provisionales.
+
+**Prompt 3** (decisiones de diseño pendientes, sección 2 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+2. Decisiones de diseño pendientes
+
+para el punto 2.1  alinear el texto del ticket
+
+2.2  Polizas colectivas
+Incluir el campo certificado en la clave para generar una clave unica
+
+2.3  **Severidad de los documentos inválidos.**
+Confirmado el comportamiento propuesto
+
+2.4  se admite el tipo mixto , desglosando los contenidos en distintos ficheros por cada tipo
+
+2.5  incluir la tabala de auditorias
+
+2.6  el contacto principal se considera el del tomador
+
+2.7 en caso de nombres muy distintos crear un aviso
+```
+
+*Resultado:* `poliza.certificado` en la clave natural (`000005`), tipo `MIXTO` (`000006`) y `eiac.SplitPorTipo` para desglosar ficheros mixtos por tipo, tabla y trigger de `auditoria` con consultas RGPD (`000007`), contacto principal del tomador (`domain.MarcarPrincipales`, `ClearContactoPrincipal`) y regla `domain.NombreMuyDistinto` con aviso `NOMBRE_DISCREPANTE`. Tests de integración de las tres migraciones.
 
 ---
 
@@ -163,7 +205,23 @@ haz la documentacion de todo lo implementado y crea un fichero con todos los tem
 
 *Resultado:* `docs/README.md`, `docs/base-de-datos.md`, `docs/eiac-v06.md` y `docs/PENDIENTES.md`.
 
-**Prompt 3:**
+**Prompt 3** (significado de las claves EIAC, puntos 1.3 a 1.7 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+Resolucion del pto pendiente 1.3   ( documentalo  ) :
+```
+
+Seguido de un texto con las tablas maestras del diccionario EIAC (TIREA / CIMA) para `SituacionPoliza`, `FraccionPago` y `TipoIdentificacion`, y dos recomendaciones: revisar si `PR` significa *Propuesta* o *Prorrogada* según se envíe antes o después de la fecha de efecto, y no fiarse de `NI` frente a `CI` sino de la letra inicial del documento.
+
+```
+soluciona los puntos 1.4  y 1.5  con la informacion aportada
+```
+
+```
+confirmar el punto 1.6 y 1.7  de Temas pendientes
+```
+
+*Resultado:* tablas de códigos documentadas en `docs/eiac-v06.md`; regla para `PR` (propuesta si `FechaSituacion` es anterior al efecto, prorrogada y VIGENTE con aviso si no); `FraccionPago = EX` como nueva forma de pago `IRREGULAR` (migración `000004`); confirmados `ClasePoliza = PC` → CARTERA y la fecha de efecto actual.
 
 ---
 
@@ -185,4 +243,18 @@ sí, sube la rama y abre la PR
 haz commit de CC-12 junto con la documentacion y abre la PR , añade los prompts
 ```
 
-**Prompt 3:**
+**Prompt 3** (commits y PR de la resolución de pendientes):
+
+```
+hacer comit de todos los cambios pendientes
+```
+
+```
+hacer un PR  con todos loa cambios pendiente  a la rama main
+```
+
+```
+logea los prompt al fichero de promts , haz commit de todo  y haz PR de todo lo pendiente
+```
+
+*Resultado:* PR #3 (catálogos DGS/EIAC y claves EIAC, puntos 1.1 a 1.5) y la PR de los puntos 1.6, 1.7 y de las decisiones de diseño 2.1 a 2.7.

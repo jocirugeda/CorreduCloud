@@ -21,6 +21,10 @@ const (
 	EIACMensajeRecibo      = "RECIBO"
 	EIACMensajeSiniestro   = "SINIESTRO"
 	EIACMensajeLiquidacion = "LIQUIDACION"
+	// EIACMensajeMixto marca un fichero cuyos detalles de proceso declaran
+	// varios tipos. Ningún lector lo procesa directamente: se divide en un
+	// fichero por tipo con eiac.SplitPorTipo.
+	EIACMensajeMixto = "MIXTO"
 )
 
 // EIACHeader resume la cabecera de un fichero EIAC: basta para elegir el
