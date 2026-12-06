@@ -1,0 +1,6 @@
+.env
+/bin/
+/data/
+coverage.out
+# Los XSD oficiales EIAC no se redistribuyen (ver `make fetch-xsd`).
+/xsd/**/*.xsd
