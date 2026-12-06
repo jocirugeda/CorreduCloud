@@ -8,7 +8,8 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [base-de-datos.md](base-de-datos.md) | Esquema PostgreSQL, migraciones, consultas sqlc, semillas y tests (CC-05) |
 | [eiac-v06.md](eiac-v06.md) | Lector EIAC V06 de pólizas: cabecera, streaming, mapeo a dominio, incidencias y tests (CC-12) |
 | [PENDIENTES.md](PENDIENTES.md) | Temas por confirmar, decidir o implementar |
-| `adr/` | Registros de decisiones de arquitectura (vacío) |
+| [nextcloud-necesidades.md](nextcloud-necesidades.md) | Información que hay que reunir para la integración con Nextcloud (CC-21) |
+| `adr/` | Registros de decisiones de arquitectura: [0001 · ficheros en buckets de GCP montados como almacenamiento externo](adr/0001-almacenamiento-gcs-externo.md) |
 
 ## Estado de la implementación
 
@@ -17,13 +18,13 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Estructura de ficheros (README §2.3) | ✅ | todo el repositorio |
 | Esquema de base de datos y migraciones | ✅ | `db/migrations` |
 | Consultas y código de acceso a datos | ✅ | `db/queries`, `internal/adapters/postgres/pgdb` |
-| Datos semilla | ⚠️ códigos provisionales | `db/seed` |
+| Datos semilla | ✅ catálogos DGS / EIAC | `db/seed` |
 | Dominio: póliza, cliente, documento identificativo, importes | ✅ | `internal/domain` |
 | Puerto `EIACReader` y detección de cabecera | ✅ | `internal/ports`, `internal/adapters/eiac` |
 | Lector EIAC V06 de pólizas | ✅ | `internal/adapters/eiac/v06` |
 | Lectores de recibos, siniestros y V07.1 | ⏳ | CC-13, CC-14, CC-15 |
 | Repositorio, caso de uso de ingesta y validador XSD | ⏳ | ver [PENDIENTES.md](PENDIENTES.md) |
-| Publicación en Nextcloud, API REST y subcomandos | ⏳ | CC-21 y siguientes |
+| Publicación en Nextcloud, API REST y subcomandos | ⏳ | CC-21 y siguientes; necesidades en [nextcloud-necesidades.md](nextcloud-necesidades.md) |
 
 ## Estructura del repositorio
 

@@ -63,9 +63,21 @@ quiero añadir en el punto 0.3 del Readme  lo siguiente , la informacion aque se
 
 **Prompt 1:** _(incluido en el prompt 1 de la sección 1)_
 
-**Prompt 2:**
+**Prompt 2** (necesidades de información para la integración con Nextcloud, Claude Code):
 
-**Prompt 3:**
+```
+crea un fichero con las necesidades de informacion para poder hacer la integracion con nextcloud  , incluye el prompt en el ficjero de prompts
+```
+
+*Resultado:* `docs/nextcloud-necesidades.md`, con las necesidades por área (servidor, apps, árbol y wiki Markdown, permisos, etiquetas, contactos, calendarios, ingesta y pruebas), quién debe aportarlas y una propuesta por defecto. Detecta cuatro bloqueos: Markdown Wiki requiere Nextcloud 31 a 34 (el README pedía 30+), el acceso restringido a datos de salud condiciona el árbol, los widgets del Dashboard exigen una app propia y hay comportamiento de Markdown Wiki sin documentar.
+
+**Prompt 3** (cambio de la integración back-end / Nextcloud a buckets de GCP, Claude Code):
+
+```
+modificacion  integracion nexcloud / backend   , el backend  escribira en buckets de GCP  , y se mapearan como almacenamiento externo , de esa forma no hay limites de capacidad y el back end en lugar de enviar los ficheros , solo envia una peticion de refresco por directorio tocado a Nextcloud ,para actualozar el cache de los sistemas de ficheros
+```
+
+*Resultado:* ADR `docs/adr/0001-almacenamiento-gcs-externo.md`; diagramas, componentes, infraestructura, seguridad y ticket CC-21 del README adaptados (escritura en GCS con `ifGenerationMatch`, agente de refresco con `occ files:scan --shallow`, renombrados por WebDAV `MOVE` para conservar el `fileid`, bucket aparte para datos de salud); nueva sección de Google Cloud Storage en `docs/nextcloud-necesidades.md`.
 
 ### **2.2. Descripción de componentes principales:**
 

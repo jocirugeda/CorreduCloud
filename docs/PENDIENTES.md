@@ -39,7 +39,7 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 3.4 | Lector V06 de **recibos**. | CC-13 | Alta |
 | 3.5 | Lector V06 de **siniestros**. | CC-14 | Alta |
 | 3.6 | Lector **V07.1** (cabecera ya soportada en `DetectHeader`). | CC-15 | Alta |
-| 3.7 | **Publicador Nextcloud** (WebDAV, OCS, CardDAV, CalDAV), plantillas de fichas y worker de outbox. | CC-21 | Alta |
+| 3.7 | **Publicador** ([ADR 0001](adr/0001-almacenamiento-gcs-externo.md)): escritura de fichas en buckets de GCS, petición de refresco por directorio tocado al agente de refresco (también por implementar), etiquetas, CardDAV y CalDAV; plantillas de fichas y worker de outbox. Antes, reunir la información de [nextcloud-necesidades.md](nextcloud-necesidades.md) (versión 31+, buckets y cuentas de GCP, modelo de acceso a datos de salud) y hacer la prueba de concepto del ADR. | CC-21 | Alta |
 | 3.8 | **Subcomandos** de `cmd/correducloud` (`serve`, `worker`, `bootstrap-nextcloud`, `reprocess`): solo existen como stub. | — | Media |
 | 3.9 | **API REST** y `api/openapi.yaml` (vacío; el contrato está en la sección 4 del README). | — | Media |
 | 3.10 | **Límite de tamaño de fichero** en la ingesta (sección 2.5 del README); el lector no lo aplica. | — | Media |

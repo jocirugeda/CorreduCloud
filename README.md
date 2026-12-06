@@ -171,7 +171,7 @@ flowchart LR
         UNI["Servicio de unificación<br/>deduplicación de clientes"]
         DB[("PostgreSQL<br/>repositorio unificado")]
         Q[("Cola de trabajos<br/>tabla outbox")]
-        PUB["Publicador Nextcloud<br/>WebDAV · CardDAV · CalDAV · OCS"]
+        PUB["Publicador<br/>GCS · refresco · CardDAV · CalDAV · OCS"]
         API["API REST admin<br/>/api/v1"]
         ING --> VAL
         VAL --> PAR
@@ -188,9 +188,15 @@ flowchart LR
         NCDB[("BD Nextcloud<br/>MariaDB / PostgreSQL")]
         RED[("Redis")]
         OFF["Nextcloud Office"]
+        RFR["Agente de refresco<br/>occ files:scan --shallow"]
         NC --- NCDB
         NC --- RED
         NC --- OFF
+        RFR --> NC
+    end
+
+    subgraph GCP["Google Cloud Storage"]
+        GCS[("Buckets de clientes<br/>fichas Markdown e informes")]
     end
 
     U["Usuarios correduría"]
@@ -199,7 +205,10 @@ flowchart LR
     CIMA -->|"descarga / buzón SFTP"| ING
     U -->|"HTTPS"| NC
     NC -->|"carpeta /_EIAC/Entrada (WebDAV)"| ING
-    PUB -->|"HTTPS + app password"| NC
+    PUB -->|"escribe ficheros (SDK GCS)"| GCS
+    PUB -->|"refresco por directorio tocado"| RFR
+    PUB -->|"CardDAV · CalDAV · etiquetas"| NC
+    NC -->|"almacenamiento externo S3 / HMAC"| GCS
     ADM -->|"HTTPS + token"| API
 ```
 
@@ -207,8 +216,9 @@ flowchart LR
 
 - El **dominio** (cliente, póliza, recibo, siniestro) no depende de EIAC ni de Nextcloud.
 - **Adaptadores de entrada:** lectores EIAC por versión (V06, V07.1) y API REST.
-- **Adaptadores de salida:** PostgreSQL y Nextcloud (WebDAV/CardDAV/CalDAV/OCS).
-- Cada cambio en el repositorio genera un evento en la tabla `outbox` dentro de la misma transacción. Un *worker* lo publica en Nextcloud con reintentos, de modo que una caída de Nextcloud no hace perder datos.
+- **Adaptadores de salida:** PostgreSQL, Google Cloud Storage (ficheros) y Nextcloud (refresco de caché, CardDAV, CalDAV, etiquetas OCS).
+- Cada cambio en el repositorio genera un evento en la tabla `outbox` dentro de la misma transacción. Un *worker* lo publica con reintentos, de modo que una caída de Nextcloud no hace perder datos.
+- **Ficheros en GCS ([ADR 0001](docs/adr/0001-almacenamiento-gcs-externo.md)):** el back-end escribe las fichas directamente en buckets de GCP, que Nextcloud monta como **almacenamiento externo**. No envía ficheros a Nextcloud: tras escribir, pide un **refresco por cada directorio tocado** para actualizar la caché del sistema de ficheros de Nextcloud.
 
 **Justificación y beneficios.**
 
@@ -219,19 +229,21 @@ flowchart LR
 | PostgreSQL como fuente de verdad | Consultas, deduplicación e históricos que Nextcloud no ofrece. Permite regenerar Nextcloud entero desde la BD. | Duplicación controlada de datos (BD + ficheros generados). |
 | Go | Binario único, buen rendimiento con XML y concurrencia, despliegue simple en contenedor. | Ecosistema WebDAV/CalDAV menos maduro (se usan librerías `emersion/go-webdav`). |
 | Outbox + worker | Consistencia eventual robusta e idempotente. | Retardo de segundos entre ingesta y visualización. |
+| Ficheros en GCS montados como almacenamiento externo | Sin límite de capacidad en el VPS de Nextcloud; publicación rápida e independiente de su disponibilidad; el árbol se regenera entero desde la BD. | Agente de refresco en el VPS de Nextcloud; las ACL de *Group folders* no aplican dentro del montaje; los renombrados deben pasar por Nextcloud para conservar el `fileid`; coste de salida de GCS. |
 | Adaptador por versión EIAC | V06 y V07.1 conviven sin tocar el dominio. | Mantener dos *mappers*. |
 
 ### **2.2. Descripción de componentes principales:**
 
 | Componente | Tecnología | Responsabilidad |
 |---|---|---|
-| **Nextcloud Hub** | Nextcloud 30+ (Apache/PHP-FPM), MariaDB/PostgreSQL, Redis, Nextcloud Office (Collabora) | Interfaz de usuario, almacenamiento de documentos, contactos (CardDAV), calendario (CalDAV), etiquetas colaborativas, búsqueda unificada, Talk y Mail. |
+| **Nextcloud Hub** | Nextcloud 31+ (Apache/PHP-FPM), MariaDB/PostgreSQL, Redis, Nextcloud Office (Collabora), *External storage support* | Interfaz de usuario, acceso a los buckets de GCS montados como almacenamiento externo, contactos (CardDAV), calendario (CalDAV), etiquetas colaborativas, búsqueda unificada, Talk y Mail. |
 | **Ingestor** | Go, `net/http` + cliente WebDAV, `fsnotify` (modo SFTP/local) | Detecta ficheros nuevos en `/_EIAC/Entrada` (sondeo WebDAV con `PROPFIND` cada N minutos) o en el buzón SFTP. Calcula el SHA-256, registra `fichero_eiac` y mueve el fichero a `/_EIAC/Procesados` o `/_EIAC/Rechazados`. |
 | **Validador XSD** | `libxml2` vía `xmllint` en contenedor (o `lestrrat-go/libxml2`) | Valida contra los XSD oficiales de la versión detectada (atributo de versión / *namespace*). |
 | **Parser / Mapper EIAC** | Go `encoding/xml` en *streaming* (`xml.Decoder.Token`) | Convierte los mensajes EIAC (pólizas, recibos, siniestros, liquidaciones) en entidades de dominio. Un *mapper* por versión implementa la interfaz `eiac.Reader`. |
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
-| **Publicador Nextcloud** | Go, WebDAV (`emersion/go-webdav`), OCS API (etiquetas), CardDAV, CalDAV, plantillas `text/template` | Genera fichas Markdown (y PDF opcional con `gotenberg`), crea o actualiza carpetas y ficheros, asigna etiquetas, sincroniza contactos y eventos. |
+| **Publicador** | Go, SDK de Google Cloud Storage, WebDAV (`emersion/go-webdav`) para `MOVE` y etiquetas, OCS API, CardDAV, CalDAV, plantillas `text/template` | Genera fichas Markdown (y PDF opcional con `gotenberg`) y las escribe en GCS; pide el refresco de cada directorio tocado; asigna etiquetas, sincroniza contactos y eventos. |
+| **Agente de refresco** | Servicio mínimo en el VPS de Nextcloud (o app de Nextcloud con endpoint OCS) | Recibe la lista de directorios tocados y ejecuta `occ files:scan --path … --shallow` para actualizar la caché de Nextcloud. |
 | **API REST** | Go `net/http` (`chi`), OpenAPI 3 | Consultas de estado de ingesta, subida manual de ficheros, reprocesado y búsqueda de clientes. Uso administrativo e integraciones futuras. |
 | **Observabilidad** | `log/slog` (JSON), Prometheus `/metrics`, Grafana opcional | Métricas de ficheros procesados, errores y latencia de publicación. |
 
@@ -287,11 +299,18 @@ flowchart TB
         NCAPP["Nextcloud AIO<br/>Docker"]
         NCDB1[("BD Nextcloud")]
         REDIS[("Redis")]
-        STOR[("Volumen de datos")]
+        STOR[("Volumen de datos<br/>aplicación y BD")]
+        RFR1["Agente de refresco"]
         CADDY1 --> NCAPP
+        CADDY1 --> RFR1
         NCAPP --> NCDB1
         NCAPP --> REDIS
         NCAPP --> STOR
+        RFR1 --> NCAPP
+    end
+
+    subgraph GCP1["Google Cloud · región UE"]
+        BKT[("Buckets GCS<br/>clientes · datos de salud")]
     end
 
     subgraph VPS2["VPS 2 · Back-end - 2 vCPU · 4 GB"]
@@ -309,18 +328,21 @@ flowchart TB
     USR -->|"HTTPS 443"| CADDY1
     ADMIN -->|"HTTPS 443 + lista blanca IP"| CADDY2
     CIMA -.->|"ficheros EIAC"| SFTP
-    BE -->|"HTTPS 443 WebDAV / OCS"| CADDY1
+    BE -->|"HTTPS 443 refresco · CardDAV · CalDAV · OCS"| CADDY1
+    BE -->|"HTTPS · cuenta de servicio"| BKT
+    NCAPP -->|"almacenamiento externo S3 / HMAC"| BKT
     STOR -->|"restic diario"| BCK
     PG -->|"pg_dump + restic"| BCK
 ```
 
-- **VPS 1:** Nextcloud All-in-One (imagen oficial) en un VPS tipo Hostinger "Nextcloud hosting", con dominio propio y TLS automático.
+- **VPS 1:** Nextcloud All-in-One (imagen oficial) en un VPS tipo Hostinger "Nextcloud hosting", con dominio propio y TLS automático. Aloja también el agente de refresco.
+- **Google Cloud Storage:** buckets en una región de la UE con versionado de objetos, montados en Nextcloud como almacenamiento externo. Uno general y otro para los ramos con datos de salud, asignado solo al grupo autorizado ([ADR 0001](docs/adr/0001-almacenamiento-gcs-externo.md)).
 - **VPS 2:** back-end en Docker Compose (`backend`, `postgres`, `caddy`). La red entre servidores va por HTTPS; opcionalmente se añade un túnel WireGuard.
 - **CI/CD (GitHub Actions):**
   1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL + Nextcloud).
   2. En *merge* a `main`: construcción de imagen *distroless* multi-arch y publicación en GHCR con etiqueta `sha` + `semver`.
   3. Despliegue: *job* manual (`workflow_dispatch`) que entra por SSH en VPS 2 y hace `docker compose pull && docker compose up -d`. Las migraciones se ejecutan al arrancar con *advisory lock*.
-- **Backups:** `restic` diario de PostgreSQL (`pg_dump`) y de los datos de Nextcloud a almacenamiento S3 externo, con retención 7 d / 4 s / 12 m. Restauración probada trimestralmente.
+- **Backups:** `restic` diario de PostgreSQL (`pg_dump`) y de la aplicación y BD de Nextcloud a almacenamiento S3 externo (los ficheros de clientes se protegen con el versionado y la retención de los buckets), con retención 7 d / 4 s / 12 m. Restauración probada trimestralmente.
 
 ### **2.5. Seguridad**
 
@@ -328,12 +350,13 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 
 - **Transporte:** TLS 1.2+ en todos los extremos (Caddy) y HSTS.
 - **Autenticación en Nextcloud:** 2FA obligatoria (TOTP/WebAuthn), política de contraseñas y *brute-force protection* activada. SSO OIDC opcional.
-- **Back-end → Nextcloud:** usuario técnico `svc-correducloud` con **app password** revocable. Solo tiene permisos sobre las carpetas `/Clientes` y `/_EIAC`.
+- **Back-end → Nextcloud:** usuario técnico `svc-correducloud` con **app password** revocable, para contactos, calendarios, etiquetas y `MOVE`. El agente de refresco exige token y lista blanca de IP, y solo admite `files:scan --shallow` sobre rutas de los montajes de CorreduCloud.
+- **Back-end → GCS:** cuenta de servicio con permiso de escritura solo sobre sus buckets. Nextcloud accede con claves HMAC de otra cuenta de servicio. Datos en región UE, contrato de encargado del tratamiento con Google y versionado de objetos.
 - **API admin:** tokens Bearer con *scopes* (`ingest:write`, `clients:read`), almacenados con hash (argon2id), lista blanca de IPs y *rate limiting*.
 - **Secretos:** solo por variables de entorno o *Docker secrets*, nunca en el repositorio. `gitleaks` se ejecuta en CI.
-- **Mínimo privilegio en Nextcloud:** grupos `cartera`, `siniestros` y `gerencia`, con carpetas de grupo (*Group folders*) y ACL.
+- **Mínimo privilegio en Nextcloud:** grupos `cartera`, `siniestros` y `gerencia`. Los montajes de almacenamiento externo se asignan por grupo; como las ACL de *Group folders* no aplican dentro de un montaje, los datos de salud van en un bucket y montaje propios.
 - **Cifrado en reposo:** volúmenes cifrados (LUKS) y backups cifrados con restic.
-- **Entrada no confiable:** el XML EIAC se procesa con `encoding/xml` (no resuelve entidades externas, lo que evita XXE), con tamaño máximo de fichero y validación XSD previa. Los nombres de carpeta se sanean para impedir *path traversal* (`../`) en WebDAV.
+- **Entrada no confiable:** el XML EIAC se procesa con `encoding/xml` (no resuelve entidades externas, lo que evita XXE), con tamaño máximo de fichero y validación XSD previa. Los nombres de carpeta se sanean para impedir *path traversal* (`../`) en las rutas de GCS, WebDAV y refresco.
 - **SQL:** solo consultas parametrizadas (`sqlc`/`pgx`).
 - **Auditoría y RGPD:** tabla `auditoria` con autor y fecha de cada cambio. Registro de actividades de tratamiento. Se puede exportar y suprimir los datos de un cliente (derechos ARSOPOL).
 - **Dependencias:** `govulncheck` y Dependabot en CI. Imágenes *distroless* sin shell.
@@ -345,7 +368,7 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 | Unitarios (dominio) | Validación NIF/NIE/CIF, reglas de estado de recibo y póliza, cálculo de próximo vencimiento | `TestNormalizeTaxID` con tabla de casos válidos e inválidos. |
 | Unitarios (mappers EIAC) | V06 y V07.1 → dominio con ficheros *golden* en `testdata/` | `TestV06PolizaMapper_Autos`: compara la entidad resultante con `.golden.json`. |
 | Integración repositorio | *Upsert* idempotente, deduplicación, outbox | `testcontainers-go` con PostgreSQL: ingerir el mismo fichero dos veces produce 0 cambios. |
-| Integración Nextcloud | Creación de carpetas, etiquetas, contactos y eventos | Contenedor `nextcloud:30` efímero. Se verifica por `PROPFIND` que la ficha existe con sus etiquetas. |
+| Integración Nextcloud | Escritura en el bucket, refresco, etiquetas, contactos y eventos | Contenedor `nextcloud:31` efímero con un bucket de pruebas montado como almacenamiento externo. Tras el refresco se verifica por `PROPFIND` que la ficha existe con sus etiquetas. |
 | *Fuzzing* | Robustez del parser frente a XML malformado | `FuzzEIACDecoder` (Go nativo). |
 | API | Contrato OpenAPI y autorización | `httptest` + validación del esquema con `kin-openapi`. |
 | E2E | Fichero en `/_EIAC/Entrada` → ficha visible en Nextcloud | *Smoke test* en CI tras el despliegue a *staging*. |
@@ -877,20 +900,21 @@ Escenario: Póliza anulada
    - Tabla de pólizas (compañía, ramo, nº póliza, rol, estado, vencimiento, con enlace relativo a la carpeta de la póliza).
    - Recibos pendientes y siniestros abiertos.
    - Pie: "Generado automáticamente, no editar" y fecha.
-2. Adaptador `nextcloud.DocumentStore`:
-   - `EnsureFolder(path)`: `MKCOL` recursivo e idempotente.
-   - `PutFile(path, content)`: `PUT` con `If-Match` (ETag) para no pisar ediciones concurrentes; si el ETag no coincide, reintentar.
-   - `SetTags(fileID, tags)`: OCS/WebDAV `systemtags-relations`, creando la etiqueta si no existe.
+2. Adaptador `gcs.DocumentStore` y refresco ([ADR 0001](docs/adr/0001-almacenamiento-gcs-externo.md)):
+   - `PutFile(path, content)`: escribe el objeto en GCS con `ifGenerationMatch` para no pisar ediciones concurrentes; si el hash no cambia, no escribe.
+   - `EnsureFolder(path)`: objeto marcador `…/` para las carpetas que deban existir vacías.
+   - `Refresh(dirs)`: una petición al agente de refresco con los directorios tocados del lote, sin duplicados.
+   - `SetTags(fileID, tags)`: OCS/WebDAV `systemtags-relations` **después** del refresco, creando la etiqueta si no existe.
 3. Adaptador `nextcloud.ContactStore` (CardDAV): crear o actualizar la vCard con `UID = cliente.id`, `NOTE` y `URL` hacia la carpeta.
 4. Saneamiento de nombres de carpeta: quitar `/ \ : * ? " < > |` y limitar a 120 caracteres.
-5. Si cambia el nombre del cliente, renombrar la carpeta con `MOVE` (se conserva el `fileid`).
+5. Si cambia el nombre del cliente, renombrar la carpeta con `MOVE` **por WebDAV a través de Nextcloud**, nunca directamente en GCS (así se conserva el `fileid` con sus etiquetas y comparticiones).
 6. Caso de uso `app.PublishCliente` invocado por el *worker* de outbox.
 
 *Criterios de aceptación:*
 - Tras ingerir los ficheros de prueba, la carpeta y la ficha existen y las etiquetas `compañia:*` y `ramo:*` aparecen en el panel de etiquetas.
 - Al republicar sin cambios no se crea una nueva versión del fichero (se compara el hash antes del `PUT`).
 - Los documentos subidos por usuarios en `Documentación/` no se modifican nunca.
-- El test de integración con el contenedor `nextcloud:30` pasa en CI.
+- El test de integración con el contenedor `nextcloud:31`, un bucket de pruebas montado como almacenamiento externo y el agente de refresco pasa en CI (el emulador de GCS a usar se decide en la prueba de concepto del ADR 0001).
 
 ---
 
