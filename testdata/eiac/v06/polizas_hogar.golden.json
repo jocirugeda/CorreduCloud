@@ -1,0 +1,48 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[1]",
+    "poliza": {
+      "poliza": {
+        "companiaDGS": "C0010",
+        "ramoCodigo": "291",
+        "numeroPoliza": "HOG-0001",
+        "estado": "ANULADA",
+        "fechaEfecto": "2026-06-15T00:00:00Z",
+        "fechaVencimiento": "2027-06-15T00:00:00Z",
+        "formaPago": "ANUAL",
+        "primaTotal": "320.75",
+        "producto": "Multirriesgo hogar",
+        "descripcionRiesgo": "Vivienda habitual"
+      },
+      "intervinientes": [
+        {
+          "rol": "TOMADOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIE",
+              "numero": "X1234567L"
+            },
+            "tipoPersona": "F",
+            "nombre": "John",
+            "apellido1": "Smith",
+            "contactos": [
+              {
+                "tipo": "DIRECCION",
+                "valor": "Calle del Mar Número 7, 46001 Valencia (46) ESP"
+              },
+              {
+                "tipo": "EMAIL",
+                "valor": "john.smith@example.com"
+              }
+            ]
+          }
+        }
+      ],
+      "movimiento": {
+        "tipo": "ANULACION",
+        "fecha": "2026-10-15T00:00:00Z"
+      }
+    }
+  }
+]

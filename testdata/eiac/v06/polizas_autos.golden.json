@@ -1,0 +1,145 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[1]",
+    "poliza": {
+      "poliza": {
+        "companiaDGS": "C0058",
+        "ramoCodigo": "241",
+        "numeroPoliza": "AUT-0001",
+        "estado": "VIGENTE",
+        "fechaEfecto": "2026-03-01T00:00:00Z",
+        "fechaVencimiento": "2027-03-01T00:00:00Z",
+        "formaPago": "MENSUAL",
+        "primaTotal": "450.30",
+        "producto": "Automóviles",
+        "descripcionRiesgo": "Turismo 1234-ABC"
+      },
+      "intervinientes": [
+        {
+          "rol": "TOMADOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "12345678Z"
+            },
+            "tipoPersona": "F",
+            "nombre": "María",
+            "apellido1": "García",
+            "apellido2": "López",
+            "fechaNacimiento": "1980-04-15T00:00:00Z",
+            "contactos": [
+              {
+                "tipo": "DIRECCION",
+                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+              },
+              {
+                "tipo": "MOVIL",
+                "valor": "+34600000001"
+              },
+              {
+                "tipo": "TEL",
+                "valor": "+34910000001"
+              },
+              {
+                "tipo": "EMAIL",
+                "valor": "maria.garcia@example.com"
+              }
+            ]
+          }
+        },
+        {
+          "rol": "ASEGURADO",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "12345678Z"
+            },
+            "tipoPersona": "F",
+            "nombre": "María",
+            "apellido1": "García",
+            "apellido2": "López"
+          }
+        },
+        {
+          "rol": "CONDUCTOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "87654321X"
+            },
+            "tipoPersona": "F",
+            "nombre": "Pedro",
+            "apellido1": "Ruiz",
+            "fechaNacimiento": "1990-05-20T00:00:00Z"
+          }
+        },
+        {
+          "rol": "CONDUCTOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "12345678Z"
+            },
+            "tipoPersona": "F",
+            "nombre": "María",
+            "apellido1": "García",
+            "apellido2": "López"
+          }
+        }
+      ],
+      "movimiento": {
+        "tipo": "NUEVA_PRODUCCION",
+        "fecha": "2026-03-01T00:00:00Z"
+      }
+    }
+  },
+  {
+    "indice": 2,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[2]",
+    "poliza": {
+      "poliza": {
+        "companiaDGS": "C0058",
+        "ramoCodigo": "241",
+        "numeroPoliza": "AUT-0002",
+        "estado": "VIGENTE",
+        "fechaEfecto": "2026-11-01T00:00:00Z",
+        "fechaVencimiento": "2027-11-01T00:00:00Z",
+        "primaTotal": "1200.00",
+        "producto": "Automóviles",
+        "descripcionRiesgo": "Furgoneta 5678-DEF"
+      },
+      "intervinientes": [
+        {
+          "rol": "TOMADOR",
+          "cliente": {
+            "documento": {
+              "tipo": "CIF",
+              "numero": "B12345674"
+            },
+            "tipoPersona": "J",
+            "nombre": "Transportes Ejemplo, S.L.",
+            "contactos": [
+              {
+                "tipo": "DIRECCION",
+                "valor": "Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP"
+              }
+            ]
+          }
+        }
+      ],
+      "movimiento": {
+        "tipo": "CARTERA",
+        "fecha": "2026-11-01T00:00:00Z"
+      }
+    },
+    "incidencias": [
+      {
+        "severidad": "AVISO",
+        "codigo": "FRACCION_PAGO_DESCONOCIDA",
+        "mensaje": "fracción de pago \"EX\" sin equivalente: forma de pago sin informar",
+        "xpath": "/ProcesosEIAC/Objetos/Poliza[2]/FraccionPago"
+      }
+    ]
+  }
+]
