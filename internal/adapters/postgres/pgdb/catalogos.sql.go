@@ -50,7 +50,7 @@ func (q *Queries) GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiqu
 }
 
 const getRamoByCodigo = `-- name: GetRamoByCodigo :one
-SELECT id, codigo, nombre, datos_salud FROM ramo
+SELECT id, codigo, nombre, datos_salud, etiqueta_nc FROM ramo
 WHERE codigo = $1
 `
 
@@ -62,6 +62,7 @@ func (q *Queries) GetRamoByCodigo(ctx context.Context, codigo string) (Ramo, err
 		&i.Codigo,
 		&i.Nombre,
 		&i.DatosSalud,
+		&i.EtiquetaNc,
 	)
 	return i, err
 }
@@ -132,7 +133,7 @@ func (q *Queries) ListEtiquetas(ctx context.Context) ([]Etiquetum, error) {
 }
 
 const listRamos = `-- name: ListRamos :many
-SELECT id, codigo, nombre, datos_salud FROM ramo
+SELECT id, codigo, nombre, datos_salud, etiqueta_nc FROM ramo
 ORDER BY codigo
 `
 
@@ -150,6 +151,7 @@ func (q *Queries) ListRamos(ctx context.Context) ([]Ramo, error) {
 			&i.Codigo,
 			&i.Nombre,
 			&i.DatosSalud,
+			&i.EtiquetaNc,
 		); err != nil {
 			return nil, err
 		}

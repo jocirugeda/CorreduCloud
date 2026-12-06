@@ -32,6 +32,7 @@ const (
 	PagoBimestral     FormaPago = "BIMESTRAL"
 	PagoMensual       FormaPago = "MENSUAL"
 	PagoUnica         FormaPago = "UNICA"
+	PagoIrregular     FormaPago = "IRREGULAR" // recibos fuera del calendario periódico
 )
 
 // Poliza es un contrato con una compañía. Se identifica por la clave natural

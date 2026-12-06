@@ -71,7 +71,7 @@ func polizaParams(t *testing.T, ctx context.Context, q *pgdb.Queries) pgdb.Upser
 	if err != nil {
 		t.Fatalf("obtener compañía semilla (¿falta make seed?): %v", err)
 	}
-	ramo, err := q.GetRamoByCodigo(ctx, "AUTOS")
+	ramo, err := q.GetRamoByCodigo(ctx, "2101")
 	if err != nil {
 		t.Fatalf("obtener ramo semilla: %v", err)
 	}

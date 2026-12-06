@@ -324,7 +324,33 @@ func TestMapperCasos(t *testing.T) {
 		{name: "vencimiento anterior", mutar: func(x *xmlPoliza) { x.Fechas.FechaVencimiento = "2025-01-01" }, sev: ports.SeveridadError, codigo: codPolizaInvalida},
 		{name: "sin número de póliza", mutar: func(x *xmlPoliza) { x.DatosPoliza.IdPoliza = " " }, sev: ports.SeveridadError, codigo: codPolizaInvalida},
 		{name: "prima inválida", mutar: func(x *xmlPoliza) { x.Importes = &xmlImportes{PrimaTotal: "1,5"} }, valida: true, sev: ports.SeveridadAviso, codigo: codImporteInvalido},
-		{name: "fracción EX", mutar: func(x *xmlPoliza) { x.FraccionPago = "EX" }, valida: true, sev: ports.SeveridadAviso, codigo: codFraccionDesconocida},
+		{name: "fracción desconocida", mutar: func(x *xmlPoliza) { x.FraccionPago = "ZZ" }, valida: true, sev: ports.SeveridadAviso, codigo: codFraccionDesconocida},
+		{
+			name: "fracción EX es irregular", valida: true,
+			mutar: func(x *xmlPoliza) { x.FraccionPago = "EX" },
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if p.Poliza.FormaPago != domain.PagoIrregular {
+					t.Errorf("forma de pago = %q, se esperaba IRREGULAR", p.Poliza.FormaPago)
+				}
+			},
+		},
+		{
+			name: "PR anterior al efecto es propuesta", sev: ports.SeveridadAviso, codigo: codPolizaPropuesta,
+			mutar: func(x *xmlPoliza) { x.SituacionPoliza, x.Fechas.FechaSituacion = "PR", "2025-12-15" },
+		},
+		{
+			name: "PR sin fecha de situación es propuesta", sev: ports.SeveridadAviso, codigo: codPolizaPropuesta,
+			mutar: func(x *xmlPoliza) { x.SituacionPoliza, x.Fechas.FechaSituacion = "PR", "" },
+		},
+		{
+			name: "PR en o tras el efecto es prorrogada", valida: true, sev: ports.SeveridadAviso, codigo: codPolizaProrrogada,
+			mutar: func(x *xmlPoliza) { x.SituacionPoliza, x.Fechas.FechaSituacion = "PR", "2026-01-01T00:00:00" },
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if p.Poliza.Estado != domain.PolizaVigente {
+					t.Errorf("estado = %q, se esperaba VIGENTE", p.Poliza.Estado)
+				}
+			},
+		},
 		{name: "tomador vacío", mutar: func(x *xmlPoliza) { x.Tomador = xmlPersona{} }, sev: ports.SeveridadError, codigo: codPersonaVacia},
 		{name: "tomador sin identificar", mutar: func(x *xmlPoliza) { x.Tomador.Fisica.TipoIdentificacion = "NO" }, sev: ports.SeveridadError, codigo: codSinIdentificar},
 		{name: "tipo de identificación desconocido", mutar: func(x *xmlPoliza) { x.Tomador.Fisica.TipoIdentificacion = "ZZ" }, sev: ports.SeveridadError, codigo: codTipoIdentificacion},

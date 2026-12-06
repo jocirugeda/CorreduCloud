@@ -1,0 +1,651 @@
+{
+  "metadata": {
+    "normativa": "Anexo Ley 20/2015 (LOSSEAR) - DGSFP",
+    "estandar_intercambio": "CIMA / EIAC",
+    "version_catalogo": "2026.1",
+    "estado": "semilla_erp"
+  },
+  "ramos": [
+    {
+      "codigo_dgs": 1,
+      "codigo_eiac": "01",
+      "grupo": "No Vida",
+      "denominacion": "Accidentes",
+      "descripcion": "Accidentes individuales, colectivos, laborales y enfermedades profesionales"
+    },
+    {
+      "codigo_dgs": 2,
+      "codigo_eiac": "02",
+      "grupo": "No Vida",
+      "denominacion": "Enfermedad",
+      "descripcion": "Asistencia sanitaria, reembolso de gastos médicos y subsidios por enfermedad"
+    },
+    {
+      "codigo_dgs": 3,
+      "codigo_eiac": "03",
+      "grupo": "No Vida",
+      "denominacion": "Vehículos terrestres",
+      "descripcion": "Daños propios (cascos) en vehículos terrestres no ferroviarios"
+    },
+    {
+      "codigo_dgs": 4,
+      "codigo_eiac": "04",
+      "grupo": "No Vida",
+      "denominacion": "Vehículos ferroviarios",
+      "descripcion": "Daños sufridos por vehículos ferroviarios"
+    },
+    {
+      "codigo_dgs": 5,
+      "codigo_eiac": "05",
+      "grupo": "No Vida",
+      "denominacion": "Vehículos aéreos",
+      "descripcion": "Cascos y daños sufridos por aeronaves"
+    },
+    {
+      "codigo_dgs": 6,
+      "codigo_eiac": "06",
+      "grupo": "No Vida",
+      "denominacion": "Vehículos marítimos, lacustres y fluviales",
+      "descripcion": "Cascos y daños sufridos por embarcaciones"
+    },
+    {
+      "codigo_dgs": 7,
+      "codigo_eiac": "07",
+      "grupo": "No Vida",
+      "denominacion": "Mercancías transportadas",
+      "descripcion": "Daños en mercancías, equipajes y demás bienes transportados"
+    },
+    {
+      "codigo_dgs": 8,
+      "codigo_eiac": "08",
+      "grupo": "No Vida",
+      "denominacion": "Incendio y elementos naturales",
+      "descripcion": "Daños por incendio, explosión, tormenta y elementos naturales (base Multirriesgos)"
+    },
+    {
+      "codigo_dgs": 9,
+      "codigo_eiac": "09",
+      "grupo": "No Vida",
+      "denominacion": "Otros daños a los bienes",
+      "descripcion": "Robo, rotura de cristales, daños por agua, avería de maquinaria, todo riesgo construcción"
+    },
+    {
+      "codigo_dgs": 10,
+      "codigo_eiac": "10",
+      "grupo": "No Vida",
+      "denominacion": "Responsabilidad civil en vehículos terrestres automóviles",
+      "descripcion": "Suscripción obligatoria (SOA), voluntaria y responsabilidad del transportista terrestre"
+    },
+    {
+      "codigo_dgs": 11,
+      "codigo_eiac": "11",
+      "grupo": "No Vida",
+      "denominacion": "Responsabilidad civil en vehículos aéreos",
+      "descripcion": "Responsabilidad civil derivada del uso de aeronaves y transportista aéreo"
+    },
+    {
+      "codigo_dgs": 12,
+      "codigo_eiac": "12",
+      "grupo": "No Vida",
+      "denominacion": "Responsabilidad civil en vehículos marítimos, lacustres y fluviales",
+      "descripcion": "Responsabilidad civil derivada del uso de embarcaciones y transportista marítimo"
+    },
+    {
+      "codigo_dgs": 13,
+      "codigo_eiac": "13",
+      "grupo": "No Vida",
+      "denominacion": "Responsabilidad civil en general",
+      "descripcion": "RC Explotación, Profesional, Patronal, Productos y Familiar (distinta de ramos 10, 11 y 12)"
+    },
+    {
+      "codigo_dgs": 14,
+      "codigo_eiac": "14",
+      "grupo": "No Vida",
+      "denominacion": "Crédito",
+      "descripcion": "Insolvencia general, crédito a la exportación, ventas a plazos, crédito hipotecario"
+    },
+    {
+      "codigo_dgs": 15,
+      "codigo_eiac": "15",
+      "grupo": "No Vida",
+      "denominacion": "Caución",
+      "descripcion": "Caución directa y caución indirecta (garantías ante administraciones y terceros)"
+    },
+    {
+      "codigo_dgs": 16,
+      "codigo_eiac": "16",
+      "grupo": "No Vida",
+      "denominacion": "Pérdidas pecuniarias diversas",
+      "descripcion": "Riesgos del empleo, insuficiencia de ingresos, paralización de actividad, pérdida de beneficios"
+    },
+    {
+      "codigo_dgs": 17,
+      "codigo_eiac": "17",
+      "grupo": "No Vida",
+      "denominacion": "Defensa jurídica",
+      "descripcion": "Gastos judiciales, reclamación de daños y servicios de asistencia jurídica"
+    },
+    {
+      "codigo_dgs": 18,
+      "codigo_eiac": "18",
+      "grupo": "No Vida",
+      "denominacion": "Asistencia",
+      "descripcion": "Asistencia en viaje, asistencia en carretera y asistencia en el hogar"
+    },
+    {
+      "codigo_dgs": 19,
+      "codigo_eiac": "19",
+      "grupo": "No Vida",
+      "denominacion": "Decesos",
+      "descripcion": "Prestación de servicios funerarios y gastos derivados del fallecimiento"
+    },
+    {
+      "codigo_dgs": "V1",
+      "codigo_eiac": "20",
+      "grupo": "Vida",
+      "denominacion": "Vida",
+      "descripcion": "Vida riesgo (fallecimiento), supervivencia, mixtos, rentas vitalicias y temporales"
+    },
+    {
+      "codigo_dgs": "V2",
+      "codigo_eiac": "21",
+      "grupo": "Vida",
+      "denominacion": "Nupcialidad y natalidad",
+      "descripcion": "Capitales pagaderos en caso de matrimonio o nacimiento"
+    },
+    {
+      "codigo_dgs": "V3",
+      "codigo_eiac": "22",
+      "grupo": "Vida",
+      "denominacion": "Seguros vinculados a fondos de inversión (Unit-Linked)",
+      "descripcion": "Seguros sobre la vida en los que el tomador asume el riesgo de la inversión"
+    },
+    {
+      "codigo_dgs": "V4",
+      "codigo_eiac": "23",
+      "grupo": "Vida",
+      "denominacion": "Tontinas",
+      "descripcion": "Asociaciones de suscriptores para capitalizar aportaciones en común"
+    },
+    {
+      "codigo_dgs": "V5",
+      "codigo_eiac": "24",
+      "grupo": "Vida",
+      "denominacion": "Operaciones de capitalización",
+      "descripcion": "Operaciones basadas en técnica actuarial a cambio de primas únicas o periódicas"
+    },
+    {
+      "codigo_dgs": "V6",
+      "codigo_eiac": "25",
+      "grupo": "Vida",
+      "denominacion": "Gestión de fondos colectivos de jubilación",
+      "descripcion": "Gestión de inversiones y activos de entidades de previsión"
+    },
+    {
+      "codigo_dgs": "V7",
+      "codigo_eiac": "26",
+      "grupo": "Vida",
+      "denominacion": "Operaciones de previsión social",
+      "descripcion": "Regímenes regulados por legislación de Seguridad Social / previsión empresarial"
+    }
+  ],
+  "agrupaciones_comerciales_eiac": [
+    {
+      "codigo_agrupacion": "AUTO",
+      "nombre": "Automóviles (Paquete comercial)",
+      "ramos_dgs_incluidos": [
+        1,
+        3,
+        10,
+        17,
+        18
+      ],
+      "ramo_eiac_principal": "10"
+    },
+    {
+      "codigo_agrupacion": "HOGAR",
+      "nombre": "Multirriesgo Hogar",
+      "ramos_dgs_incluidos": [
+        8,
+        9,
+        13,
+        17,
+        18
+      ],
+      "ramo_eiac_principal": "08"
+    },
+    {
+      "codigo_agrupacion": "COMERCIO_PYME",
+      "nombre": "Multirriesgo Comercio / Pyme / Industrial",
+      "ramos_dgs_incluidos": [
+        8,
+        9,
+        13,
+        16,
+        17,
+        18
+      ],
+      "ramo_eiac_principal": "08"
+    },
+    {
+      "codigo_agrupacion": "COMUNIDADES",
+      "nombre": "Multirriesgo Comunidades de Propietarios",
+      "ramos_dgs_incluidos": [
+        8,
+        9,
+        13,
+        17,
+        18
+      ],
+      "ramo_eiac_principal": "08"
+    },
+    {
+      "codigo_agrupacion": "SALUD",
+      "nombre": "Asistencia Sanitaria / Salud",
+      "ramos_dgs_incluidos": [
+        2
+      ],
+      "ramo_eiac_principal": "02"
+    }
+  ],
+  "matriz_autorizaciones_dgs": [
+    {
+      "codigo_dgs": "C0058",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "C0511",
+      "ramos_autorizados": [
+        1,
+        "V1",
+        "V2",
+        "V3",
+        "V5",
+        "V6",
+        "V7"
+      ]
+    },
+    {
+      "codigo_dgs": "C0109",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        "V1",
+        "V2",
+        "V3",
+        "V5"
+      ]
+    },
+    {
+      "codigo_dgs": "C0723",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "C0724",
+      "ramos_autorizados": [
+        1,
+        2,
+        "V1",
+        "V2",
+        "V3",
+        "V5",
+        "V6"
+      ]
+    },
+    {
+      "codigo_dgs": "C0072",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V2",
+        "V3",
+        "V5",
+        "V6"
+      ]
+    },
+    {
+      "codigo_dgs": "E0189",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "codigo_dgs": "C0039",
+      "ramos_autorizados": [
+        1,
+        2,
+        "V1",
+        "V2",
+        "V3",
+        "V5",
+        "V6"
+      ]
+    },
+    {
+      "codigo_dgs": "C0468",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V2",
+        "V3",
+        "V5"
+      ]
+    },
+    {
+      "codigo_dgs": "C0613",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "codigo_dgs": "C0784",
+      "ramos_autorizados": [
+        1,
+        "V1",
+        "V3",
+        "V5"
+      ]
+    },
+    {
+      "codigo_dgs": "C0720",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        9,
+        10,
+        13,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "codigo_dgs": "M0083",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        9,
+        10,
+        13,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "codigo_dgs": "M0050",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        9,
+        10,
+        13,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "codigo_dgs": "C0031",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V2",
+        "V3",
+        "V5",
+        "V6"
+      ]
+    },
+    {
+      "codigo_dgs": "C0174",
+      "ramos_autorizados": [
+        1,
+        2,
+        8,
+        9,
+        13,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V2",
+        "V3",
+        "V5"
+      ]
+    },
+    {
+      "codigo_dgs": "C0133",
+      "ramos_autorizados": [
+        1,
+        2,
+        8,
+        9,
+        13,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V2",
+        "V3",
+        "V5"
+      ]
+    },
+    {
+      "codigo_dgs": "C0124",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        8,
+        9,
+        10,
+        13,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "C0320",
+      "ramos_autorizados": [
+        1,
+        2,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "C0461",
+      "ramos_autorizados": [
+        1,
+        2,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "C0161",
+      "ramos_autorizados": [
+        1,
+        2,
+        8,
+        9,
+        13,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "codigo_dgs": "M0134",
+      "ramos_autorizados": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        "V1",
+        "V3",
+        "V5"
+      ]
+    }
+  ]
+}

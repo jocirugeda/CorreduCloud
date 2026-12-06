@@ -161,6 +161,7 @@ type Ramo struct {
 	Codigo     string
 	Nombre     string
 	DatosSalud bool
+	EtiquetaNc string
 }
 
 type Recibo struct {
