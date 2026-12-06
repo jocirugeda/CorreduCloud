@@ -1,0 +1,66 @@
+# CorreduCloud · tareas de desarrollo
+-include .env
+export
+
+DB_DSN          ?= postgres://corredu:corredu@localhost:5432/corredu?sslmode=disable
+MIGRATIONS_DIR  := db/migrations
+SEED_DIR        := db/seed
+MIGRATE_VERSION := v4.18.1
+SQLC_VERSION    := 1.27.0
+LINT_VERSION    := v2.15.0
+
+MIGRATE := go run -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@$(MIGRATE_VERSION)
+LINT    := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(LINT_VERSION)
+SQLC    := docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/src -w /src sqlc/sqlc:$(SQLC_VERSION)
+
+.PHONY: help db-up db-down migrate-up migrate-down migrate-new seed sqlc sqlc-vet \
+        build run test lint fmt fetch-xsd
+
+help: ## Muestra esta ayuda
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
+
+db-up: ## Arranca PostgreSQL local (docker compose)
+	docker compose -f deploy/docker-compose.dev.yml up -d --wait db
+
+db-down: ## Para PostgreSQL local
+	docker compose -f deploy/docker-compose.dev.yml down
+
+migrate-up: ## Aplica todas las migraciones
+	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_DSN)" up
+
+migrate-down: ## Revierte todas las migraciones
+	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_DSN)" down -all
+
+migrate-new: ## Crea una migración: make migrate-new NAME=descripcion
+	$(MIGRATE) create -ext sql -dir $(MIGRATIONS_DIR) -seq -digits 6 $(NAME)
+
+seed: ## Carga los datos semilla (idempotente)
+	@for f in $(SEED_DIR)/*.sql; do \
+		echo "seed: $$f"; \
+		psql "$(DB_DSN)" -v ON_ERROR_STOP=1 -q -f "$$f" || exit 1; \
+	done
+
+sqlc: ## Genera el código Go de las consultas
+	$(SQLC) generate
+
+sqlc-vet: ## Valida las consultas contra el esquema
+	$(SQLC) compile
+
+build: ## Compila el binario
+	go build -o bin/correducloud ./cmd/correducloud
+
+run: ## Ejecuta el servidor
+	go run ./cmd/correducloud serve
+
+test: ## Tests con detector de carreras
+	go test ./... -race
+
+lint: ## golangci-lint
+	$(LINT) run ./...
+
+fmt: ## gofmt + goimports
+	gofmt -w .
+
+fetch-xsd: ## Indica cómo obtener los XSD oficiales EIAC
+	@echo "Descarga los XSD de la Biblioteca EIAC de CIMA (https://www.cimaseg.es/mundo-eiac/)"
+	@echo "y colócalos en ./xsd/v06 y ./xsd/v07_1. No se redistribuyen en el repositorio."

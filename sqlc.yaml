@@ -1,0 +1,18 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations   # sqlc ignora los *.down.sql de golang-migrate
+    queries: db/queries
+    gen:
+      go:
+        package: pgdb
+        out: internal/adapters/postgres/pgdb
+        sql_package: pgx/v5
+        emit_interface: true
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type: github.com/google/uuid.NullUUID

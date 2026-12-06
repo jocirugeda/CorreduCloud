@@ -1,0 +1,82 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[1]",
+    "poliza": {
+      "poliza": {
+        "companiaDGS": "M0083",
+        "ramoCodigo": "211",
+        "numeroPoliza": "VID-0001",
+        "estado": "VIGENTE",
+        "fechaEfecto": "2026-09-01T00:00:00Z",
+        "formaPago": "SEMESTRAL",
+        "primaTotal": "89.99",
+        "producto": "Vida",
+        "descripcionRiesgo": "Vida riesgo"
+      },
+      "intervinientes": [
+        {
+          "rol": "TOMADOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "12345678Z"
+            },
+            "tipoPersona": "F",
+            "nombre": "María",
+            "apellido1": "García",
+            "apellido2": "López",
+            "contactos": [
+              {
+                "tipo": "DIRECCION",
+                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+              }
+            ]
+          }
+        },
+        {
+          "rol": "ASEGURADO",
+          "cliente": {
+            "documento": {
+              "tipo": "PAS",
+              "numero": "AB123456"
+            },
+            "tipoPersona": "F",
+            "nombre": "Anna",
+            "apellido1": "Müller"
+          }
+        },
+        {
+          "rol": "ASEGURADO",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "00000000T"
+            },
+            "tipoPersona": "F",
+            "nombre": "Lucía",
+            "apellido1": "Pérez",
+            "apellido2": "Sanz",
+            "fechaNacimiento": "1975-12-01T00:00:00Z"
+          }
+        },
+        {
+          "rol": "BENEFICIARIO",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "87654321X"
+            },
+            "tipoPersona": "F",
+            "nombre": "Pedro",
+            "apellido1": "Ruiz"
+          }
+        }
+      ],
+      "movimiento": {
+        "tipo": "NUEVA_PRODUCCION",
+        "fecha": "2026-09-01T00:00:00Z"
+      }
+    }
+  }
+]

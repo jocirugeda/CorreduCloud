@@ -111,7 +111,7 @@ El usuario **no aprende una aplicación nueva**: trabaja en Nextcloud (web, escr
 
 ### **1.4. Instrucciones de instalación:**
 
-**Requisitos:** Docker ≥ 24 y Docker Compose v2, Go ≥ 1.23 (solo para desarrollo), `make`.
+**Requisitos:** Docker ≥ 24 y Docker Compose v2, Go ≥ 1.25 (solo para desarrollo), `make`.
 
 ```bash
 # 1. Clonar

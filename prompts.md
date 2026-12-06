@@ -71,7 +71,7 @@ Recursos de documentacion :
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
 
-**Prompt 1:**
+**Prompt 1:** _(implementación de la estructura de ficheros: incluido en el prompt 1 de la sección 3)_
 
 **Prompt 2:**
 
@@ -105,7 +105,13 @@ Recursos de documentacion :
 
 ### 3. Modelo de Datos
 
-**Prompt 1:**
+**Prompt 1** (implementación del esquema PostgreSQL y de la estructura de ficheros, ticket CC-05, Claude Code):
+
+```
+revisa el repositorio y que implementes la estructra de ficheros y la parte del modelo de datos en postgres carpeta db
+```
+
+*Resultado:* migración `db/migrations/000001_init` con las 17 tablas del modelo, semillas en `db/seed`, consultas sqlc en `db/queries` con su código Go generado, tests de integración y PR #1.
 
 **Prompt 2:**
 
@@ -135,9 +141,27 @@ Recursos de documentacion :
 
 ### 6. Tickets de Trabajo
 
-**Prompt 1:**
+**Prompt 1** (implementación del ticket CC-12, Claude Code):
 
-**Prompt 2:**
+```
+implementa el ticket CC-12 del parser EIAC V06
+```
+
+Aclaración posterior, tras indicar el asistente que no encontraba los XSD:
+
+```
+en la carpeta xsd estal los ejemplos y xsd de los ficjeros EIAC
+```
+
+*Resultado:* puerto `EIACReader`, detección de cabecera, lector V06 de pólizas en streaming con incidencias por XPath, dominio (NIF/NIE/CIF, importes), migración `000002`, ficheros sintéticos validados contra el XSD oficial, tests golden, de memoria (50 MB) y fuzzing.
+
+**Prompt 2** (documentación de lo implementado y lista de pendientes, Claude Code):
+
+```
+haz la documentacion de todo lo implementado y crea un fichero con todos los temas pendientes
+```
+
+*Resultado:* `docs/README.md`, `docs/base-de-datos.md`, `docs/eiac-v06.md` y `docs/PENDIENTES.md`.
 
 **Prompt 3:**
 
@@ -145,8 +169,20 @@ Recursos de documentacion :
 
 ### 7. Pull Requests
 
-**Prompt 1:**
+**Prompt 1** (PR #1, CC-05):
 
-**Prompt 2:**
+```
+haz commit de los cambios en una rama nueva
+```
+
+```
+sí, sube la rama y abre la PR
+```
+
+**Prompt 2** (PR de CC-12):
+
+```
+haz commit de CC-12 junto con la documentacion y abre la PR , añade los prompts
+```
 
 **Prompt 3:**

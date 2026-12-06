@@ -1,0 +1,82 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[1]",
+    "incidencias": [
+      {
+        "severidad": "ERROR",
+        "codigo": "DOCUMENTO_INVALIDO",
+        "mensaje": "documento identificativo inválido: \"12345678A\" tiene letra de control A, se esperaba Z",
+        "xpath": "/ProcesosEIAC/Objetos/Poliza[1]/Tomador/PersonaFisica/IdPersona"
+      }
+    ]
+  },
+  {
+    "indice": 2,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[2]",
+    "poliza": {
+      "poliza": {
+        "companiaDGS": "C0058",
+        "ramoCodigo": "241",
+        "numeroPoliza": "INC-0002",
+        "estado": "VIGENTE",
+        "fechaEfecto": "2026-11-01T00:00:00Z",
+        "fechaVencimiento": "2027-11-01T00:00:00Z",
+        "formaPago": "TRIMESTRAL",
+        "primaTotal": "300.00",
+        "producto": "Automóviles",
+        "descripcionRiesgo": "Turismo"
+      },
+      "intervinientes": [
+        {
+          "rol": "TOMADOR",
+          "cliente": {
+            "documento": {
+              "tipo": "NIF",
+              "numero": "87654321X"
+            },
+            "tipoPersona": "F",
+            "nombre": "Nombre",
+            "apellido1": "Apellido",
+            "contactos": [
+              {
+                "tipo": "DIRECCION",
+                "valor": "Calle Mayor 1, 28001 Madrid (28) ESP"
+              }
+            ]
+          }
+        }
+      ],
+      "movimiento": {
+        "tipo": "CARTERA",
+        "fecha": "2026-11-01T00:00:00Z"
+      }
+    },
+    "incidencias": [
+      {
+        "severidad": "AVISO",
+        "codigo": "PERSONA_SIN_IDENTIFICAR",
+        "mensaje": "persona sin documento identificativo: no se puede unificar",
+        "xpath": "/ProcesosEIAC/Objetos/Poliza[2]/Asegurado/PersonaFisica/TipoIdentificacion"
+      },
+      {
+        "severidad": "AVISO",
+        "codigo": "DOCUMENTO_INVALIDO",
+        "mensaje": "documento identificativo inválido: \"11111111A\" tiene letra de control A, se esperaba H",
+        "xpath": "/ProcesosEIAC/Objetos/Poliza[2]/DatosRiesgos/Riesgo[1]/RiesgoAutos/Conductores/Conductor[1]/DatosConductor/IdPersona"
+      }
+    ]
+  },
+  {
+    "indice": 3,
+    "xpath": "/ProcesosEIAC/Objetos/Poliza[3]",
+    "incidencias": [
+      {
+        "severidad": "AVISO",
+        "codigo": "POLIZA_EN_PROPUESTA",
+        "mensaje": "póliza INC-0003 en propuesta: se omite hasta que entre en vigor",
+        "xpath": "/ProcesosEIAC/Objetos/Poliza[3]/SituacionPoliza"
+      }
+    ]
+  }
+]
