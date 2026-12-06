@@ -105,6 +105,7 @@
         "estado": "VIGENTE",
         "fechaEfecto": "2026-11-01T00:00:00Z",
         "fechaVencimiento": "2027-11-01T00:00:00Z",
+        "formaPago": "IRREGULAR",
         "primaTotal": "1200.00",
         "producto": "Automóviles",
         "descripcionRiesgo": "Furgoneta 5678-DEF"
@@ -132,14 +133,6 @@
         "tipo": "CARTERA",
         "fecha": "2026-11-01T00:00:00Z"
       }
-    },
-    "incidencias": [
-      {
-        "severidad": "AVISO",
-        "codigo": "FRACCION_PAGO_DESCONOCIDA",
-        "mensaje": "fracción de pago \"EX\" sin equivalente: forma de pago sin informar",
-        "xpath": "/ProcesosEIAC/Objetos/Poliza[2]/FraccionPago"
-      }
-    ]
+    }
   }
 ]

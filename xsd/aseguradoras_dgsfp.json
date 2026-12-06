@@ -1,0 +1,289 @@
+{
+  "metadata": {
+    "fuente": "Registro Administrativo de Entidades Aseguradoras y Reaseguradoras (DGSFP)",
+    "estandar": "EIAC / CIMA",
+    "estado_datos": "semilla_provisional",
+    "total_registros": 22
+  },
+  "aseguradoras": [
+    {
+      "codigo_dgs": "C0058",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "MAPFRE ESPAÑA, Compañía de Seguros y Reaseguros, S.A.",
+      "nombre_comercial": "MAPFRE España",
+      "nif": "A28141935",
+      "ramos": [
+        "No Vida",
+        "Multirriesgo",
+        "Autos"
+      ],
+      "grupo_societario": "MAPFRE",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0511",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "MAPFRE VIDA, S.A. de Seguros y Reaseguros sobre la Vida Humana",
+      "nombre_comercial": "MAPFRE Vida",
+      "nif": "A28229599",
+      "ramos": [
+        "Vida",
+        "Pensiones"
+      ],
+      "grupo_societario": "MAPFRE",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0109",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "ALLIANZ, Compañía de Seguros y Reaseguros, S.A.",
+      "nombre_comercial": "Allianz",
+      "nif": "A28007748",
+      "ramos": [
+        "Vida",
+        "No Vida"
+      ],
+      "grupo_societario": "Allianz",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0723",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "AXA SEGUROS GENERALES, S.A. de Seguros y Reaseguros",
+      "nombre_comercial": "AXA Seguros Generales",
+      "nif": "A60917978",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "AXA",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0724",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "AXA VIDA, S.A. de Seguros y Reaseguros",
+      "nombre_comercial": "AXA Vida",
+      "nif": "A28235646",
+      "ramos": [
+        "Vida"
+      ],
+      "grupo_societario": "AXA",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0072",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "GENERALI ESPAÑA, S.A. de Seguros y Reaseguros",
+      "nombre_comercial": "Generali España",
+      "nif": "A28007268",
+      "ramos": [
+        "Vida",
+        "No Vida"
+      ],
+      "grupo_societario": "Generali",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "E0189",
+      "tipo_entidad": "Sucursal EEE",
+      "razon_social": "ZURICH INSURANCE EUROPE AG, Sucursal en España",
+      "nombre_comercial": "Zurich",
+      "nif": "W0072130H",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "Zurich",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0039",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "ZURICH VIDA, Compañía de Seguros y Reaseguros, S.A.",
+      "nombre_comercial": "Zurich Vida",
+      "nif": "A08168213",
+      "ramos": [
+        "Vida"
+      ],
+      "grupo_societario": "Zurich",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0468",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "OCCIDENT GCO, S.A. de Seguros y Reaseguros",
+      "nombre_comercial": "Occident",
+      "nif": "A28119220",
+      "ramos": [
+        "Vida",
+        "No Vida"
+      ],
+      "grupo_societario": "GCO",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0613",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "REALE SEGUROS GENERALES, S.A.",
+      "nombre_comercial": "Reale Seguros",
+      "nif": "A78520293",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "Reale Group",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0784",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "REALE VIDA Y PENSIONES, S.A. de Seguros",
+      "nombre_comercial": "Reale Vida",
+      "nif": "A84930791",
+      "ramos": [
+        "Vida",
+        "Pensiones"
+      ],
+      "grupo_societario": "Reale Group",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0720",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "LÍNEA DIRECTA ASEGURADORA, S.A.",
+      "nombre_comercial": "Línea Directa",
+      "nif": "A80871031",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "Línea Directa",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "M0083",
+      "tipo_entidad": "Mutua",
+      "razon_social": "MUTUA MADRILEÑA AUTOMOVILISTA, Sociedad de Seguros a Prima Fija",
+      "nombre_comercial": "Mutua Madrileña",
+      "nif": "G28027118",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "Grupo Mutua Madrileña",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "M0050",
+      "tipo_entidad": "Mutua",
+      "razon_social": "PELAYO, Mutua de Seguros y Reaseguros a Prima Fija",
+      "nombre_comercial": "Pelayo",
+      "nif": "G28031623",
+      "ramos": [
+        "No Vida"
+      ],
+      "grupo_societario": "Pelayo",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0031",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "CAJA DE SEGUROS REUNIDOS, Compañía de Seguros y Reaseguros, S.A.",
+      "nombre_comercial": "CASER",
+      "nif": "A28013050",
+      "ramos": [
+        "Vida",
+        "No Vida"
+      ],
+      "grupo_societario": "Helvetia",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0174",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "SANTA LUCÍA, S.A. Compañía de Seguros y Reaseguros",
+      "nombre_comercial": "Santalucía",
+      "nif": "A28039790",
+      "ramos": [
+        "Vida",
+        "No Vida",
+        "Decesos"
+      ],
+      "grupo_societario": "Grupo Santalucía",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0133",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "OCASO, S.A., Compañía de Seguros y Reaseguros",
+      "nombre_comercial": "Ocaso",
+      "nif": "A28016608",
+      "ramos": [
+        "Vida",
+        "No Vida",
+        "Decesos"
+      ],
+      "grupo_societario": "Ocaso",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0124",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "SEGURCAIXA ADESLAS, S.A. de Seguros y Reaseguros",
+      "nombre_comercial": "SegurCaixa Adeslas",
+      "nif": "A28011864",
+      "ramos": [
+        "No Vida",
+        "Salud"
+      ],
+      "grupo_societario": "Mutua Madrileña / VidaCaixa",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0320",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "SANITAS, S.A. de Seguros",
+      "nombre_comercial": "Sanitas",
+      "nif": "A28037042",
+      "ramos": [
+        "Salud"
+      ],
+      "grupo_societario": "Bupa",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0461",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "ASISA, Asistencia Sanitaria Interprovincial de Seguros, S.A.U.",
+      "nombre_comercial": "ASISA",
+      "nif": "A08169294",
+      "ramos": [
+        "Salud"
+      ],
+      "grupo_societario": "Grupo ASISA",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "C0161",
+      "tipo_entidad": "Sociedad Anónima",
+      "razon_social": "DKV SEGUROS Y REASEGUROS, S.A. Española",
+      "nombre_comercial": "DKV Seguros",
+      "nif": "A50004209",
+      "ramos": [
+        "Salud",
+        "No Vida"
+      ],
+      "grupo_societario": "ERGO / Munich Re",
+      "activa": true
+    },
+    {
+      "codigo_dgs": "M0134",
+      "tipo_entidad": "Mutua",
+      "razon_social": "FIATC, Mutua de Seguros y Reaseguros",
+      "nombre_comercial": "FIATC",
+      "nif": "G08171407",
+      "ramos": [
+        "Vida",
+        "No Vida"
+      ],
+      "grupo_societario": "FIATC",
+      "activa": true
+    }
+  ]
+}

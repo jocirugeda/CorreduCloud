@@ -53,12 +53,17 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 	num := strings.TrimSpace(x.DatosPoliza.IdPoliza)
 
 	situacion := strings.TrimSpace(x.SituacionPoliza)
-	if situacion == situacionPropuesta {
-		m.add(ports.SeveridadAviso, codPolizaPropuesta, m.base.Hijo("SituacionPoliza"),
-			"póliza %s en propuesta: se omite hasta que entre en vigor", num)
-		return nil, nil
-	}
 	estado, ok := situacionPoliza[situacion]
+	if situacion == situacionPR {
+		if !prorrogada(x.Fechas) {
+			m.add(ports.SeveridadAviso, codPolizaPropuesta, m.base.Hijo("SituacionPoliza"),
+				"póliza %s en propuesta (PR anterior a la fecha de efecto): se omite hasta que entre en vigor", num)
+			return nil, nil
+		}
+		m.add(ports.SeveridadAviso, codPolizaProrrogada, m.base.Hijo("SituacionPoliza"),
+			"póliza %s con situación PR posterior a la fecha de efecto: se trata como prorrogada (VIGENTE)", num)
+		estado, ok = domain.PolizaVigente, true
+	}
 	if !ok {
 		m.add(ports.SeveridadError, codSituacionDesconoc, m.base.Hijo("SituacionPoliza"),
 			"situación de póliza %q desconocida", situacion)
@@ -108,6 +113,21 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 		Intervinientes: m.intervinientes(x),
 		Movimiento:     mov,
 	}, nil
+}
+
+// prorrogada indica si una póliza con situación PR la recibió en o después de
+// su fecha de efecto (prórroga) y no antes (propuesta). Sin fechas legibles se
+// aplica el significado EIAC: propuesta.
+func prorrogada(f xmlFechas) bool {
+	situacion, err := eiac.ParseFecha(f.FechaSituacion)
+	if err != nil {
+		return false
+	}
+	efecto, err := eiac.ParseFecha(f.FechaEfectoActual)
+	if err != nil {
+		return false
+	}
+	return !situacion.Before(efecto)
 }
 
 func (m *mapper) fecha(s string, path eiac.XPath, obligatoria bool) (*time.Time, bool) {

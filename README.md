@@ -391,6 +391,7 @@ erDiagram
         varchar codigo UK "codigo de ramo EIAC"
         varchar nombre "NOT NULL"
         boolean datos_salud "NOT NULL default false"
+        varchar etiqueta_nc "NOT NULL"
     }
     CLIENTE {
         uuid id PK
@@ -423,7 +424,7 @@ erDiagram
         varchar estado "VIGENTE / ANULADA / SUSPENDIDA / VENCIDA - NOT NULL"
         date fecha_efecto "NOT NULL"
         date fecha_vencimiento
-        varchar forma_pago "ANUAL / SEMESTRAL / TRIMESTRAL / MENSUAL / UNICA"
+        varchar forma_pago "ANUAL / SEMESTRAL / CUATRIMESTRAL / TRIMESTRAL / BIMESTRAL / MENSUAL / UNICA / IRREGULAR"
         numeric prima_total "precision 12.2"
         varchar producto
         text descripcion_riesgo
@@ -546,7 +547,7 @@ erDiagram
 
 **COMPANIA**: aseguradora emisora. `codigo_dgs` (clave de la Dirección General de Seguros) es la clave natural con la que se identifica la compañía en los ficheros EIAC. `etiqueta_nc` es el nombre de la etiqueta en Nextcloud (`compañia:MAPFRE`). Relación 1:N con `POLIZA` y `FICHERO_EIAC`.
 
-**RAMO**: catálogo de ramos (autos, hogar, vida, salud, decesos, RC…), cargado como semilla a partir del diccionario de datos EIAC. `datos_salud = true` marca los ramos con datos de categoría especial (salud, vida, accidentes), lo que restringe el acceso a sus documentos a grupos concretos.
+**RAMO**: catálogo de ramos, cargado como semilla con las claves `claves_ramo` de EIAC (`2101`, `281`…) y la denominación del catálogo DGS. `datos_salud = true` marca los ramos con datos de categoría especial (salud, vida, accidentes), lo que restringe el acceso a sus documentos a grupos concretos. `etiqueta_nc` es su etiqueta en Nextcloud: la agrupación comercial para los ramos principales (`ramo:auto`, `ramo:salud`, `ramo:multirriesgo`) y la denominación del ramo para el resto (`ramo:vida`, `ramo:decesos`…).
 
 **CLIENTE**: persona física o jurídica **unificada**. `documento` se guarda normalizado (mayúsculas, sin guiones, dígito de control validado) con restricción `UNIQUE`, y es el pivote de unificación entre compañías. `fusionado_en` (FK autorreferenciada) permite fusionar duplicados sin perder trazabilidad. `nc_carpeta_path` y `nc_contacto_uid` vinculan el cliente con su carpeta y su vCard en Nextcloud.
 

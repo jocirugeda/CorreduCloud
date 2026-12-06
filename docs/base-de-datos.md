@@ -39,7 +39,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 | `cliente` | `UNIQUE (documento)` normalizado (`^[0-9A-Z]+$`); `tipo_documento` ∈ NIF, NIE, CIF, PAS, OTR; `fusionado_en` autorreferencia (no puede apuntar a sí mismo) |
 | `contacto_cliente` | `UNIQUE (cliente_id, tipo, valor)`; como mucho un `principal` por cliente y tipo (índice único parcial) |
 | `comunicacion` | `canal` ∈ EMAIL, TELEFONO, TALK, CARTA; `sentido` ∈ ENTRANTE, SALIENTE |
-| `poliza` | `UNIQUE (compania_id, numero_poliza)`; `fecha_vencimiento >= fecha_efecto`; `forma_pago` ∈ ANUAL, SEMESTRAL, CUATRIMESTRAL, TRIMESTRAL, BIMESTRAL, MENSUAL, UNICA |
+| `poliza` | `UNIQUE (compania_id, numero_poliza)`; `fecha_vencimiento >= fecha_efecto`; `forma_pago` ∈ ANUAL, SEMESTRAL, CUATRIMESTRAL, TRIMESTRAL, BIMESTRAL, MENSUAL, UNICA, IRREGULAR |
 | `poliza_interviniente` | PK `(poliza_id, cliente_id, rol)`; `rol` ∈ TOMADOR, ASEGURADO, BENEFICIARIO, CONDUCTOR |
 | `movimiento_poliza` | Histórico inmutable; `datos_origen JSONB` con el fragmento EIAC normalizado |
 | `recibo` | `UNIQUE (poliza_id, numero_recibo)`; `prima_total >= 0` salvo `EXTORNO` |

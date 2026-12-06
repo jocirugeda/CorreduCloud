@@ -95,22 +95,67 @@ Un mismo cliente con el mismo rol aparece una sola vez. Cada cliente incluye sus
 | `OT` | Otro (`OTR`): igual que el pasaporte |
 | `NO` | Sin documento: no se puede unificar el cliente |
 
-`NI` se trata igual que `CI` porque el ejemplo oficial envía un CIF de persona jurídica con `NI`.
+`NI` se trata igual que `CI`: muchas aseguradoras (y el ejemplo oficial) envían un CIF de persona jurídica con `NI`, así que el tipo real se deduce del propio documento.
 
 ### Tablas de códigos (`v06/codigos.go`)
 
-| `SituacionPoliza` | Estado | | `FraccionPago` | Forma de pago | | `ClasePoliza` | Movimiento |
-|---|---|---|---|---|---|---|---|
-| EV | VIGENTE | | AN | ANUAL | | NP | NUEVA_PRODUCCION |
-| AN | ANULADA | | SE | SEMESTRAL | | CA | CARTERA |
-| ES | SUSPENDIDA | | CU | CUATRIMESTRAL | | SU | SUPLEMENTO |
-| EX | VENCIDA | | TR | TRIMESTRAL | | AN | ANULACION |
-| PR | *se omite (propuesta)* | | BI | BIMESTRAL | | PC | CARTERA |
-| | | | ME | MENSUAL | | | |
-| | | | UN | UNICA | | | |
-| | | | EX | *sin informar* | | | |
+El XSD solo enumera los valores (`xs:restriction`) sin `xs:annotation`; el significado está en las tablas maestras del diccionario de datos EIAC (TIREA / CIMA). Los de `SituacionPoliza`, `FraccionPago` y `TipoIdentificacion` están confirmados (PENDIENTES 1.3).
 
-El XSD solo enumera los valores; los significados se han interpretado por las siglas (ver [PENDIENTES.md](PENDIENTES.md)).
+**`SituacionPoliza`**: estado administrativo del contrato en la cartera de la aseguradora.
+
+| Clave | Significado EIAC | Descripción | Estado |
+|---|---|---|---|
+| EV | En vigor | Póliza activa, emitida y con cobertura vigente | VIGENTE |
+| AN | Anulada | Cancelada definitivamente (impago, rescisión a vencimiento, reemplazo o solicitud del tomador) | ANULADA |
+| ES | En suspenso | Temporalmente sin cobertura (p. ej. periodo de gracia vencido antes de la anulación, o paralización acordada) | SUSPENDIDA |
+| EX | Expirada / vencida / extinguida | Póliza de duración determinada que llegó a su fecha fin sin renovación tácita | VENCIDA |
+| PR | Propuesta (proyecto, presupuesto, retenida); en algunas entidades, *prorrogada* | Ver regla abajo | *se omite* o VIGENTE |
+
+> **Regla para `PR`** (PENDIENTES 1.4). En EIAC significa *Propuesta* (solicitud pendiente de aceptación técnica, firma o cobro del primer recibo), pero algunas versiones o aseguradoras lo usan para *Prorrogada* (contrato vigente). El lector decide por cuándo lo envía la entidad, comparando `Fechas/FechaSituacion` con `Fechas/FechaEfectoActual`:
+>
+> | Caso | Interpretación | Resultado |
+> |---|---|---|
+> | Situación anterior al efecto | Propuesta | Se omite con AVISO `POLIZA_EN_PROPUESTA` |
+> | Situación igual o posterior al efecto | Prorrogada | Estado VIGENTE con AVISO `POLIZA_PR_PRORROGADA`, para revisarla |
+> | Falta alguna de las dos fechas o es ilegible | Propuesta (significado EIAC) | Se omite con AVISO `POLIZA_EN_PROPUESTA` |
+>
+> Es el único código que cambia el devengo de comisiones: si una compañía usa `PR` de forma distinta, revisar los avisos de sus ficheros.
+
+**`FraccionPago`**: cadencia de facturación de la prima dentro de la anualidad.
+
+| Clave | Significado EIAC | Recibos al año | Forma de pago |
+|---|---|---|---|
+| AN | Anual | 1 | ANUAL |
+| SE | Semestral | 2 | SEMESTRAL |
+| CU | Cuatrimestral | 3 | CUATRIMESTRAL |
+| TR | Trimestral | 4 | TRIMESTRAL |
+| BI | Bimestral | 6 | BIMESTRAL |
+| ME | Mensual | 12 | MENSUAL |
+| UN | Única | pago único para toda la duración (Vida / Decesos a prima única, temporales) | UNICA |
+| EX | Extraordinaria (irregular, excepcional) | fuera del calendario: suplementos, regularizaciones, extornos o fraccionamientos a medida | IRREGULAR |
+
+**`TipoIdentificacion`**: tipo de documento del interviniente (tratamiento en [Documento identificativo](#documento-identificativo)).
+
+| Clave | Significado EIAC | Uso |
+|---|---|---|
+| NI | NIF / DNI | Personas físicas españolas: 8 dígitos + letra, o NIF K, L, M |
+| CI | CIF | Personas jurídicas y entidades (letras A–H, J, N, P–S, U, V, W) |
+| EX | NIE / extranjero | Extranjero residente: X, Y, Z + 7 dígitos + letra |
+| PS | Pasaporte | No residentes sin NIE |
+| OT | Otros | Otros documentos válidos (p. ej. identificadores fiscales extranjeros) |
+| NO | No consta | Sin documento: menores asegurados, beneficiarios genéricos, datos históricos migrados |
+
+> **NI frente a CI.** Muchas aseguradoras envían CIF con `NI` (unificación tributaria de la AEAT; el ejemplo oficial lo hace). Por eso `NI`, `CI` y `EX` no se fían de la clave: `NormalizeTaxID` deduce NIF / NIE / CIF por la letra inicial y valida el control.
+
+**`ClasePoliza`**: tipo de movimiento.
+
+| Clave | Movimiento |
+|---|---|
+| NP | NUEVA_PRODUCCION |
+| CA | CARTERA |
+| SU | SUPLEMENTO |
+| AN | ANULACION |
+| PC | CARTERA (pre-cartera de colectivas, PENDIENTES 1.6) |
 
 ## Incidencias
 
@@ -129,9 +174,10 @@ Un **ERROR** descarta el registro (`Poliza == nil`); un **AVISO** no.
 | `CLASE_POLIZA_DESCONOCIDA` | ERROR | `ClasePoliza` no prevista |
 | `FECHA_INVALIDA` | ERROR (efecto, vencimiento) / AVISO (nacimiento, anulación, situación) | Fecha ilegible |
 | `POLIZA_INVALIDA` | ERROR | Falla `domain.Poliza.Validate` (sin número, vencimiento anterior al efecto…) |
-| `POLIZA_EN_PROPUESTA` | AVISO | `SituacionPoliza = PR`: la póliza se omite |
+| `POLIZA_EN_PROPUESTA` | AVISO | `SituacionPoliza = PR` anterior a la fecha de efecto (o sin fechas): la póliza se omite |
+| `POLIZA_PR_PRORROGADA` | AVISO | `SituacionPoliza = PR` en o tras la fecha de efecto: se carga como VIGENTE |
 | `IMPORTE_INVALIDO` | AVISO | `PrimaTotal` ilegible: la prima queda vacía |
-| `FRACCION_PAGO_DESCONOCIDA` | AVISO | `FraccionPago` sin equivalente: forma de pago vacía |
+| `FRACCION_PAGO_DESCONOCIDA` | AVISO | `FraccionPago` no prevista: forma de pago vacía |
 | `OBJETO_NO_SOPORTADO` | AVISO | Objeto distinto de `<Poliza>` |
 
 ## Dominio

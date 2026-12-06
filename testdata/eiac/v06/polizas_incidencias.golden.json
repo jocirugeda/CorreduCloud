@@ -74,7 +74,7 @@
       {
         "severidad": "AVISO",
         "codigo": "POLIZA_EN_PROPUESTA",
-        "mensaje": "póliza INC-0003 en propuesta: se omite hasta que entre en vigor",
+        "mensaje": "póliza INC-0003 en propuesta (PR anterior a la fecha de efecto): se omite hasta que entre en vigor",
         "xpath": "/ProcesosEIAC/Objetos/Poliza[3]/SituacionPoliza"
       }
     ]
