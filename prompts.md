@@ -71,7 +71,7 @@ Recursos de documentacion :
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
 
-**Prompt 1:**
+**Prompt 1:** _(implementación de la estructura de ficheros: incluido en el prompt 1 de la sección 3)_
 
 **Prompt 2:**
 
@@ -105,7 +105,13 @@ Recursos de documentacion :
 
 ### 3. Modelo de Datos
 
-**Prompt 1:**
+**Prompt 1** (implementación del esquema PostgreSQL y de la estructura de ficheros, ticket CC-05, Claude Code):
+
+```
+revisa el repositorio y que implementes la estructra de ficheros y la parte del modelo de datos en postgres carpeta db
+```
+
+*Resultado:* migración `db/migrations/000001_init` con las 17 tablas del modelo, semillas en `db/seed`, consultas sqlc en `db/queries` con su código Go generado, tests de integración y PR #1.
 
 **Prompt 2:**
 
