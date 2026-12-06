@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fichero EIAC V06 SINTÉTICO para tests de CorreduCloud. Datos ficticios. -->
+<ProcesosEIAC xmlns="http://www.tirea.es/EIAC/ProcesosEIAC">
+	<Cabecera>
+		<FechaCreacion>2026-11-02T00:00:00</FechaCreacion>
+		<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>M0083</CodigoDGS></Emisor>
+		<Receptor><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></Receptor>
+		<DatosProcesos><DetalleProcesos><DetalleProceso>
+			<ClasePoliza>NP</ClasePoliza><Transaccion>OR</Transaccion><Periodo>TR</Periodo>
+		</DetalleProceso></DetalleProcesos></DatosProcesos>
+		<Version>6.0</Version>
+	</Cabecera>
+	<Objetos>
+		<Poliza>
+			<DatosPoliza>
+				<IdPoliza>VID-0001</IdPoliza>
+				<DatosMediador><IdMediador><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></IdMediador></DatosMediador>
+				<CodigoEntidad><CodigoInterno>EA01</CodigoInterno><CodigoDGS>M0083</CodigoDGS></CodigoEntidad>
+				<DatosRamo><RamoDGS>211</RamoDGS><RamoEntidad>R211</RamoEntidad><DescripcionRamo>Vida</DescripcionRamo></DatosRamo>
+			</DatosPoliza>
+			<SituacionPoliza>EV</SituacionPoliza>
+			<ClasePoliza>NP</ClasePoliza>
+			<Fechas>
+				<FechaSituacion>2026-09-01T00:00:00</FechaSituacion>
+				<FechaEfectoInicial>2026-09-01T00:00:00</FechaEfectoInicial>
+				<FechaEfectoActual>2026-09-01T00:00:00</FechaEfectoActual>
+				<FechaVencimiento>9999-12-31T00:00:00</FechaVencimiento>
+				<FechaEmision>2026-09-01T00:00:00</FechaEmision>
+			</Fechas>
+			<DuracionPoliza>RE</DuracionPoliza>
+			<DatosRiesgos>
+				<Riesgo>
+					<DescripcionRiesgo>Vida riesgo</DescripcionRiesgo>
+					<FechaInicio>2026-09-01T00:00:00</FechaInicio>
+					<RiesgoVida>
+						<Persona><TipoIdentificacion>NI</TipoIdentificacion><IdPersona>00000000T</IdPersona><Nombre>Lucía</Nombre><Apellido1>Pérez</Apellido1><Apellido2>Sanz</Apellido2><Sexo>MU</Sexo><FechaNacimiento>1975-12-01T00:00:00</FechaNacimiento></Persona>
+					</RiesgoVida>
+					<DatosCoberturas>
+						<Cobertura>
+							<IdCobertura>COB01</IdCobertura>
+							<DescripcionCobertura>Cobertura básica</DescripcionCobertura>
+							<ModalidadValoracion>PR</ModalidadValoracion>
+							<DatosImportes><PrimaTotal>89.99</PrimaTotal></DatosImportes>
+						</Cobertura>
+					</DatosCoberturas>
+					<Beneficiarios>
+						<Beneficiario>
+							<Persona><PersonaFisica><TipoIdentificacion>NI</TipoIdentificacion><IdPersona>87654321X</IdPersona><Nombre>Pedro</Nombre><Apellido1>Ruiz</Apellido1><Sexo>HO</Sexo></PersonaFisica></Persona>
+							<Orden>1</Orden>
+						</Beneficiario>
+						<Beneficiario>
+							<Orden>2</Orden>
+							<DescripcionBeneficiario>Herederos legales</DescripcionBeneficiario>
+						</Beneficiario>
+					</Beneficiarios>
+				</Riesgo>
+			</DatosRiesgos>
+			<DatosImportes><Importes><PrimaTotal>89.99</PrimaTotal><PrimaNeta>85.1</PrimaNeta></Importes></DatosImportes>
+			<FraccionPago>SE</FraccionPago>
+			<GestionCobro><ClaseGestion>CO</ClaseGestion><DatosFormaPago><ClaseFormaPago>CC</ClaseFormaPago><DatosCuentaCorriente><IBAN>ES0000000000000000000000</IBAN></DatosCuentaCorriente></DatosFormaPago></GestionCobro>
+			<Tomador>
+				<PersonaFisica>
+					<TipoIdentificacion>NI</TipoIdentificacion>
+					<IdPersona>12345678Z</IdPersona>
+					<Nombre>María</Nombre>
+					<Apellido1>García</Apellido1>
+					<Apellido2>López</Apellido2>
+					<Sexo>MU</Sexo>
+					<Domicilio><NombreVia>Mayor</NombreVia><CodigoPostal>28001</CodigoPostal><Poblacion>Madrid</Poblacion><Provincia>28</Provincia><ClaseVia>Calle</ClaseVia><OtrosDatosVia>Número 1, 2º B</OtrosDatosVia><Pais>ESP</Pais></Domicilio>
+				</PersonaFisica>
+			</Tomador>
+			<Asegurado>
+				<PersonaFisica><TipoIdentificacion>PS</TipoIdentificacion><IdPersona>ab-123456</IdPersona><Nombre>Anna</Nombre><Apellido1>Müller</Apellido1><Sexo>MU</Sexo></PersonaFisica>
+			</Asegurado>
+		</Poliza>
+	</Objetos>
+</ProcesosEIAC>

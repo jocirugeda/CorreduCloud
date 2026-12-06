@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fichero EIAC V06 SINTÉTICO para tests de CorreduCloud. Datos ficticios. -->
+<ProcesosEIAC xmlns="http://www.tirea.es/EIAC/ProcesosEIAC">
+	<Cabecera>
+		<FechaCreacion>2026-11-02T00:00:00</FechaCreacion>
+		<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0010</CodigoDGS></Emisor>
+		<Receptor><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></Receptor>
+		<DatosProcesos><DetalleProcesos><DetalleProceso>
+			<ClasePoliza>AN</ClasePoliza><Transaccion>OR</Transaccion><Periodo>TR</Periodo>
+		</DetalleProceso></DetalleProcesos></DatosProcesos>
+		<Version>6.0</Version>
+	</Cabecera>
+	<Objetos>
+		<Poliza>
+			<DatosPoliza>
+				<IdPoliza>HOG-0001</IdPoliza>
+				<DatosMediador><IdMediador><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></IdMediador></DatosMediador>
+				<CodigoEntidad><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0010</CodigoDGS></CodigoEntidad>
+				<DatosRamo><RamoDGS>291</RamoDGS><RamoEntidad>R291</RamoEntidad><DescripcionRamo>Multirriesgo hogar</DescripcionRamo></DatosRamo>
+			</DatosPoliza>
+			<SituacionPoliza>AN</SituacionPoliza>
+			<ClasePoliza>AN</ClasePoliza>
+			<DatosAnulacion><FechaAnulacion>2026-10-15T00:00:00</FechaAnulacion><MotivoAnulacion>AC</MotivoAnulacion></DatosAnulacion>
+			<Fechas>
+				<FechaSituacion>2026-10-20T00:00:00</FechaSituacion>
+				<FechaEfectoInicial>2026-06-15T00:00:00</FechaEfectoInicial>
+				<FechaEfectoActual>2026-06-15T00:00:00</FechaEfectoActual>
+				<FechaVencimiento>2027-06-15T00:00:00</FechaVencimiento>
+				<FechaEmision>2026-10-20T00:00:00</FechaEmision>
+			</Fechas>
+			<DuracionPoliza>RE</DuracionPoliza>
+			<DatosRiesgos>
+				<Riesgo>
+					<DescripcionRiesgo>Vivienda habitual</DescripcionRiesgo>
+					<FechaInicio>2025-06-15T00:00:00</FechaInicio>
+					<RiesgoHogar>
+						<SituacionRiesgo><NombreVia>del Mar</NombreVia><CodigoPostal>46001</CodigoPostal><Poblacion>Valencia</Poblacion><Provincia>46</Provincia><ClaseVia>Calle</ClaseVia><OtrosDatosVia>Número 7</OtrosDatosVia><Pais>ESP</Pais></SituacionRiesgo>
+						<Capitales><Capital><Bien>CONTINENTE</Bien><ModalidadValoracion>PR</ModalidadValoracion><Importe>150000</Importe></Capital></Capitales>
+						<ClaseInmueble>CA</ClaseInmueble>
+						<UsoInmueble>HA</UsoInmueble>
+					</RiesgoHogar>
+					<DatosCoberturas>
+						<Cobertura>
+							<IdCobertura>COB01</IdCobertura>
+							<DescripcionCobertura>Cobertura básica</DescripcionCobertura>
+							<ModalidadValoracion>PR</ModalidadValoracion>
+							<DatosImportes><PrimaTotal>320.75</PrimaTotal></DatosImportes>
+						</Cobertura>
+					</DatosCoberturas>
+				</Riesgo>
+			</DatosRiesgos>
+			<DatosImportes><Importes><PrimaTotal>320.75</PrimaTotal><PrimaNeta>290</PrimaNeta></Importes></DatosImportes>
+			<FraccionPago>AN</FraccionPago>
+			<GestionCobro><ClaseGestion>CO</ClaseGestion><DatosFormaPago><ClaseFormaPago>CC</ClaseFormaPago><DatosCuentaCorriente><IBAN>ES0000000000000000000000</IBAN></DatosCuentaCorriente></DatosFormaPago></GestionCobro>
+			<Tomador>
+				<PersonaFisica>
+					<TipoIdentificacion>EX</TipoIdentificacion>
+					<IdPersona>x1234567l</IdPersona>
+					<Nombre>John</Nombre>
+					<Apellido1>Smith</Apellido1>
+					<Sexo>HO</Sexo>
+					<Domicilio><NombreVia>del Mar</NombreVia><CodigoPostal>46001</CodigoPostal><Poblacion>Valencia</Poblacion><Provincia>46</Provincia><ClaseVia>Calle</ClaseVia><OtrosDatosVia>Número 7</OtrosDatosVia><Pais>ESP</Pais></Domicilio>
+					<DatosContacto><Emails><Email><Direccion>john.smith@example.com</Direccion></Email></Emails></DatosContacto>
+				</PersonaFisica>
+			</Tomador>
+		</Poliza>
+	</Objetos>
+</ProcesosEIAC>

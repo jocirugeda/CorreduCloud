@@ -7,8 +7,10 @@ MIGRATIONS_DIR  := db/migrations
 SEED_DIR        := db/seed
 MIGRATE_VERSION := v4.18.1
 SQLC_VERSION    := 1.27.0
+LINT_VERSION    := v2.15.0
 
 MIGRATE := go run -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@$(MIGRATE_VERSION)
+LINT    := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(LINT_VERSION)
 SQLC    := docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/src -w /src sqlc/sqlc:$(SQLC_VERSION)
 
 .PHONY: help db-up db-down migrate-up migrate-down migrate-new seed sqlc sqlc-vet \
@@ -54,7 +56,7 @@ test: ## Tests con detector de carreras
 	go test ./... -race
 
 lint: ## golangci-lint
-	golangci-lint run
+	$(LINT) run ./...
 
 fmt: ## gofmt + goimports
 	gofmt -w .

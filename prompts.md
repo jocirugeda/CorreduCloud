@@ -141,9 +141,27 @@ revisa el repositorio y que implementes la estructra de ficheros y la parte del 
 
 ### 6. Tickets de Trabajo
 
-**Prompt 1:**
+**Prompt 1** (implementación del ticket CC-12, Claude Code):
 
-**Prompt 2:**
+```
+implementa el ticket CC-12 del parser EIAC V06
+```
+
+Aclaración posterior, tras indicar el asistente que no encontraba los XSD:
+
+```
+en la carpeta xsd estal los ejemplos y xsd de los ficjeros EIAC
+```
+
+*Resultado:* puerto `EIACReader`, detección de cabecera, lector V06 de pólizas en streaming con incidencias por XPath, dominio (NIF/NIE/CIF, importes), migración `000002`, ficheros sintéticos validados contra el XSD oficial, tests golden, de memoria (50 MB) y fuzzing.
+
+**Prompt 2** (documentación de lo implementado y lista de pendientes, Claude Code):
+
+```
+haz la documentacion de todo lo implementado y crea un fichero con todos los temas pendientes
+```
+
+*Resultado:* `docs/README.md`, `docs/base-de-datos.md`, `docs/eiac-v06.md` y `docs/PENDIENTES.md`.
 
 **Prompt 3:**
 
@@ -151,8 +169,20 @@ revisa el repositorio y que implementes la estructra de ficheros y la parte del 
 
 ### 7. Pull Requests
 
-**Prompt 1:**
+**Prompt 1** (PR #1, CC-05):
 
-**Prompt 2:**
+```
+haz commit de los cambios en una rama nueva
+```
+
+```
+sí, sube la rama y abre la PR
+```
+
+**Prompt 2** (PR de CC-12):
+
+```
+haz commit de CC-12 junto con la documentacion y abre la PR , añade los prompts
+```
 
 **Prompt 3:**
