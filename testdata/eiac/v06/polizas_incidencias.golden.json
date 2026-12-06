@@ -41,7 +41,8 @@
             "contactos": [
               {
                 "tipo": "DIRECCION",
-                "valor": "Calle Mayor 1, 28001 Madrid (28) ESP"
+                "valor": "Calle Mayor 1, 28001 Madrid (28) ESP",
+                "principal": true
               }
             ]
           }

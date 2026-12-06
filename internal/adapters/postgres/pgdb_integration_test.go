@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -191,5 +192,128 @@ func TestDocumentoRequiereVinculo(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "documento_vinculo_ck") {
 		t.Fatalf("se esperaba violación de documento_vinculo_ck, se obtuvo %v", err)
+	}
+}
+
+func TestCertificadosDeColectiva(t *testing.T) {
+	ctx, tx := beginTx(t)
+	q := pgdb.New(tx)
+	params := polizaParams(t, ctx, q)
+	params.NumeroPoliza = "COL-0001"
+
+	ids := map[string]uuid.UUID{}
+	for _, cert := range []string{"", "CERT-1", "CERT-2", "CERT-1"} {
+		params.Certificado = cert
+		p, err := q.UpsertPoliza(ctx, params)
+		if err != nil {
+			t.Fatalf("upsert certificado %q: %v", cert, err)
+		}
+		if prev, ok := ids[cert]; ok && prev != p.ID {
+			t.Errorf("certificado %q: se esperaba la fila %s, se obtuvo %s", cert, prev, p.ID)
+		}
+		ids[cert] = p.ID
+	}
+	if len(ids) != 3 {
+		t.Errorf("se esperaban 3 pólizas distintas (individual y 2 certificados), hay %d", len(ids))
+	}
+
+	p, err := q.GetPolizaByNumero(ctx, pgdb.GetPolizaByNumeroParams{
+		CompaniaID: params.CompaniaID, NumeroPoliza: "COL-0001", Certificado: "CERT-2",
+	})
+	if err != nil || p.ID != ids["CERT-2"] {
+		t.Errorf("GetPolizaByNumero(CERT-2) = %s, %v; se esperaba %s", p.ID, err, ids["CERT-2"])
+	}
+}
+
+func TestAuditoria(t *testing.T) {
+	ctx, tx := beginTx(t)
+	q := pgdb.New(tx)
+
+	if err := q.SetAutorAuditoria(ctx, "ingesta:test.xml"); err != nil {
+		t.Fatalf("fijar autor: %v", err)
+	}
+	params := pgdb.UpsertClienteParams{
+		TipoDocumento: "NIF", Documento: "00000000T", TipoPersona: "F", Nombre: "Ana",
+		Apellido1: pgtype.Text{String: "Ruiz", Valid: true},
+	}
+	cli, err := q.UpsertCliente(ctx, params)
+	if err != nil {
+		t.Fatalf("alta de cliente: %v", err)
+	}
+	// Reingesta sin cambios: no debe dejar rastro.
+	if _, err := q.UpsertCliente(ctx, params); err != nil {
+		t.Fatalf("reingesta: %v", err)
+	}
+	params.Apellido1 = pgtype.Text{String: "Ruiz Gil", Valid: true}
+	if _, err := q.UpsertCliente(ctx, params); err != nil {
+		t.Fatalf("cambio de apellido: %v", err)
+	}
+
+	regs, err := q.ListAuditoriaRegistro(ctx, pgdb.ListAuditoriaRegistroParams{
+		Tabla: "cliente", RegistroID: pgtype.Text{String: cli.ID.String(), Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("leer auditoría: %v", err)
+	}
+	if len(regs) != 2 || regs[0].Accion != "INSERT" || regs[1].Accion != "UPDATE" {
+		t.Fatalf("se esperaban INSERT y UPDATE, hay %+v", regs)
+	}
+	upd := regs[1]
+	if upd.Autor != "ingesta:test.xml" || !upd.ClienteID.Valid || upd.ClienteID.UUID != cli.ID {
+		t.Errorf("registro de auditoría = %+v", upd)
+	}
+	if string(upd.DatosAntes) != `{"apellido1": "Ruiz"}` || string(upd.DatosDespues) != `{"apellido1": "Ruiz Gil"}` {
+		t.Errorf("solo debería guardar el campo cambiado: antes %s, después %s", upd.DatosAntes, upd.DatosDespues)
+	}
+
+	n, err := q.DeleteAuditoriaCliente(ctx, uuid.NullUUID{UUID: cli.ID, Valid: true})
+	if err != nil || n != 2 {
+		t.Errorf("supresión RGPD: borrados %d, %v; se esperaban 2", n, err)
+	}
+}
+
+func TestContactoPrincipal(t *testing.T) {
+	ctx, tx := beginTx(t)
+	q := pgdb.New(tx)
+
+	cli, err := q.UpsertCliente(ctx, pgdb.UpsertClienteParams{
+		TipoDocumento: "NIF", Documento: "00000001R", TipoPersona: "F", Nombre: "Luis",
+	})
+	if err != nil {
+		t.Fatalf("alta de cliente: %v", err)
+	}
+
+	guardar := func(valor string, principal bool) {
+		t.Helper()
+		if principal {
+			err := q.ClearContactoPrincipal(ctx, pgdb.ClearContactoPrincipalParams{ClienteID: cli.ID, Tipo: "MOVIL", Valor: valor})
+			if err != nil {
+				t.Fatalf("desmarcar principal: %v", err)
+			}
+		}
+		_, err := q.UpsertContactoCliente(ctx, pgdb.UpsertContactoClienteParams{
+			ClienteID: cli.ID, Tipo: "MOVIL", Valor: valor, Principal: principal,
+		})
+		if err != nil {
+			t.Fatalf("guardar contacto %s: %v", valor, err)
+		}
+	}
+	guardar("+34600000001", true)  // como tomador
+	guardar("+34600000001", false) // el mismo, como asegurado: conserva la marca
+	guardar("+34600000002", false) // otro, como conductor
+	guardar("+34600000003", true)  // nuevo móvil como tomador: pasa a principal
+
+	contactos, err := q.ListContactosCliente(ctx, cli.ID)
+	if err != nil {
+		t.Fatalf("listar contactos: %v", err)
+	}
+	var principales []string
+	for _, c := range contactos {
+		if c.Principal {
+			principales = append(principales, c.Valor)
+		}
+	}
+	if len(contactos) != 3 || strings.Join(principales, ",") != "+34600000003" {
+		t.Errorf("contactos = %+v; se esperaba solo +34600000003 como principal", contactos)
 	}
 }

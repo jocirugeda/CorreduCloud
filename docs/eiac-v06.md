@@ -36,9 +36,19 @@ err = v06.NewReader().Read(ctx, f, func(rec ports.EIACRecord) error {
 
 - Exige la raíz `{http://www.tirea.es/EIAC/ProcesosEIAC}ProcesosEIAC` seguida de `<Cabecera>`.
 - **Versión:** `<Version>6.0</Version>` → `V06`; `7.1` → `V07.1`; cualquier otra → `ErrVersionNoSoportada`.
-- **Tipo de mensaje:** se toma del primer `DetalleProceso` (`ClasePoliza` → POLIZA, `ClaseRecibo` → RECIBO, `ClaseSiniestro` → SINIESTRO, `ClaseLiquidacion` → LIQUIDACION). Si no hay detalle, se deduce del `CodigoProceso`: 1xx pólizas; 2xx, 72x, 76x y 77x recibos; 3xx y 8xx siniestros; 5xx liquidaciones.
+- **Tipo de mensaje:** se toma de los `DetalleProceso` (`ClasePoliza` → POLIZA, `ClaseRecibo` → RECIBO, `ClaseSiniestro` → SINIESTRO, `ClaseLiquidacion` → LIQUIDACION); si declaran varios tipos, **MIXTO** (ver abajo). Si no hay detalle, se deduce del `CodigoProceso`: 1xx pólizas; 2xx, 72x, 76x y 77x recibos; 3xx y 8xx siniestros; 5xx liquidaciones.
 - También devuelve los códigos DGS del emisor y del receptor, y la fecha de creación.
 - Codificación: además de UTF-8, admite ISO-8859-1 y Windows-1252.
+
+### Ficheros MIXTO (`SplitPorTipo`)
+
+Ningún lector procesa un fichero MIXTO directamente (PENDIENTES 2.4). `eiac.SplitPorTipo` lo desglosa en un fichero por tipo de objeto (`Poliza`, `Recibo`, `Siniestro`, `Liquidacion`/`CuentaEfectivo`):
+
+- cada fichero lleva la cabecera original con solo los `DetalleProceso` de su tipo, así que `DetectHeader` le asigna ese tipo; si la cabecera no declara ninguno, se copia el del primer objeto, para que siga siendo válido contra el XSD;
+- la salida va en UTF-8 y conserva comentarios, atributos y sangrado del original (salvo el espacio entre objetos);
+- es streaming: solo retiene la cabecera y el primer objeto de cada tipo.
+
+`IngestFile` (PENDIENTES 3.2) registrará el fichero MIXTO y cada fichero resultante, y procesará estos con su lector.
 
 ## Lectura en streaming
 
@@ -60,8 +70,9 @@ err = v06.NewReader().Read(ctx, f, func(rec ports.EIACRecord) error {
 | `Poliza.CompaniaDGS` | `DatosPoliza/CodigoEntidad/CodigoDGS` |
 | `Poliza.RamoCodigo` | `DatosPoliza/DatosRamo/RamoDGS` |
 | `Poliza.NumeroPoliza` | `DatosPoliza/IdPoliza` |
+| `Poliza.Certificado` | `DatosPoliza/IdAplicacion` (certificado de una colectiva; vacío en las individuales) |
 | `Poliza.Estado` | `SituacionPoliza` (tabla abajo) |
-| `Poliza.FechaEfecto` | `Fechas/FechaEfectoActual` |
+| `Poliza.FechaEfecto` | `Fechas/FechaEfectoActual`: efecto del periodo en curso, no `FechaEfectoInicial` (confirmado, PENDIENTES 1.7) |
 | `Poliza.FechaVencimiento` | `Fechas/FechaVencimiento`; `9999-12-31` (vitalicia) → sin vencimiento |
 | `Poliza.FormaPago` | `FraccionPago` (tabla abajo) |
 | `Poliza.PrimaTotal` | `DatosImportes/Importes/PrimaTotal` |
@@ -85,6 +96,8 @@ Un mismo cliente con el mismo rol aparece una sola vez. Cada cliente incluye sus
 - dirección postal compuesta desde `Domicilio`;
 - teléfonos: `Clase = MV` se guarda como `MOVIL` y el resto como `TEL`;
 - emails, en minúsculas.
+
+Los contactos del **tomador** marcan como `Principal` el primero de cada tipo (PENDIENTES 2.6); los de los demás roles no se marcan.
 
 ### Documento identificativo
 
@@ -155,7 +168,7 @@ El XSD solo enumera los valores (`xs:restriction`) sin `xs:annotation`; el signi
 | CA | CARTERA |
 | SU | SUPLEMENTO |
 | AN | ANULACION |
-| PC | CARTERA (pre-cartera de colectivas, PENDIENTES 1.6) |
+| PC | CARTERA (pre-cartera de colectivas; confirmado, PENDIENTES 1.6) |
 
 ## Incidencias
 
@@ -166,7 +179,7 @@ Un **ERROR** descarta el registro (`Poliza == nil`); un **AVISO** no.
 
 | Código | Severidad | Cuándo |
 |---|---|---|
-| `DOCUMENTO_INVALIDO` | ERROR en el tomador, AVISO en el resto | Formato o dígito de control incorrecto |
+| `DOCUMENTO_INVALIDO` | ERROR en el tomador, AVISO en el resto (confirmado, PENDIENTES 2.3) | Formato o dígito de control incorrecto |
 | `PERSONA_SIN_IDENTIFICAR` | ERROR en el tomador, AVISO en el resto | `TipoIdentificacion = NO` |
 | `TIPO_IDENTIFICACION_DESCONOCIDO` | ERROR en el tomador, AVISO en el resto | Clave no prevista |
 | `PERSONA_VACIA` | ERROR en el tomador, AVISO en el resto | Sin `PersonaFisica` ni `PersonaJuridica` |
@@ -184,6 +197,8 @@ Un **ERROR** descarta el registro (`Poliza == nil`); un **AVISO** no.
 
 - **`NormalizeTaxID`:** NIF (8 dígitos + letra, módulo 23), NIF K/L/M, NIE X/Y/Z y CIF (con las reglas de control: letra obligatoria en N, P, Q, R, S y W; dígito obligatorio en A, B, E y H; cualquiera en el resto). Devuelve `ErrDocumentoInvalido` envuelto.
 - **`Importe`:** céntimos en `int64`, sin errores de redondeo. Acepta como mucho dos decimales y el rango de `NUMERIC(12,2)`. En JSON se serializa como `"1000.00"`.
+- **`NombreMuyDistinto`:** compara nombre y apellidos sin tildes, signos ni partículas; son el mismo si coincide más de la mitad de las palabras del más corto, con tolerancia a erratas. Si no, el servicio de ingesta registra `NOMBRE_DISCREPANTE` y conserva el nombre guardado (PENDIENTES 2.7).
+- **`MarcarPrincipales`:** marca como principal el primer contacto de cada tipo.
 - **`Poliza.Validate`:** compañía, ramo, número, fecha de efecto y estado obligatorios; vencimiento no anterior al efecto.
 
 ## Tests
@@ -197,6 +212,7 @@ Un **ERROR** descarta el registro (`Poliza == nil`); un **AVISO** no.
 | `TestReadErrores` | No EIAC, otra versión, otro mensaje, sin `<Objetos>`, truncado, mal formado, error de `emit`, contexto cancelado |
 | `TestMapperCasos` | Ramas del mapper que no aparecen en los ficheros |
 | `TestEjemplosOficiales` | Procesa los ejemplos de CIMA si están en `xsd/v06` (se omite si no) |
+| `TestSplitPorTipo*` (paquete `eiac`) | Fichero MIXTO en UTF-8 e ISO-8859-1: un fichero por tipo, cabecera filtrada, pólizas idénticas al original; cabecera sin detalle del tipo; truncado y objeto desconocido |
 | `TestReadMemoria50MB` | 50 MB con menos de 100 MB de heap (se omite con `-short`) |
 | `FuzzEIACDecoder` | Ninguna entrada provoca pánico: `go test -run '^$' -fuzz FuzzEIACDecoder ./internal/adapters/eiac/v06` |
 

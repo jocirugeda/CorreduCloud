@@ -318,6 +318,15 @@ func TestMapperCasos(t *testing.T) {
 				}
 			},
 		},
+		{
+			name: "certificado de colectiva", valida: true,
+			mutar: func(x *xmlPoliza) { x.DatosPoliza.IdAplicacion = " CERT-07 " },
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if p.Poliza.Certificado != "CERT-07" {
+					t.Errorf("certificado = %q", p.Poliza.Certificado)
+				}
+			},
+		},
 		{name: "situación desconocida", mutar: func(x *xmlPoliza) { x.SituacionPoliza = "ZZ" }, sev: ports.SeveridadError, codigo: codSituacionDesconoc},
 		{name: "clase desconocida", mutar: func(x *xmlPoliza) { x.ClasePoliza = "ZZ" }, sev: ports.SeveridadError, codigo: codClaseDesconocida},
 		{name: "efecto inválido", mutar: func(x *xmlPoliza) { x.Fechas.FechaEfectoActual = "x" }, sev: ports.SeveridadError, codigo: codFechaInvalida},
@@ -414,10 +423,11 @@ func TestMapperCasos(t *testing.T) {
 				}}
 			},
 			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				// Son contactos del tomador: el primero de cada tipo es el principal.
 				want := []domain.Contacto{
-					{Tipo: domain.ContactoDireccion, Valor: "28001 Madrid"},
-					{Tipo: domain.ContactoTelefono, Valor: "910000000"},
-					{Tipo: domain.ContactoEmail, Valor: "info@empresa.es"},
+					{Tipo: domain.ContactoDireccion, Valor: "28001 Madrid", Principal: true},
+					{Tipo: domain.ContactoTelefono, Valor: "910000000", Principal: true},
+					{Tipo: domain.ContactoEmail, Valor: "info@empresa.es", Principal: true},
 				}
 				got := p.Intervinientes[0].Cliente.Contactos
 				if len(got) != len(want) {

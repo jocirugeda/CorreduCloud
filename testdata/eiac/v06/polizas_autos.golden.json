@@ -31,19 +31,23 @@
             "contactos": [
               {
                 "tipo": "DIRECCION",
-                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+                "valor": "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP",
+                "principal": true
               },
               {
                 "tipo": "MOVIL",
-                "valor": "+34600000001"
+                "valor": "+34600000001",
+                "principal": true
               },
               {
                 "tipo": "TEL",
-                "valor": "+34910000001"
+                "valor": "+34910000001",
+                "principal": true
               },
               {
                 "tipo": "EMAIL",
-                "valor": "maria.garcia@example.com"
+                "valor": "maria.garcia@example.com",
+                "principal": true
               }
             ]
           }
@@ -123,7 +127,8 @@
             "contactos": [
               {
                 "tipo": "DIRECCION",
-                "valor": "Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP"
+                "valor": "Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP",
+                "principal": true
               }
             ]
           }

@@ -123,6 +123,22 @@ type xmlDetalleProceso struct {
 	ClaseLiquidacion string `xml:"ClaseLiquidacion"`
 }
 
+// tipo devuelve el tipo de mensaje que declara el detalle, o "".
+func (d xmlDetalleProceso) tipo() string {
+	switch {
+	case d.ClasePoliza != "":
+		return ports.EIACMensajePoliza
+	case d.ClaseRecibo != "":
+		return ports.EIACMensajeRecibo
+	case d.ClaseSiniestro != "":
+		return ports.EIACMensajeSiniestro
+	case d.ClaseLiquidacion != "":
+		return ports.EIACMensajeLiquidacion
+	default:
+		return ""
+	}
+}
+
 type xmlCabecera struct {
 	FechaCreacion string              `xml:"FechaCreacion"`
 	Emisor        xmlCodigos          `xml:"Emisor"`
@@ -158,20 +174,22 @@ func (c xmlCabecera) toHeader() (ports.EIACHeader, error) {
 	return h, nil
 }
 
-// tipoMensaje deduce el tipo de mensaje del primer detalle de proceso o,
-// en su defecto, del código de proceso.
+// tipoMensaje deduce el tipo de mensaje de los detalles de proceso (MIXTO si
+// declaran varios tipos) o, en su defecto, del código de proceso.
 func tipoMensaje(c xmlCabecera) string {
+	tipo := ""
 	for _, d := range c.Detalles {
+		t := d.tipo()
 		switch {
-		case d.ClasePoliza != "":
-			return ports.EIACMensajePoliza
-		case d.ClaseRecibo != "":
-			return ports.EIACMensajeRecibo
-		case d.ClaseSiniestro != "":
-			return ports.EIACMensajeSiniestro
-		case d.ClaseLiquidacion != "":
-			return ports.EIACMensajeLiquidacion
+		case t == "" || t == tipo:
+		case tipo == "":
+			tipo = t
+		default:
+			return ports.EIACMensajeMixto
 		}
+	}
+	if tipo != "" {
+		return tipo
 	}
 
 	cod := strings.TrimSpace(c.CodigoProceso)

@@ -14,27 +14,27 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 1.3 | ✅ **Significado de las claves EIAC.** Confirmados con las tablas maestras del diccionario EIAC (TIREA / CIMA) los de `SituacionPoliza`, `FraccionPago` y `TipoIdentificacion`; coinciden con la interpretación implementada, sin cambios de código. Tablas completas en [eiac-v06.md](eiac-v06.md#tablas-de-códigos-v06codigosgo). | `internal/adapters/eiac/v06/codigos.go` | Alta |
 | 1.4 | ✅ **Pólizas con situación `PR`.** Se decide por cuándo la envía la entidad: si `FechaSituacion` es anterior a `FechaEfectoActual` es *Propuesta* y se omite con un aviso; si es igual o posterior es *Prorrogada* y se carga como VIGENTE con el aviso `POLIZA_PR_PRORROGADA`. Sin fechas, se aplica el significado EIAC (propuesta). Ver [eiac-v06.md](eiac-v06.md#tablas-de-códigos-v06codigosgo). | `codigos.go`, `mapper.go` | Media |
 | 1.5 | ✅ **Fracción de pago `EX`** (*Extraordinaria*: suplementos, regularizaciones, extornos, fraccionamientos a medida). Se guarda como la nueva forma de pago `IRREGULAR` (dominio y migración `000004`). | `codigos.go`, `poliza.go` | Baja |
-| 1.6 | **`ClasePoliza = PC`** (pre-cartera de colectivas) se registra como movimiento `CARTERA`. Confirmar. | `codigos.go` | Baja |
-| 1.7 | **Fecha de efecto de la póliza.** Se usa `FechaEfectoActual` (periodo en curso), no `FechaEfectoInicial`. Confirmar cuál debe mostrarse en la ficha. | `mapper.go` | Media |
+| 1.6 | ✅ **`ClasePoliza = PC`** (pre-cartera de colectivas) se registra como movimiento `CARTERA`. Confirmado. | `codigos.go` | Baja |
+| 1.7 | ✅ **Fecha de efecto de la póliza.** Se usa `FechaEfectoActual` (periodo en curso), no `FechaEfectoInicial`; es la que se muestra en la ficha. Confirmado. | `mapper.go` | Media |
 
 ## 2. Decisiones de diseño pendientes
 
 | # | Tema | Prioridad |
 |---|---|---|
-| 2.1 | **`actualizado_en` ante reingestas.** El criterio de CC-05 dice que tras insertar la misma póliza dos veces `actualizado_en` queda "actualizado"; la sección 2.6 del README dice que reingerir un fichero produce 0 cambios. Se ha implementado lo segundo. Alinear el texto del ticket. | Media |
-| 2.2 | **Pólizas colectivas.** Los certificados (`IdAplicacion`) de una misma póliza colectiva comparten `IdPoliza`, y la clave `UNIQUE (compania_id, numero_poliza)` los fusionaría en una sola póliza. Decidir el modelo (columna `certificado` en la clave, tabla aparte…). | Alta |
-| 2.3 | **Severidad de los documentos inválidos.** Un documento inválido en el tomador descarta la póliza; en asegurados, conductores y beneficiarios solo genera un aviso y la persona se omite. Validar con negocio. | Media |
-| 2.4 | **Ficheros con varios tipos de proceso.** Si `DatosProcesos` trae detalles de varios tipos, la cabecera toma el primero. Decidir si se rechazan o se admite un tipo "mixto" (ampliando `fichero_eiac.tipo_mensaje`). | Baja |
-| 2.5 | **Tabla `auditoria`.** La sección 2.5 del README la menciona (autor y fecha de cada cambio, RGPD), pero no está en el modelo de datos de la sección 3 ni en las migraciones. | Media |
-| 2.6 | **Contacto principal.** El lector entrega los contactos sin marcar cuál es el principal (`contacto_cliente.principal`). Definir la regla (p. ej. el más reciente o el del tomador). | Baja |
-| 2.7 | **Unificación de nombres.** HU2: si llega el mismo NIF con un nombre muy distinto, hay que crear un aviso en lugar de sobrescribir. `UpsertCliente` sobrescribe; falta la regla en el servicio de unificación. | Media |
+| 2.1 | ✅ **`actualizado_en` ante reingestas.** Alineado el criterio de CC-05 en el README: reingerir la misma póliza deja una sola fila y **no** cambia `actualizado_en`; solo cambia si algún dato es distinto. | Media |
+| 2.2 | ✅ **Pólizas colectivas.** Nueva columna `poliza.certificado` (`IdAplicacion`; `''` en las individuales) dentro de la clave: `UNIQUE (compania_id, numero_poliza, certificado)` (migración `000005`). El lector la rellena y `UpsertPoliza` / `GetPolizaByNumero` la usan. | Alta |
+| 2.3 | ✅ **Severidad de los documentos inválidos.** Confirmado: un documento inválido en el tomador descarta la póliza (ERROR); en asegurados, conductores y beneficiarios genera un AVISO y la persona se omite. | Media |
+| 2.4 | ✅ **Ficheros con varios tipos de proceso.** Se admiten: `DetectHeader` los marca como `MIXTO` (también en `fichero_eiac.tipo_mensaje`, migración `000006`) y `eiac.SplitPorTipo` los desglosa en un fichero por tipo, con la cabecera reducida a los detalles de ese tipo, que se procesan con su lector. Falta usarlo en `IngestFile` (3.2). | Baja |
+| 2.5 | ✅ **Tabla `auditoria`.** Migración `000007`: trigger `auditar()` en las tablas de clientes, pólizas, recibos, siniestros y documentos; guarda acción, autor (`correducloud.autor`, fijado con `SetAutorAuditoria`), fecha y solo los campos cambiados. Consultas para exportar y suprimir el rastro de un cliente (RGPD). | Media |
+| 2.6 | ✅ **Contacto principal.** Es el del tomador: el lector marca como principal el primer contacto de cada tipo del tomador (`domain.MarcarPrincipales`); `ClearContactoPrincipal` + `UpsertContactoCliente` lo guardan sin que un contacto de asegurado o conductor le quite la marca. | Baja |
+| 2.7 | ✅ **Unificación de nombres.** Regla en `domain.NombreMuyDistinto` (palabras sin tildes, signos ni partículas; coincidencia de más de la mitad con tolerancia a erratas). Si el nombre es muy distinto se conserva el guardado y se registra el aviso `NOMBRE_DISCREPANTE`. Falta aplicarla en `IngestFile` (3.2). | Media |
 
 ## 3. Implementación pendiente
 
 | # | Tema | Ticket | Prioridad |
 |---|---|---|---|
-| 3.1 | **Adaptador de repositorio**: implementar el puerto `Repository` sobre `pgdb`; convertir dominio → BD (`Importe` → `NUMERIC`, buscar compañía por DGS y ramo por código, guardar contactos y movimiento con `origen_fichero_id`). | — | Alta |
-| 3.2 | **Caso de uso `IngestFile`**: registrar `fichero_eiac`, elegir lector con `Supports`, persistir los registros e incidencias, actualizar el estado y encolar en la outbox. | — | Alta |
+| 3.1 | **Adaptador de repositorio**: implementar el puerto `Repository` sobre `pgdb`; convertir dominio → BD (`Importe` → `NUMERIC`, buscar compañía por DGS y ramo por código, guardar contactos y movimiento con `origen_fichero_id`). Fijar el autor de auditoría con `SetAutorAuditoria` en cada transacción; guardar `certificado`; antes de un contacto `Principal`, llamar a `ClearContactoPrincipal`. | — | Alta |
+| 3.2 | **Caso de uso `IngestFile`**: registrar `fichero_eiac`, elegir lector con `Supports`, persistir los registros e incidencias, actualizar el estado y encolar en la outbox. Si la cabecera es `MIXTO`, dividir con `eiac.SplitPorTipo` y registrar y procesar cada fichero resultante. Antes de `UpsertCliente`, aplicar `domain.NombreMuyDistinto` (aviso `NOMBRE_DISCREPANTE`, se conserva el nombre guardado). | — | Alta |
 | 3.3 | **Validador XSD** previo al lector (`xmllint` o `libxml2`). | — | Alta |
 | 3.4 | Lector V06 de **recibos**. | CC-13 | Alta |
 | 3.5 | Lector V06 de **siniestros**. | CC-14 | Alta |

@@ -25,6 +25,8 @@ Javier Ortega Cirugeda
 
 CorreduCloud da a una correduría de seguros una **visión única de cada cliente**, sea cual sea la aseguradora con la que tenga contratadas sus pólizas. Un back-end en Go recibe los ficheros **EIAC** (XML) que distribuye la plataforma **CIMA** (https://www.cimaseg.es/wp-content/uploads/2026/10/209_IAC_ESP_DOC_DOCS-ESTANDAR-EIAC-V07-1_V06.pdf). Los valida, los normaliza en un repositorio unificado (PostgreSQL) y **publica la información en Nextcloud**: fichas de cliente, pólizas, recibos y siniestros como documentos etiquetados; contactos en la libreta de direcciones; y vencimientos en el calendario. Nextcloud es la interfaz de trabajo diaria y el gestor documental de la correduría.
 
+La información se publica en Nextcloud como un **árbol de directorios con ficheros Markdown navegable** desde la aplicación [Markdown Wiki](https://github.com/JoaoMSacramento/markdown-wiki) de Nextcloud. El árbol funciona como una wiki: de la ficha del cliente se pasa a sus pólizas, recibos y siniestros, y de vuelta, siguiendo enlaces. Por eso los generadores de ficheros resuelven todas las referencias con **rutas relativas** a la posición de cada fichero dentro del árbol general, nunca con rutas absolutas ni URLs del servidor. Así los enlaces siguen funcionando aunque el árbol se mueva, se comparta o se sincronice con el cliente de escritorio.
+
 ### **0.4. URL del proyecto:**
 
 **Pendiente de Generar el MPV**
@@ -420,7 +422,8 @@ erDiagram
         uuid id PK
         uuid compania_id FK "NOT NULL"
         smallint ramo_id FK "NOT NULL"
-        varchar numero_poliza "NOT NULL - UK con compania_id"
+        varchar numero_poliza "NOT NULL - UK con compania_id y certificado"
+        varchar certificado "NOT NULL default vacio - IdAplicacion de colectivas"
         varchar estado "VIGENTE / ANULADA / SUSPENDIDA / VENCIDA - NOT NULL"
         date fecha_efecto "NOT NULL"
         date fecha_vencimiento
@@ -516,7 +519,7 @@ erDiagram
         varchar nombre_original "NOT NULL"
         char sha256 UK "64 caracteres - NOT NULL"
         varchar version_eiac "V06 / V07.1 - NOT NULL"
-        varchar tipo_mensaje "POLIZA / RECIBO / SINIESTRO / LIQUIDACION"
+        varchar tipo_mensaje "POLIZA / RECIBO / SINIESTRO / LIQUIDACION / MIXTO"
         uuid compania_id FK "nullable"
         varchar estado "RECIBIDO / VALIDADO / PROCESADO / CON_AVISOS / RECHAZADO - NOT NULL"
         int registros_total
@@ -531,6 +534,17 @@ erDiagram
         varchar codigo "NOT NULL"
         text mensaje "NOT NULL"
         varchar xpath
+    }
+    AUDITORIA {
+        bigint id PK
+        varchar tabla "NOT NULL"
+        text registro_id
+        uuid cliente_id "sin FK - para RGPD"
+        varchar accion "INSERT / UPDATE / DELETE - NOT NULL"
+        varchar autor "NOT NULL"
+        timestamptz fecha "NOT NULL"
+        jsonb datos_antes
+        jsonb datos_despues
     }
     OUTBOX {
         bigint id PK
@@ -551,9 +565,9 @@ erDiagram
 
 **CLIENTE**: persona física o jurídica **unificada**. `documento` se guarda normalizado (mayúsculas, sin guiones, dígito de control validado) con restricción `UNIQUE`, y es el pivote de unificación entre compañías. `fusionado_en` (FK autorreferenciada) permite fusionar duplicados sin perder trazabilidad. `nc_carpeta_path` y `nc_contacto_uid` vinculan el cliente con su carpeta y su vCard en Nextcloud.
 
-**CONTACTO_CLIENTE**: medios de contacto (N por cliente). Distintas compañías pueden enviar teléfonos o correos distintos, así que se conservan todos con su fichero de origen y se marca uno como principal.
+**CONTACTO_CLIENTE**: medios de contacto (N por cliente). Distintas compañías pueden enviar teléfonos o correos distintos, así que se conservan todos con su fichero de origen y se marca uno como principal por tipo: el que consta cuando el cliente actúa como tomador.
 
-**POLIZA**: contrato con una compañía. Clave natural `UNIQUE (compania_id, numero_poliza)`. `estado` y `fecha_vencimiento` alimentan el calendario de vencimientos y las etiquetas de estado.
+**POLIZA**: contrato con una compañía. Clave natural `UNIQUE (compania_id, numero_poliza, certificado)`: `certificado` (`IdAplicacion` de EIAC) distingue los certificados de una misma póliza colectiva y queda vacío en las individuales. `estado` y `fecha_vencimiento` alimentan el calendario de vencimientos y las etiquetas de estado.
 
 **POLIZA_INTERVINIENTE**: tabla N:M entre `POLIZA` y `CLIENTE` con `rol`. PK compuesta (`poliza_id`, `cliente_id`, `rol`). Gracias a ella, un cliente que es asegurado (no tomador) en otra póliza también la ve en su ficha.
 
@@ -570,6 +584,8 @@ erDiagram
 **COMUNICACION**: registro de interacciones con el cliente. `nc_referencia` enlaza con un correo (app Mail) o una conversación de Talk.
 
 **FICHERO_EIAC**: cada fichero recibido. `sha256 UNIQUE` garantiza la idempotencia (el mismo fichero no se procesa dos veces). Guarda la versión detectada, el tipo de mensaje y las estadísticas. 1:N con `INCIDENCIA_INGESTA`, que guarda los errores y avisos con su `xpath` para localizarlos en el XML.
+
+**AUDITORIA**: registro de cada alta, cambio o baja en las tablas de clientes, contactos, comunicaciones, pólizas, intervinientes, recibos, siniestros, notas y documentos, con autor y fecha (RGPD). Lo rellena un trigger; en las actualizaciones solo guarda los campos que cambian y una reingesta sin cambios no deja rastro. Sin FK, para conservar el histórico; `cliente_id` permite exportar o suprimir el rastro de un cliente.
 
 **OUTBOX**: cola transaccional de publicación hacia Nextcloud. El *worker* la consume con `SELECT … FOR UPDATE SKIP LOCKED` y reintenta con *backoff* exponencial (`intentos`, `ultimo_error`).
 
@@ -774,7 +790,7 @@ Escenario: Cliente asegurado no tomador
   Dado una póliza donde el cliente figura como ASEGURADO
   Entonces la póliza aparece en su ficha con rol "Asegurado"
 ```
-*Notas:* el NIF se normaliza (mayúsculas, sin guiones ni espacios) y se valida su dígito de control. Si dos registros tienen nombres muy distintos con el mismo NIF, se crea un aviso en lugar de sobrescribir. *Prioridad:* Must · *Estimación:* 5 SP.
+*Notas:* el NIF se normaliza (mayúsculas, sin guiones ni espacios) y se valida su dígito de control. Si dos registros tienen nombres muy distintos con el mismo NIF, se crea un aviso `NOMBRE_DISCREPANTE` y se conserva el nombre guardado en lugar de sobrescribirlo (`domain.NombreMuyDistinto`: se toleran tildes, orden, erratas y nombres incompletos). *Prioridad:* Must · *Estimación:* 5 SP.
 
 **Historia de Usuario 3: Control de vencimientos y recibos pendientes**
 
@@ -908,7 +924,7 @@ Escenario: Póliza anulada
 
 *Criterios de aceptación:*
 - `make migrate-up && make migrate-down && make migrate-up` funciona sin errores sobre una BD vacía.
-- El test de integración inserta la misma póliza dos veces y queda una sola fila con `actualizado_en` actualizado.
+- El test de integración inserta la misma póliza dos veces y queda una sola fila; `actualizado_en` **no** cambia si los datos son idénticos (reingerir un fichero produce 0 cambios, sección 2.6) y avanza en cuanto cambia algún dato.
 - `EXPLAIN` de la consulta de vencimientos a 60 días usa el índice parcial.
 
 ---

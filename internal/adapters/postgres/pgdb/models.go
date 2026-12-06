@@ -9,6 +9,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Auditorium struct {
+	ID           int64
+	Tabla        string
+	RegistroID   pgtype.Text
+	ClienteID    uuid.NullUUID
+	Accion       string
+	Autor        string
+	Fecha        pgtype.Timestamptz
+	DatosAntes   []byte
+	DatosDespues []byte
+}
+
 type Cliente struct {
 	ID              uuid.UUID
 	TipoDocumento   string
@@ -148,6 +160,7 @@ type Poliza struct {
 	NcCarpetaPath     pgtype.Text
 	CreadoEn          pgtype.Timestamptz
 	ActualizadoEn     pgtype.Timestamptz
+	Certificado       string
 }
 
 type PolizaInterviniente struct {

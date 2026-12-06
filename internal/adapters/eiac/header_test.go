@@ -28,8 +28,14 @@ func cabecera(version, procesos string) string {
 		<Version>` + version + `</Version>`
 }
 
-func detalle(clase string) string {
-	return `<DetalleProcesos><DetalleProceso><` + clase + `>NP</` + clase + `><Transaccion>OR</Transaccion><Periodo>TR</Periodo></DetalleProceso></DetalleProcesos>`
+func detalle(clases ...string) string {
+	var b strings.Builder
+	b.WriteString(`<DetalleProcesos>`)
+	for _, clase := range clases {
+		b.WriteString(`<DetalleProceso><` + clase + `>NP</` + clase + `><Transaccion>OR</Transaccion><Periodo>TR</Periodo></DetalleProceso>`)
+	}
+	b.WriteString(`</DetalleProcesos>`)
+	return b.String()
 }
 
 func TestDetectHeader(t *testing.T) {
@@ -53,6 +59,8 @@ func TestDetectHeader(t *testing.T) {
 		{name: "código 500", version: "6.0", procesos: "<CodigoProceso>500</CodigoProceso>", wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeLiquidacion, wantCodig: "500"},
 		{name: "código desconocido", version: "6.0", procesos: "<CodigoProceso>999</CodigoProceso>", wantVer: ports.EIACVersionV06, wantCodig: "999"},
 		{name: "sin proceso", version: "6.0", wantVer: ports.EIACVersionV06},
+		{name: "varios detalles del mismo tipo", version: "6.0", procesos: detalle("ClasePoliza", "ClasePoliza"), wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajePoliza},
+		{name: "mixto", version: "6.0", procesos: detalle("ClasePoliza", "ClaseRecibo"), wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeMixto},
 	}
 
 	for _, tt := range tests {

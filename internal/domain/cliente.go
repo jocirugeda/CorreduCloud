@@ -34,8 +34,24 @@ const (
 	ContactoDireccion TipoContacto = "DIRECCION"
 )
 
-// Contacto es un medio de contacto de un cliente.
+// Contacto es un medio de contacto de un cliente. Principal marca el contacto
+// preferente de su tipo (como mucho uno por cliente y tipo).
 type Contacto struct {
-	Tipo  TipoContacto `json:"tipo"`
-	Valor string       `json:"valor"`
+	Tipo      TipoContacto `json:"tipo"`
+	Valor     string       `json:"valor"`
+	Principal bool         `json:"principal,omitempty"`
+}
+
+// MarcarPrincipales devuelve una copia de los contactos con el primero de
+// cada tipo marcado como principal. Regla de negocio: los contactos
+// principales de un cliente son los que constan cuando actúa como tomador.
+func MarcarPrincipales(contactos []Contacto) []Contacto {
+	res := make([]Contacto, len(contactos))
+	vistos := map[TipoContacto]bool{}
+	for i, c := range contactos {
+		c.Principal = !vistos[c.Tipo]
+		vistos[c.Tipo] = true
+		res[i] = c
+	}
+	return res
 }

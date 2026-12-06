@@ -29,11 +29,13 @@
             "contactos": [
               {
                 "tipo": "DIRECCION",
-                "valor": "Calle del Mar Número 7, 46001 Valencia (46) ESP"
+                "valor": "Calle del Mar Número 7, 46001 Valencia (46) ESP",
+                "principal": true
               },
               {
                 "tipo": "EMAIL",
-                "valor": "john.smith@example.com"
+                "valor": "john.smith@example.com",
+                "principal": true
               }
             ]
           }
