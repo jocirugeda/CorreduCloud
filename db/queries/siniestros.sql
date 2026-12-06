@@ -17,9 +17,9 @@ RETURNING *, (xmax = 0)::boolean AS insertado;
 SELECT * FROM siniestro
 WHERE id = $1;
 
--- name: SetSiniestroNCCarpeta :exec
+-- name: SetSiniestroVaultCarpeta :exec
 UPDATE siniestro
-SET nc_carpeta_path = $2
+SET vault_carpeta = $2
 WHERE id = $1;
 
 -- name: ListSiniestrosAbiertos :many

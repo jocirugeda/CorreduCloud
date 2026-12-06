@@ -186,9 +186,8 @@ func TestDocumentoRequiereVinculo(t *testing.T) {
 	q := pgdb.New(tx)
 
 	_, err := q.UpsertDocumento(ctx, pgdb.UpsertDocumentoParams{
-		Tipo:     "OTRO",
-		NcFileID: pgtype.Text{String: "999999", Valid: true},
-		NcPath:   "/Clientes/huérfano.pdf",
+		Tipo:      "OTRO",
+		VaultPath: "Clientes/huérfano.pdf",
 	})
 	if err == nil || !strings.Contains(err.Error(), "documento_vinculo_ck") {
 		t.Fatalf("se esperaba violación de documento_vinculo_ck, se obtuvo %v", err)
@@ -315,5 +314,51 @@ func TestContactoPrincipal(t *testing.T) {
 	}
 	if len(contactos) != 3 || strings.Join(principales, ",") != "+34600000003" {
 		t.Errorf("contactos = %+v; se esperaba solo +34600000003 como principal", contactos)
+	}
+}
+
+func TestMoverDocumentosCarpeta(t *testing.T) {
+	ctx, tx := beginTx(t)
+	q := pgdb.New(tx)
+
+	cli, err := q.UpsertCliente(ctx, pgdb.UpsertClienteParams{
+		TipoDocumento: "NIF", Documento: "00000002W", TipoPersona: "F", Nombre: "Ana",
+	})
+	if err != nil {
+		t.Fatalf("alta de cliente: %v", err)
+	}
+
+	antigua := "Clientes/00000002W - ANA"
+	nueva := "Clientes/00000002W - ANA RUIZ"
+	rutas := []string{
+		antigua + "/00000002W - ANA.md",
+		antigua + "/Documentación/DNI.pdf",
+		antigua + " BIS/otro.md", // comparte prefijo pero es otra carpeta: no se mueve
+	}
+	for _, ruta := range rutas {
+		_, err := q.UpsertDocumento(ctx, pgdb.UpsertDocumentoParams{
+			ClienteID: uuid.NullUUID{UUID: cli.ID, Valid: true},
+			Tipo:      "OTRO",
+			VaultPath: ruta,
+		})
+		if err != nil {
+			t.Fatalf("alta de documento %s: %v", ruta, err)
+		}
+	}
+
+	movidos, err := q.MoverDocumentosCarpeta(ctx, pgdb.MoverDocumentosCarpetaParams{
+		CarpetaNueva: nueva, CarpetaAntigua: antigua,
+	})
+	if err != nil {
+		t.Fatalf("mover documentos: %v", err)
+	}
+	if movidos != 2 {
+		t.Fatalf("documentos movidos = %d, se esperaban 2", movidos)
+	}
+
+	for _, ruta := range []string{nueva + "/Documentación/DNI.pdf", antigua + " BIS/otro.md"} {
+		if _, err := q.GetDocumentoByVaultPath(ctx, ruta); err != nil {
+			t.Errorf("no se encuentra %s: %v", ruta, err)
+		}
 	}
 }

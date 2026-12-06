@@ -1,16 +1,24 @@
 -- name: UpsertDocumento :one
--- nc_file_id es estable en Nextcloud aunque el fichero se mueva.
+-- vault_path es la ruta del fichero relativa a la raíz del vault de Obsidian.
+-- sha256 es el del último contenido escrito: si el fichero en disco no coincide,
+-- lo ha editado un usuario.
 INSERT INTO documento (
-    cliente_id, poliza_id, siniestro_id, tipo, nc_file_id, nc_path, sha256, generado
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-ON CONFLICT (nc_file_id) DO UPDATE
-    SET nc_path = EXCLUDED.nc_path,
-        sha256  = EXCLUDED.sha256
+    cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (vault_path) DO UPDATE
+    SET sha256 = EXCLUDED.sha256
 RETURNING *;
 
--- name: GetDocumentoByNCFileID :one
+-- name: GetDocumentoByVaultPath :one
 SELECT * FROM documento
-WHERE nc_file_id = $1;
+WHERE vault_path = $1;
+
+-- name: MoverDocumentosCarpeta :execrows
+-- Actualiza las rutas de los documentos de una carpeta que se ha renombrado o
+-- movido en el vault (p. ej. al cambiar el nombre del cliente).
+UPDATE documento
+SET vault_path = sqlc.arg(carpeta_nueva)::text || substr(vault_path, length(sqlc.arg(carpeta_antigua)::text) + 1)
+WHERE starts_with(vault_path, sqlc.arg(carpeta_antigua)::text || '/');
 
 -- name: ListDocumentosCliente :many
 SELECT * FROM documento

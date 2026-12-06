@@ -25,9 +25,9 @@ WHERE id = $1;
 SELECT * FROM poliza
 WHERE compania_id = $1 AND numero_poliza = $2 AND certificado = $3;
 
--- name: SetPolizaNCCarpeta :exec
+-- name: SetPolizaVaultCarpeta :exec
 UPDATE poliza
-SET nc_carpeta_path = $2
+SET vault_carpeta = $2
 WHERE id = $1;
 
 -- name: UpsertInterviniente :exec
@@ -53,7 +53,7 @@ ORDER BY fecha_movimiento, id;
 -- name: ListPolizasCliente :many
 -- Pólizas de un cliente con cualquier rol, para la ficha 360º.
 SELECT p.id, p.numero_poliza, p.certificado, p.estado, p.fecha_efecto, p.fecha_vencimiento,
-       p.prima_total, p.nc_carpeta_path,
+       p.prima_total, p.vault_carpeta,
        c.nombre AS compania, r.nombre AS ramo, pi.rol
 FROM poliza_interviniente pi
 JOIN poliza   p ON p.id = pi.poliza_id

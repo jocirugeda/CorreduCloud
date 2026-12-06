@@ -29,8 +29,3 @@ VALUES ($1, $2)
 ON CONFLICT (nombre) DO UPDATE
     SET categoria = EXCLUDED.categoria
 RETURNING *;
-
--- name: SetEtiquetaNCTagID :exec
-UPDATE etiqueta
-SET nc_tag_id = $2
-WHERE id = $1;

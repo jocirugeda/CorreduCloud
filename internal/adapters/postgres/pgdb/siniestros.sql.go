@@ -28,7 +28,7 @@ func (q *Queries) CountSiniestrosAbiertosCliente(ctx context.Context, clienteID 
 }
 
 const getSiniestro = `-- name: GetSiniestro :one
-SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, nc_carpeta_path, creado_en, actualizado_en FROM siniestro
+SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, vault_carpeta, creado_en, actualizado_en FROM siniestro
 WHERE id = $1
 `
 
@@ -46,7 +46,7 @@ func (q *Queries) GetSiniestro(ctx context.Context, id uuid.UUID) (Siniestro, er
 		&i.Descripcion,
 		&i.ImporteReserva,
 		&i.ImportePagado,
-		&i.NcCarpetaPath,
+		&i.VaultCarpeta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 	)
@@ -117,7 +117,7 @@ func (q *Queries) ListNotasSiniestro(ctx context.Context, siniestroID uuid.UUID)
 }
 
 const listSiniestrosAbiertos = `-- name: ListSiniestrosAbiertos :many
-SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, nc_carpeta_path, creado_en, actualizado_en FROM siniestro
+SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, vault_carpeta, creado_en, actualizado_en FROM siniestro
 WHERE estado IN ('ABIERTO', 'EN_TRAMITE')
 ORDER BY fecha_ocurrencia
 `
@@ -142,7 +142,7 @@ func (q *Queries) ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, erro
 			&i.Descripcion,
 			&i.ImporteReserva,
 			&i.ImportePagado,
-			&i.NcCarpetaPath,
+			&i.VaultCarpeta,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
 		); err != nil {
@@ -156,19 +156,19 @@ func (q *Queries) ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, erro
 	return items, nil
 }
 
-const setSiniestroNCCarpeta = `-- name: SetSiniestroNCCarpeta :exec
+const setSiniestroVaultCarpeta = `-- name: SetSiniestroVaultCarpeta :exec
 UPDATE siniestro
-SET nc_carpeta_path = $2
+SET vault_carpeta = $2
 WHERE id = $1
 `
 
-type SetSiniestroNCCarpetaParams struct {
-	ID            uuid.UUID
-	NcCarpetaPath pgtype.Text
+type SetSiniestroVaultCarpetaParams struct {
+	ID           uuid.UUID
+	VaultCarpeta pgtype.Text
 }
 
-func (q *Queries) SetSiniestroNCCarpeta(ctx context.Context, arg SetSiniestroNCCarpetaParams) error {
-	_, err := q.db.Exec(ctx, setSiniestroNCCarpeta, arg.ID, arg.NcCarpetaPath)
+func (q *Queries) SetSiniestroVaultCarpeta(ctx context.Context, arg SetSiniestroVaultCarpetaParams) error {
+	_, err := q.db.Exec(ctx, setSiniestroVaultCarpeta, arg.ID, arg.VaultCarpeta)
 	return err
 }
 
@@ -185,7 +185,7 @@ ON CONFLICT (poliza_id, numero_siniestro) DO UPDATE
         descripcion      = EXCLUDED.descripcion,
         importe_reserva  = EXCLUDED.importe_reserva,
         importe_pagado   = EXCLUDED.importe_pagado
-RETURNING id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, nc_carpeta_path, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
+RETURNING id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, vault_carpeta, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertSiniestroParams struct {
@@ -211,7 +211,7 @@ type UpsertSiniestroRow struct {
 	Descripcion     pgtype.Text
 	ImporteReserva  pgtype.Numeric
 	ImportePagado   pgtype.Numeric
-	NcCarpetaPath   pgtype.Text
+	VaultCarpeta    pgtype.Text
 	CreadoEn        pgtype.Timestamptz
 	ActualizadoEn   pgtype.Timestamptz
 	Insertado       bool
@@ -241,7 +241,7 @@ func (q *Queries) UpsertSiniestro(ctx context.Context, arg UpsertSiniestroParams
 		&i.Descripcion,
 		&i.ImporteReserva,
 		&i.ImportePagado,
-		&i.NcCarpetaPath,
+		&i.VaultCarpeta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 		&i.Insertado,

@@ -1,6 +1,6 @@
-// Command correducloud es el back-end de integración EIAC → Nextcloud.
+// Command correducloud es el back-end de integración EIAC → vault de Obsidian.
 //
-// Subcomandos previstos: serve | worker | bootstrap-nextcloud | reprocess.
+// Subcomandos previstos: serve | worker | bootstrap-vault | reprocess.
 package main
 
 import (
@@ -12,8 +12,8 @@ const usage = `uso: correducloud <subcomando>
 
 subcomandos:
   serve                 API REST de administración
-  worker                publicador de la outbox hacia Nextcloud
-  bootstrap-nextcloud   crea carpetas, etiquetas, libreta y calendarios
+  worker                publicador de la outbox hacia el vault de Obsidian
+  bootstrap-vault       crea la estructura del vault, su configuración y los paneles
   reprocess             reprocesa un fichero EIAC`
 
 func main() {
@@ -29,7 +29,7 @@ func run(args []string) error {
 	}
 
 	switch args[0] {
-	case "serve", "worker", "bootstrap-nextcloud", "reprocess":
+	case "serve", "worker", "bootstrap-vault", "reprocess":
 		return fmt.Errorf("subcomando %q: pendiente de implementar", args[0])
 	default:
 		return fmt.Errorf("subcomando desconocido %q\n%s", args[0], usage)

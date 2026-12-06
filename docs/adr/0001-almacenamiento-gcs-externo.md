@@ -1,6 +1,6 @@
 # ADR 0001 · El back-end escribe en buckets de GCP montados en Nextcloud como almacenamiento externo
 
-- **Estado:** aceptada (pendiente de prueba de concepto, ver "Puntos abiertos")
+- **Estado:** sustituida por el [ADR 0002](0002-vault-obsidian.md) (vault de Obsidian; Nextcloud y GCS se eliminan del sistema)
 - **Fecha:** 2026-12-06
 - **Afecta a:** publicador Nextcloud (CC-21, PENDIENTES 3.7), ingestor, infraestructura (README 2.4), seguridad (README 2.5)
 
@@ -61,7 +61,7 @@ Nextcloud ── External storage (S3 compatible / HMAC) ──► gs://correduc
 |---|---|
 | **Identificadores de fichero (`fileid`).** Si el back-end renombra o mueve objetos directamente en GCS (copia + borrado), Nextcloud lo ve como borrado y alta: cambia el `fileid` y se pierden etiquetas, comentarios, comparticiones y `documento.nc_file_id`. | Los renombrados (p. ej. cambio de nombre del cliente) se hacen **por WebDAV `MOVE`** a través de Nextcloud, que actualiza la caché y conserva el `fileid`. En GCS el back-end solo crea y sobrescribe en la misma ruta. |
 | **Etiquetas.** Se asignan por `fileid`, que solo existe después del refresco. | Orden fijo en el worker: escribir → refrescar → etiquetar por WebDAV/OCS. |
-| **Permisos.** Las ACL de *Group folders* no se aplican dentro de un almacenamiento externo. Un montaje se asigna entero a usuarios o grupos, y su opción de solo lectura afecta a todo el montaje. | Separar por zona de acceso en **buckets o montajes distintos**: uno general y otro para los ramos con `datos_salud`, asignado solo al grupo autorizado. Esto condiciona el árbol (ver nextcloud-necesidades.md, 0.2). |
+| **Permisos.** Las ACL de *Group folders* no se aplican dentro de un almacenamiento externo. Un montaje se asigna entero a usuarios o grupos, y su opción de solo lectura afecta a todo el montaje. | Separar por zona de acceso en **buckets o montajes distintos**: uno general y otro para los ramos con `datos_salud`, asignado solo al grupo autorizado. Esto condiciona el árbol. |
 | **Versiones y papelera de Nextcloud** pueden no estar disponibles, o comportarse distinto, en almacenamiento externo. | Activar el **versionado de objetos** y una política de retención en el bucket. Verificar el comportamiento de Nextcloud en la prueba de concepto. |
 | **Cambios hechos fuera de Nextcloud** que nadie notifica no se ven hasta un escaneo. | Solo el back-end escribe en GCS. Escaneo completo nocturno (`occ files:scan` del montaje) como red de seguridad. |
 | **Latencia y coste de salida.** Nextcloud está en un VPS externo a GCP y cada lectura de un usuario es tráfico de salida de GCS. | Bucket en una región de la UE cercana al VPS. Vigilar el coste de salida; si crece, valorar mover Nextcloud a GCP o poner una caché delante. |

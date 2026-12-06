@@ -8,8 +8,8 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [base-de-datos.md](base-de-datos.md) | Esquema PostgreSQL, migraciones, consultas sqlc, semillas y tests (CC-05) |
 | [eiac-v06.md](eiac-v06.md) | Lector EIAC V06 de pólizas: cabecera, streaming, mapeo a dominio, incidencias y tests (CC-12) |
 | [PENDIENTES.md](PENDIENTES.md) | Temas por confirmar, decidir o implementar |
-| [nextcloud-necesidades.md](nextcloud-necesidades.md) | Información que hay que reunir para la integración con Nextcloud (CC-21) |
-| `adr/` | Registros de decisiones de arquitectura: [0001 · ficheros en buckets de GCP montados como almacenamiento externo](adr/0001-almacenamiento-gcs-externo.md) |
+| [obsidian-vault.md](obsidian-vault.md) | Diseño del vault de Obsidian que genera el publicador y puntos abiertos (CC-21) |
+| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md) |
 
 ## Estado de la implementación
 
@@ -24,7 +24,7 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Lector EIAC V06 de pólizas | ✅ | `internal/adapters/eiac/v06` |
 | Lectores de recibos, siniestros y V07.1 | ⏳ | CC-13, CC-14, CC-15 |
 | Repositorio, caso de uso de ingesta y validador XSD | ⏳ | ver [PENDIENTES.md](PENDIENTES.md) |
-| Publicación en Nextcloud, API REST y subcomandos | ⏳ | CC-21 y siguientes; necesidades en [nextcloud-necesidades.md](nextcloud-necesidades.md) |
+| Publicación en el vault de Obsidian, API REST y subcomandos | ⏳ | CC-21 y siguientes; diseño en [obsidian-vault.md](obsidian-vault.md) |
 
 ## Estructura del repositorio
 
@@ -39,7 +39,7 @@ internal/
     eiac/v06/              lector V06 de pólizas
     eiac/v071/             lector V07.1 (vacío)
     postgres/pgdb/         código generado por sqlc
-    nextcloud/, httpapi/   (vacíos)
+    vault/, httpapi/       (vacíos)
   render/, platform/       (vacíos)
 db/                        migraciones, consultas y semillas
 testdata/eiac/v06/         ficheros EIAC sintéticos y resultados golden

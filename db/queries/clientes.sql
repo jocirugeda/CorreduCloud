@@ -33,10 +33,10 @@ WHERE fusionado_en IS NULL
 ORDER BY nombre, apellido1, apellido2
 LIMIT sqlc.arg(limite);
 
--- name: SetClienteNextcloud :exec
+-- name: SetClienteVaultCarpeta :exec
+-- Carpeta del cliente, relativa a la raíz del vault de Obsidian.
 UPDATE cliente
-SET nc_carpeta_path = $2,
-    nc_contacto_uid = $3
+SET vault_carpeta = $2
 WHERE id = $1;
 
 -- name: FusionarCliente :exec
@@ -68,7 +68,7 @@ WHERE cliente_id = $1
 ORDER BY tipo, principal DESC, valor;
 
 -- name: InsertComunicacion :one
-INSERT INTO comunicacion (cliente_id, canal, sentido, asunto, resumen, nc_referencia, fecha)
+INSERT INTO comunicacion (cliente_id, canal, sentido, asunto, resumen, referencia, fecha)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 

@@ -30,8 +30,7 @@ type Cliente struct {
 	Apellido1       pgtype.Text
 	Apellido2       pgtype.Text
 	FechaNacimiento pgtype.Date
-	NcCarpetaPath   pgtype.Text
-	NcContactoUid   pgtype.Text
+	VaultCarpeta    pgtype.Text
 	FusionadoEn     uuid.NullUUID
 	CreadoEn        pgtype.Timestamptz
 	ActualizadoEn   pgtype.Timestamptz
@@ -43,20 +42,20 @@ type Companium struct {
 	Nombre        string
 	Cif           pgtype.Text
 	Activa        bool
-	EtiquetaNc    string
+	Etiqueta      string
 	CreadoEn      pgtype.Timestamptz
 	ActualizadoEn pgtype.Timestamptz
 }
 
 type Comunicacion struct {
-	ID           uuid.UUID
-	ClienteID    uuid.UUID
-	Canal        string
-	Sentido      string
-	Asunto       pgtype.Text
-	Resumen      pgtype.Text
-	NcReferencia pgtype.Text
-	Fecha        pgtype.Timestamptz
+	ID         uuid.UUID
+	ClienteID  uuid.UUID
+	Canal      string
+	Sentido    string
+	Asunto     pgtype.Text
+	Resumen    pgtype.Text
+	Referencia pgtype.Text
+	Fecha      pgtype.Timestamptz
 }
 
 type ContactoCliente struct {
@@ -74,8 +73,7 @@ type Documento struct {
 	PolizaID    uuid.NullUUID
 	SiniestroID uuid.NullUUID
 	Tipo        string
-	NcFileID    pgtype.Text
-	NcPath      string
+	VaultPath   string
 	Sha256      pgtype.Text
 	Generado    bool
 	CreadoEn    pgtype.Timestamptz
@@ -90,7 +88,6 @@ type Etiquetum struct {
 	ID        int32
 	Nombre    string
 	Categoria string
-	NcTagID   pgtype.Int4
 }
 
 type FicheroEiac struct {
@@ -157,7 +154,7 @@ type Poliza struct {
 	PrimaTotal        pgtype.Numeric
 	Producto          pgtype.Text
 	DescripcionRiesgo pgtype.Text
-	NcCarpetaPath     pgtype.Text
+	VaultCarpeta      pgtype.Text
 	CreadoEn          pgtype.Timestamptz
 	ActualizadoEn     pgtype.Timestamptz
 	Certificado       string
@@ -174,7 +171,7 @@ type Ramo struct {
 	Codigo     string
 	Nombre     string
 	DatosSalud bool
-	EtiquetaNc string
+	Etiqueta   string
 }
 
 type Recibo struct {
@@ -189,7 +186,6 @@ type Recibo struct {
 	Impuestos        pgtype.Numeric
 	PrimaTotal       pgtype.Numeric
 	Comision         pgtype.Numeric
-	NcEventoUid      pgtype.Text
 	FicheroID        uuid.NullUUID
 	CreadoEn         pgtype.Timestamptz
 	ActualizadoEn    pgtype.Timestamptz
@@ -206,7 +202,7 @@ type Siniestro struct {
 	Descripcion     pgtype.Text
 	ImporteReserva  pgtype.Numeric
 	ImportePagado   pgtype.Numeric
-	NcCarpetaPath   pgtype.Text
+	VaultCarpeta    pgtype.Text
 	CreadoEn        pgtype.Timestamptz
 	ActualizadoEn   pgtype.Timestamptz
 }

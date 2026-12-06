@@ -79,6 +79,16 @@ modificacion  integracion nexcloud / backend   , el backend  escribira en bucket
 
 *Resultado:* ADR `docs/adr/0001-almacenamiento-gcs-externo.md`; diagramas, componentes, infraestructura, seguridad y ticket CC-21 del README adaptados (escritura en GCS con `ifGenerationMatch`, agente de refresco con `occ files:scan --shallow`, renombrados por WebDAV `MOVE` para conservar el `fileid`, bucket aparte para datos de salud); nueva sección de Google Cloud Storage en `docs/nextcloud-necesidades.md`.
 
+**Prompt 4** (sustitución de Nextcloud por un vault de Obsidian, Claude Code):
+
+```
+eliminar nextcloud y  cambiar el destino de los ficheros para que generen un Vault de Obsidian
+```
+
+Respuesta a la pregunta sobre cómo llega el vault a los equipos: *solo directorio local* (la distribución queda fuera de alcance).
+
+*Resultado:* ADR `docs/adr/0002-vault-obsidian.md`, que sustituye al 0001; `docs/obsidian-vault.md` (estructura del vault, nombres únicos con wikilinks, propiedades YAML, etiquetas anidadas, paneles Bases, `bootstrap-vault` y puntos abiertos) en lugar de `docs/nextcloud-necesidades.md`; README reescrito (Obsidian como interfaz, un solo servidor, vault separado para datos de salud, ticket CC-21); migración `000008_obsidian_vault` (`vault_carpeta`, `vault_path`, etiquetas `compania/MAPFRE`, sin identificadores de Nextcloud), consultas y semillas actualizadas, nueva consulta `MoverDocumentosCarpeta` con su test; adaptador `internal/adapters/nextcloud` renombrado a `vault` y subcomando `bootstrap-vault`.
+
 ### **2.2. Descripción de componentes principales:**
 
 **Prompt 1:**

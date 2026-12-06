@@ -19,11 +19,6 @@ RETURNING *, (xmax = 0)::boolean AS insertado;
 SELECT * FROM recibo
 WHERE id = $1;
 
--- name: SetReciboNCEvento :exec
-UPDATE recibo
-SET nc_evento_uid = $2
-WHERE id = $1;
-
 -- name: ListRecibosPoliza :many
 SELECT * FROM recibo
 WHERE poliza_id = $1

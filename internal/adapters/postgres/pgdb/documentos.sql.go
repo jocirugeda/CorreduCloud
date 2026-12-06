@@ -28,13 +28,13 @@ func (q *Queries) AddDocumentoEtiqueta(ctx context.Context, arg AddDocumentoEtiq
 	return err
 }
 
-const getDocumentoByNCFileID = `-- name: GetDocumentoByNCFileID :one
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, nc_file_id, nc_path, sha256, generado, creado_en FROM documento
-WHERE nc_file_id = $1
+const getDocumentoByVaultPath = `-- name: GetDocumentoByVaultPath :one
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en FROM documento
+WHERE vault_path = $1
 `
 
-func (q *Queries) GetDocumentoByNCFileID(ctx context.Context, ncFileID pgtype.Text) (Documento, error) {
-	row := q.db.QueryRow(ctx, getDocumentoByNCFileID, ncFileID)
+func (q *Queries) GetDocumentoByVaultPath(ctx context.Context, vaultPath string) (Documento, error) {
+	row := q.db.QueryRow(ctx, getDocumentoByVaultPath, vaultPath)
 	var i Documento
 	err := row.Scan(
 		&i.ID,
@@ -42,8 +42,7 @@ func (q *Queries) GetDocumentoByNCFileID(ctx context.Context, ncFileID pgtype.Te
 		&i.PolizaID,
 		&i.SiniestroID,
 		&i.Tipo,
-		&i.NcFileID,
-		&i.NcPath,
+		&i.VaultPath,
 		&i.Sha256,
 		&i.Generado,
 		&i.CreadoEn,
@@ -52,7 +51,7 @@ func (q *Queries) GetDocumentoByNCFileID(ctx context.Context, ncFileID pgtype.Te
 }
 
 const listDocumentosCliente = `-- name: ListDocumentosCliente :many
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, nc_file_id, nc_path, sha256, generado, creado_en FROM documento
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en FROM documento
 WHERE cliente_id = $1
 ORDER BY creado_en DESC
 `
@@ -72,8 +71,7 @@ func (q *Queries) ListDocumentosCliente(ctx context.Context, clienteID uuid.Null
 			&i.PolizaID,
 			&i.SiniestroID,
 			&i.Tipo,
-			&i.NcFileID,
-			&i.NcPath,
+			&i.VaultPath,
 			&i.Sha256,
 			&i.Generado,
 			&i.CreadoEn,
@@ -89,7 +87,7 @@ func (q *Queries) ListDocumentosCliente(ctx context.Context, clienteID uuid.Null
 }
 
 const listEtiquetasDocumento = `-- name: ListEtiquetasDocumento :many
-SELECT e.id, e.nombre, e.categoria, e.nc_tag_id
+SELECT e.id, e.nombre, e.categoria
 FROM etiqueta e
 JOIN documento_etiqueta de ON de.etiqueta_id = e.id
 WHERE de.documento_id = $1
@@ -105,12 +103,7 @@ func (q *Queries) ListEtiquetasDocumento(ctx context.Context, documentoID uuid.U
 	items := []Etiquetum{}
 	for rows.Next() {
 		var i Etiquetum
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Categoria,
-			&i.NcTagID,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Nombre, &i.Categoria); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -119,6 +112,27 @@ func (q *Queries) ListEtiquetasDocumento(ctx context.Context, documentoID uuid.U
 		return nil, err
 	}
 	return items, nil
+}
+
+const moverDocumentosCarpeta = `-- name: MoverDocumentosCarpeta :execrows
+UPDATE documento
+SET vault_path = $1::text || substr(vault_path, length($2::text) + 1)
+WHERE starts_with(vault_path, $2::text || '/')
+`
+
+type MoverDocumentosCarpetaParams struct {
+	CarpetaNueva   string
+	CarpetaAntigua string
+}
+
+// Actualiza las rutas de los documentos de una carpeta que se ha renombrado o
+// movido en el vault (p. ej. al cambiar el nombre del cliente).
+func (q *Queries) MoverDocumentosCarpeta(ctx context.Context, arg MoverDocumentosCarpetaParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moverDocumentosCarpeta, arg.CarpetaNueva, arg.CarpetaAntigua)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeDocumentoEtiqueta = `-- name: RemoveDocumentoEtiqueta :exec
@@ -138,12 +152,11 @@ func (q *Queries) RemoveDocumentoEtiqueta(ctx context.Context, arg RemoveDocumen
 
 const upsertDocumento = `-- name: UpsertDocumento :one
 INSERT INTO documento (
-    cliente_id, poliza_id, siniestro_id, tipo, nc_file_id, nc_path, sha256, generado
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-ON CONFLICT (nc_file_id) DO UPDATE
-    SET nc_path = EXCLUDED.nc_path,
-        sha256  = EXCLUDED.sha256
-RETURNING id, cliente_id, poliza_id, siniestro_id, tipo, nc_file_id, nc_path, sha256, generado, creado_en
+    cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (vault_path) DO UPDATE
+    SET sha256 = EXCLUDED.sha256
+RETURNING id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en
 `
 
 type UpsertDocumentoParams struct {
@@ -151,21 +164,21 @@ type UpsertDocumentoParams struct {
 	PolizaID    uuid.NullUUID
 	SiniestroID uuid.NullUUID
 	Tipo        string
-	NcFileID    pgtype.Text
-	NcPath      string
+	VaultPath   string
 	Sha256      pgtype.Text
 	Generado    bool
 }
 
-// nc_file_id es estable en Nextcloud aunque el fichero se mueva.
+// vault_path es la ruta del fichero relativa a la raíz del vault de Obsidian.
+// sha256 es el del último contenido escrito: si el fichero en disco no coincide,
+// lo ha editado un usuario.
 func (q *Queries) UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams) (Documento, error) {
 	row := q.db.QueryRow(ctx, upsertDocumento,
 		arg.ClienteID,
 		arg.PolizaID,
 		arg.SiniestroID,
 		arg.Tipo,
-		arg.NcFileID,
-		arg.NcPath,
+		arg.VaultPath,
 		arg.Sha256,
 		arg.Generado,
 	)
@@ -176,8 +189,7 @@ func (q *Queries) UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams
 		&i.PolizaID,
 		&i.SiniestroID,
 		&i.Tipo,
-		&i.NcFileID,
-		&i.NcPath,
+		&i.VaultPath,
 		&i.Sha256,
 		&i.Generado,
 		&i.CreadoEn,

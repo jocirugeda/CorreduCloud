@@ -1,37 +1,37 @@
 -- Semilla de etiquetas base (idempotente).
--- nc_tag_id queda a NULL hasta que `correducloud bootstrap-nextcloud` crea las
--- etiquetas colaborativas en Nextcloud y guarda su identificador.
+-- Formato de etiqueta de Obsidian: anidadas con "/", sin espacios ni ":"
+-- (se escriben en la propiedad `tags` de cada nota del vault).
 
 -- Etiquetas de compañía y de ramo, tomadas de los catálogos (varios ramos pueden
--- compartir etiqueta: ramo:auto, ramo:salud, ramo:multirriesgo).
+-- compartir etiqueta: ramo/auto, ramo/salud, ramo/multirriesgo).
 INSERT INTO etiqueta (nombre, categoria)
-SELECT etiqueta_nc, 'COMPANIA' FROM compania
+SELECT etiqueta, 'COMPANIA' FROM compania
 ON CONFLICT (nombre) DO NOTHING;
 
 INSERT INTO etiqueta (nombre, categoria)
-SELECT DISTINCT etiqueta_nc, 'RAMO' FROM ramo
+SELECT DISTINCT etiqueta, 'RAMO' FROM ramo
 ON CONFLICT (nombre) DO NOTHING;
 
--- Etiquetas de ramo huérfanas (p. ej. las antiguas ramo:<código>) que
--- aún no se han creado en Nextcloud; las que ya existen allí se conservan.
+-- Etiquetas de ramo huérfanas (p. ej. las antiguas ramo/<código>) que ningún
+-- documento usa; las asignadas a algún documento se conservan.
 DELETE FROM etiqueta e
  WHERE e.categoria = 'RAMO'
-   AND e.nc_tag_id IS NULL
-   AND NOT EXISTS (SELECT 1 FROM ramo r WHERE r.etiqueta_nc = e.nombre);
+   AND NOT EXISTS (SELECT 1 FROM ramo r WHERE r.etiqueta = e.nombre)
+   AND NOT EXISTS (SELECT 1 FROM documento_etiqueta de WHERE de.etiqueta_id = e.id);
 
 -- Estados y tipos de documento.
 INSERT INTO etiqueta (nombre, categoria) VALUES
-    ('estado:vigente',           'ESTADO'),
-    ('estado:anulada',           'ESTADO'),
-    ('estado:suspendida',        'ESTADO'),
-    ('estado:vencida',           'ESTADO'),
-    ('estado:pendiente_cobro',   'ESTADO'),
-    ('estado:devuelto',          'ESTADO'),
-    ('estado:siniestro_abierto', 'ESTADO'),
-    ('tipo_doc:ficha',           'TIPO_DOC'),
-    ('tipo_doc:condicionado',    'TIPO_DOC'),
-    ('tipo_doc:recibo',          'TIPO_DOC'),
-    ('tipo_doc:parte',           'TIPO_DOC'),
-    ('tipo_doc:identificacion',  'TIPO_DOC'),
-    ('tipo_doc:otro',            'TIPO_DOC')
+    ('estado/vigente',           'ESTADO'),
+    ('estado/anulada',           'ESTADO'),
+    ('estado/suspendida',        'ESTADO'),
+    ('estado/vencida',           'ESTADO'),
+    ('estado/pendiente_cobro',   'ESTADO'),
+    ('estado/devuelto',          'ESTADO'),
+    ('estado/siniestro_abierto', 'ESTADO'),
+    ('tipo_doc/ficha',           'TIPO_DOC'),
+    ('tipo_doc/condicionado',    'TIPO_DOC'),
+    ('tipo_doc/recibo',          'TIPO_DOC'),
+    ('tipo_doc/parte',           'TIPO_DOC'),
+    ('tipo_doc/identificacion',  'TIPO_DOC'),
+    ('tipo_doc/otro',            'TIPO_DOC')
 ON CONFLICT (nombre) DO NOTHING;

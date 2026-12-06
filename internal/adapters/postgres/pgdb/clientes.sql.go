@@ -49,7 +49,7 @@ func (q *Queries) FusionarCliente(ctx context.Context, arg FusionarClienteParams
 }
 
 const getCliente = `-- name: GetCliente :one
-SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, nc_carpeta_path, nc_contacto_uid, fusionado_en, creado_en, actualizado_en FROM cliente
+SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, vault_carpeta, fusionado_en, creado_en, actualizado_en FROM cliente
 WHERE id = $1
 `
 
@@ -65,8 +65,7 @@ func (q *Queries) GetCliente(ctx context.Context, id uuid.UUID) (Cliente, error)
 		&i.Apellido1,
 		&i.Apellido2,
 		&i.FechaNacimiento,
-		&i.NcCarpetaPath,
-		&i.NcContactoUid,
+		&i.VaultCarpeta,
 		&i.FusionadoEn,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
@@ -75,7 +74,7 @@ func (q *Queries) GetCliente(ctx context.Context, id uuid.UUID) (Cliente, error)
 }
 
 const getClienteByDocumento = `-- name: GetClienteByDocumento :one
-SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, nc_carpeta_path, nc_contacto_uid, fusionado_en, creado_en, actualizado_en FROM cliente
+SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, vault_carpeta, fusionado_en, creado_en, actualizado_en FROM cliente
 WHERE documento = $1
 `
 
@@ -91,8 +90,7 @@ func (q *Queries) GetClienteByDocumento(ctx context.Context, documento string) (
 		&i.Apellido1,
 		&i.Apellido2,
 		&i.FechaNacimiento,
-		&i.NcCarpetaPath,
-		&i.NcContactoUid,
+		&i.VaultCarpeta,
 		&i.FusionadoEn,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
@@ -101,19 +99,19 @@ func (q *Queries) GetClienteByDocumento(ctx context.Context, documento string) (
 }
 
 const insertComunicacion = `-- name: InsertComunicacion :one
-INSERT INTO comunicacion (cliente_id, canal, sentido, asunto, resumen, nc_referencia, fecha)
+INSERT INTO comunicacion (cliente_id, canal, sentido, asunto, resumen, referencia, fecha)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, cliente_id, canal, sentido, asunto, resumen, nc_referencia, fecha
+RETURNING id, cliente_id, canal, sentido, asunto, resumen, referencia, fecha
 `
 
 type InsertComunicacionParams struct {
-	ClienteID    uuid.UUID
-	Canal        string
-	Sentido      string
-	Asunto       pgtype.Text
-	Resumen      pgtype.Text
-	NcReferencia pgtype.Text
-	Fecha        pgtype.Timestamptz
+	ClienteID  uuid.UUID
+	Canal      string
+	Sentido    string
+	Asunto     pgtype.Text
+	Resumen    pgtype.Text
+	Referencia pgtype.Text
+	Fecha      pgtype.Timestamptz
 }
 
 func (q *Queries) InsertComunicacion(ctx context.Context, arg InsertComunicacionParams) (Comunicacion, error) {
@@ -123,7 +121,7 @@ func (q *Queries) InsertComunicacion(ctx context.Context, arg InsertComunicacion
 		arg.Sentido,
 		arg.Asunto,
 		arg.Resumen,
-		arg.NcReferencia,
+		arg.Referencia,
 		arg.Fecha,
 	)
 	var i Comunicacion
@@ -134,14 +132,14 @@ func (q *Queries) InsertComunicacion(ctx context.Context, arg InsertComunicacion
 		&i.Sentido,
 		&i.Asunto,
 		&i.Resumen,
-		&i.NcReferencia,
+		&i.Referencia,
 		&i.Fecha,
 	)
 	return i, err
 }
 
 const listComunicacionesCliente = `-- name: ListComunicacionesCliente :many
-SELECT id, cliente_id, canal, sentido, asunto, resumen, nc_referencia, fecha FROM comunicacion
+SELECT id, cliente_id, canal, sentido, asunto, resumen, referencia, fecha FROM comunicacion
 WHERE cliente_id = $1
 ORDER BY fecha DESC
 LIMIT $2
@@ -168,7 +166,7 @@ func (q *Queries) ListComunicacionesCliente(ctx context.Context, arg ListComunic
 			&i.Sentido,
 			&i.Asunto,
 			&i.Resumen,
-			&i.NcReferencia,
+			&i.Referencia,
 			&i.Fecha,
 		); err != nil {
 			return nil, err
@@ -215,7 +213,7 @@ func (q *Queries) ListContactosCliente(ctx context.Context, clienteID uuid.UUID)
 }
 
 const searchClientes = `-- name: SearchClientes :many
-SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, nc_carpeta_path, nc_contacto_uid, fusionado_en, creado_en, actualizado_en FROM cliente
+SELECT id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, vault_carpeta, fusionado_en, creado_en, actualizado_en FROM cliente
 WHERE fusionado_en IS NULL
   AND to_tsvector('spanish',
         nombre || ' ' || coalesce(apellido1, '') || ' ' || coalesce(apellido2, ''))
@@ -248,8 +246,7 @@ func (q *Queries) SearchClientes(ctx context.Context, arg SearchClientesParams) 
 			&i.Apellido1,
 			&i.Apellido2,
 			&i.FechaNacimiento,
-			&i.NcCarpetaPath,
-			&i.NcContactoUid,
+			&i.VaultCarpeta,
 			&i.FusionadoEn,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
@@ -264,21 +261,20 @@ func (q *Queries) SearchClientes(ctx context.Context, arg SearchClientesParams) 
 	return items, nil
 }
 
-const setClienteNextcloud = `-- name: SetClienteNextcloud :exec
+const setClienteVaultCarpeta = `-- name: SetClienteVaultCarpeta :exec
 UPDATE cliente
-SET nc_carpeta_path = $2,
-    nc_contacto_uid = $3
+SET vault_carpeta = $2
 WHERE id = $1
 `
 
-type SetClienteNextcloudParams struct {
-	ID            uuid.UUID
-	NcCarpetaPath pgtype.Text
-	NcContactoUid pgtype.Text
+type SetClienteVaultCarpetaParams struct {
+	ID           uuid.UUID
+	VaultCarpeta pgtype.Text
 }
 
-func (q *Queries) SetClienteNextcloud(ctx context.Context, arg SetClienteNextcloudParams) error {
-	_, err := q.db.Exec(ctx, setClienteNextcloud, arg.ID, arg.NcCarpetaPath, arg.NcContactoUid)
+// Carpeta del cliente, relativa a la raíz del vault de Obsidian.
+func (q *Queries) SetClienteVaultCarpeta(ctx context.Context, arg SetClienteVaultCarpetaParams) error {
+	_, err := q.db.Exec(ctx, setClienteVaultCarpeta, arg.ID, arg.VaultCarpeta)
 	return err
 }
 
@@ -293,7 +289,7 @@ ON CONFLICT (documento) DO UPDATE
         apellido1        = COALESCE(EXCLUDED.apellido1, cliente.apellido1),
         apellido2        = COALESCE(EXCLUDED.apellido2, cliente.apellido2),
         fecha_nacimiento = COALESCE(EXCLUDED.fecha_nacimiento, cliente.fecha_nacimiento)
-RETURNING id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, nc_carpeta_path, nc_contacto_uid, fusionado_en, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
+RETURNING id, tipo_documento, documento, tipo_persona, nombre, apellido1, apellido2, fecha_nacimiento, vault_carpeta, fusionado_en, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertClienteParams struct {
@@ -315,8 +311,7 @@ type UpsertClienteRow struct {
 	Apellido1       pgtype.Text
 	Apellido2       pgtype.Text
 	FechaNacimiento pgtype.Date
-	NcCarpetaPath   pgtype.Text
-	NcContactoUid   pgtype.Text
+	VaultCarpeta    pgtype.Text
 	FusionadoEn     uuid.NullUUID
 	CreadoEn        pgtype.Timestamptz
 	ActualizadoEn   pgtype.Timestamptz
@@ -347,8 +342,7 @@ func (q *Queries) UpsertCliente(ctx context.Context, arg UpsertClienteParams) (U
 		&i.Apellido1,
 		&i.Apellido2,
 		&i.FechaNacimiento,
-		&i.NcCarpetaPath,
-		&i.NcContactoUid,
+		&i.VaultCarpeta,
 		&i.FusionadoEn,
 		&i.CreadoEn,
 		&i.ActualizadoEn,

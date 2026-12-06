@@ -28,7 +28,7 @@ func (q *Queries) CountRecibosPendientesCliente(ctx context.Context, clienteID u
 }
 
 const getRecibo = `-- name: GetRecibo :one
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en FROM recibo
 WHERE id = $1
 `
 
@@ -47,7 +47,6 @@ func (q *Queries) GetRecibo(ctx context.Context, id uuid.UUID) (Recibo, error) {
 		&i.Impuestos,
 		&i.PrimaTotal,
 		&i.Comision,
-		&i.NcEventoUid,
 		&i.FicheroID,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
@@ -56,7 +55,7 @@ func (q *Queries) GetRecibo(ctx context.Context, id uuid.UUID) (Recibo, error) {
 }
 
 const listRecibosPendientes = `-- name: ListRecibosPendientes :many
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en FROM recibo
 WHERE estado IN ('PENDIENTE', 'DEVUELTO')
   AND fecha_vencimiento <= $1
 ORDER BY fecha_vencimiento
@@ -83,7 +82,6 @@ func (q *Queries) ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) 
 			&i.Impuestos,
 			&i.PrimaTotal,
 			&i.Comision,
-			&i.NcEventoUid,
 			&i.FicheroID,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
@@ -99,7 +97,7 @@ func (q *Queries) ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) 
 }
 
 const listRecibosPoliza = `-- name: ListRecibosPoliza :many
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en FROM recibo
 WHERE poliza_id = $1
 ORDER BY fecha_efecto DESC
 `
@@ -125,7 +123,6 @@ func (q *Queries) ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]
 			&i.Impuestos,
 			&i.PrimaTotal,
 			&i.Comision,
-			&i.NcEventoUid,
 			&i.FicheroID,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
@@ -138,22 +135,6 @@ func (q *Queries) ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
-}
-
-const setReciboNCEvento = `-- name: SetReciboNCEvento :exec
-UPDATE recibo
-SET nc_evento_uid = $2
-WHERE id = $1
-`
-
-type SetReciboNCEventoParams struct {
-	ID          uuid.UUID
-	NcEventoUid pgtype.Text
-}
-
-func (q *Queries) SetReciboNCEvento(ctx context.Context, arg SetReciboNCEventoParams) error {
-	_, err := q.db.Exec(ctx, setReciboNCEvento, arg.ID, arg.NcEventoUid)
-	return err
 }
 
 const upsertRecibo = `-- name: UpsertRecibo :one
@@ -171,7 +152,7 @@ ON CONFLICT (poliza_id, numero_recibo) DO UPDATE
         prima_total       = EXCLUDED.prima_total,
         comision          = EXCLUDED.comision,
         fichero_id        = EXCLUDED.fichero_id
-RETURNING id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
+RETURNING id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertReciboParams struct {
@@ -200,7 +181,6 @@ type UpsertReciboRow struct {
 	Impuestos        pgtype.Numeric
 	PrimaTotal       pgtype.Numeric
 	Comision         pgtype.Numeric
-	NcEventoUid      pgtype.Text
 	FicheroID        uuid.NullUUID
 	CreadoEn         pgtype.Timestamptz
 	ActualizadoEn    pgtype.Timestamptz
@@ -234,7 +214,6 @@ func (q *Queries) UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (Ups
 		&i.Impuestos,
 		&i.PrimaTotal,
 		&i.Comision,
-		&i.NcEventoUid,
 		&i.FicheroID,
 		&i.CreadoEn,
 		&i.ActualizadoEn,

@@ -32,7 +32,7 @@ type Querier interface {
 	GetCliente(ctx context.Context, id uuid.UUID) (Cliente, error)
 	GetClienteByDocumento(ctx context.Context, documento string) (Cliente, error)
 	GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) (Companium, error)
-	GetDocumentoByNCFileID(ctx context.Context, ncFileID pgtype.Text) (Documento, error)
+	GetDocumentoByVaultPath(ctx context.Context, vaultPath string) (Documento, error)
 	GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error)
 	GetFicheroEIAC(ctx context.Context, id uuid.UUID) (FicheroEiac, error)
 	GetFicheroEIACBySHA256(ctx context.Context, sha256 string) (FicheroEiac, error)
@@ -73,17 +73,19 @@ type Querier interface {
 	// Backoff exponencial: 10 s · 2^intentos, con un máximo de 1 hora.
 	MarkOutboxFallido(ctx context.Context, arg MarkOutboxFallidoParams) error
 	MarkOutboxPublicado(ctx context.Context, id int64) error
+	// Actualiza las rutas de los documentos de una carpeta que se ha renombrado o
+	// movido en el vault (p. ej. al cambiar el nombre del cliente).
+	MoverDocumentosCarpeta(ctx context.Context, arg MoverDocumentosCarpetaParams) (int64, error)
 	RemoveDocumentoEtiqueta(ctx context.Context, arg RemoveDocumentoEtiquetaParams) error
 	// Búsqueda de texto completo por nombre y apellidos.
 	SearchClientes(ctx context.Context, arg SearchClientesParams) ([]Cliente, error)
 	// Fija el autor de los cambios de la transacción en curso (trigger auditar).
-	// Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<uid de Nextcloud>'.
+	// Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<id del usuario de la API>'.
 	SetAutorAuditoria(ctx context.Context, autor string) error
-	SetClienteNextcloud(ctx context.Context, arg SetClienteNextcloudParams) error
-	SetEtiquetaNCTagID(ctx context.Context, arg SetEtiquetaNCTagIDParams) error
-	SetPolizaNCCarpeta(ctx context.Context, arg SetPolizaNCCarpetaParams) error
-	SetReciboNCEvento(ctx context.Context, arg SetReciboNCEventoParams) error
-	SetSiniestroNCCarpeta(ctx context.Context, arg SetSiniestroNCCarpetaParams) error
+	// Carpeta del cliente, relativa a la raíz del vault de Obsidian.
+	SetClienteVaultCarpeta(ctx context.Context, arg SetClienteVaultCarpetaParams) error
+	SetPolizaVaultCarpeta(ctx context.Context, arg SetPolizaVaultCarpetaParams) error
+	SetSiniestroVaultCarpeta(ctx context.Context, arg SetSiniestroVaultCarpetaParams) error
 	UpdateFicheroEIACEstado(ctx context.Context, arg UpdateFicheroEIACEstadoParams) error
 	// Alta o actualización idempotente por documento normalizado. Los datos que
 	// llegan vacíos no borran los que ya había. Si el nombre que llega es muy
@@ -93,7 +95,9 @@ type Querier interface {
 	// Un contacto que llega como principal lo pasa a ser; uno que llega sin
 	// marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
 	UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (ContactoCliente, error)
-	// nc_file_id es estable en Nextcloud aunque el fichero se mueva.
+	// vault_path es la ruta del fichero relativa a la raíz del vault de Obsidian.
+	// sha256 es el del último contenido escrito: si el fichero en disco no coincide,
+	// lo ha editado un usuario.
 	UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams) (Documento, error)
 	UpsertEtiqueta(ctx context.Context, arg UpsertEtiquetaParams) (Etiquetum, error)
 	UpsertInterviniente(ctx context.Context, arg UpsertIntervinienteParams) error

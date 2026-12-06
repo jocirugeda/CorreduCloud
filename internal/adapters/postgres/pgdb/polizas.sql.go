@@ -24,7 +24,7 @@ func (q *Queries) DeleteIntervinientesPoliza(ctx context.Context, polizaID uuid.
 }
 
 const getPoliza = `-- name: GetPoliza :one
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, vault_carpeta, creado_en, actualizado_en, certificado FROM poliza
 WHERE id = $1
 `
 
@@ -43,7 +43,7 @@ func (q *Queries) GetPoliza(ctx context.Context, id uuid.UUID) (Poliza, error) {
 		&i.PrimaTotal,
 		&i.Producto,
 		&i.DescripcionRiesgo,
-		&i.NcCarpetaPath,
+		&i.VaultCarpeta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 		&i.Certificado,
@@ -52,7 +52,7 @@ func (q *Queries) GetPoliza(ctx context.Context, id uuid.UUID) (Poliza, error) {
 }
 
 const getPolizaByNumero = `-- name: GetPolizaByNumero :one
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, vault_carpeta, creado_en, actualizado_en, certificado FROM poliza
 WHERE compania_id = $1 AND numero_poliza = $2 AND certificado = $3
 `
 
@@ -77,7 +77,7 @@ func (q *Queries) GetPolizaByNumero(ctx context.Context, arg GetPolizaByNumeroPa
 		&i.PrimaTotal,
 		&i.Producto,
 		&i.DescripcionRiesgo,
-		&i.NcCarpetaPath,
+		&i.VaultCarpeta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 		&i.Certificado,
@@ -154,7 +154,7 @@ func (q *Queries) ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID)
 
 const listPolizasCliente = `-- name: ListPolizasCliente :many
 SELECT p.id, p.numero_poliza, p.certificado, p.estado, p.fecha_efecto, p.fecha_vencimiento,
-       p.prima_total, p.nc_carpeta_path,
+       p.prima_total, p.vault_carpeta,
        c.nombre AS compania, r.nombre AS ramo, pi.rol
 FROM poliza_interviniente pi
 JOIN poliza   p ON p.id = pi.poliza_id
@@ -172,7 +172,7 @@ type ListPolizasClienteRow struct {
 	FechaEfecto      pgtype.Date
 	FechaVencimiento pgtype.Date
 	PrimaTotal       pgtype.Numeric
-	NcCarpetaPath    pgtype.Text
+	VaultCarpeta     pgtype.Text
 	Compania         string
 	Ramo             string
 	Rol              string
@@ -196,7 +196,7 @@ func (q *Queries) ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) (
 			&i.FechaEfecto,
 			&i.FechaVencimiento,
 			&i.PrimaTotal,
-			&i.NcCarpetaPath,
+			&i.VaultCarpeta,
 			&i.Compania,
 			&i.Ramo,
 			&i.Rol,
@@ -212,7 +212,7 @@ func (q *Queries) ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) (
 }
 
 const listVencimientos = `-- name: ListVencimientos :many
-SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado FROM poliza
+SELECT id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, vault_carpeta, creado_en, actualizado_en, certificado FROM poliza
 WHERE estado = 'VIGENTE'
   AND fecha_vencimiento BETWEEN $1 AND $2
 ORDER BY fecha_vencimiento
@@ -246,7 +246,7 @@ func (q *Queries) ListVencimientos(ctx context.Context, arg ListVencimientosPara
 			&i.PrimaTotal,
 			&i.Producto,
 			&i.DescripcionRiesgo,
-			&i.NcCarpetaPath,
+			&i.VaultCarpeta,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
 			&i.Certificado,
@@ -261,19 +261,19 @@ func (q *Queries) ListVencimientos(ctx context.Context, arg ListVencimientosPara
 	return items, nil
 }
 
-const setPolizaNCCarpeta = `-- name: SetPolizaNCCarpeta :exec
+const setPolizaVaultCarpeta = `-- name: SetPolizaVaultCarpeta :exec
 UPDATE poliza
-SET nc_carpeta_path = $2
+SET vault_carpeta = $2
 WHERE id = $1
 `
 
-type SetPolizaNCCarpetaParams struct {
-	ID            uuid.UUID
-	NcCarpetaPath pgtype.Text
+type SetPolizaVaultCarpetaParams struct {
+	ID           uuid.UUID
+	VaultCarpeta pgtype.Text
 }
 
-func (q *Queries) SetPolizaNCCarpeta(ctx context.Context, arg SetPolizaNCCarpetaParams) error {
-	_, err := q.db.Exec(ctx, setPolizaNCCarpeta, arg.ID, arg.NcCarpetaPath)
+func (q *Queries) SetPolizaVaultCarpeta(ctx context.Context, arg SetPolizaVaultCarpetaParams) error {
+	_, err := q.db.Exec(ctx, setPolizaVaultCarpeta, arg.ID, arg.VaultCarpeta)
 	return err
 }
 
@@ -308,7 +308,7 @@ ON CONFLICT (compania_id, numero_poliza, certificado) DO UPDATE
         prima_total        = EXCLUDED.prima_total,
         producto           = EXCLUDED.producto,
         descripcion_riesgo = EXCLUDED.descripcion_riesgo
-RETURNING id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, nc_carpeta_path, creado_en, actualizado_en, certificado, (xmax = 0)::boolean AS insertado
+RETURNING id, compania_id, ramo_id, numero_poliza, estado, fecha_efecto, fecha_vencimiento, forma_pago, prima_total, producto, descripcion_riesgo, vault_carpeta, creado_en, actualizado_en, certificado, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertPolizaParams struct {
@@ -337,7 +337,7 @@ type UpsertPolizaRow struct {
 	PrimaTotal        pgtype.Numeric
 	Producto          pgtype.Text
 	DescripcionRiesgo pgtype.Text
-	NcCarpetaPath     pgtype.Text
+	VaultCarpeta      pgtype.Text
 	CreadoEn          pgtype.Timestamptz
 	ActualizadoEn     pgtype.Timestamptz
 	Certificado       string
@@ -374,7 +374,7 @@ func (q *Queries) UpsertPoliza(ctx context.Context, arg UpsertPolizaParams) (Ups
 		&i.PrimaTotal,
 		&i.Producto,
 		&i.DescripcionRiesgo,
-		&i.NcCarpetaPath,
+		&i.VaultCarpeta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 		&i.Certificado,

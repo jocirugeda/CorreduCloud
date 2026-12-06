@@ -1,6 +1,6 @@
 # Lector EIAC V06 de pólizas (CC-12)
 
-Convierte un fichero XML EIAC V06 de pólizas en entidades de dominio, sin depender de la base de datos ni de Nextcloud.
+Convierte un fichero XML EIAC V06 de pólizas en entidades de dominio, sin depender de la base de datos ni del vault de Obsidian.
 Fuentes de la estructura: `xsd/v06/ProcesosEIAC_V06.xsd`, `xsd/v06/TiposEIAC_V06.xsd` y los ejemplos oficiales de CIMA (no se redistribuyen en el repositorio).
 
 ## Paquetes

@@ -10,12 +10,13 @@ db/
 ├── migrations/
 │   ├── 000001_init.up.sql / .down.sql             # esquema inicial (CC-05)
 │   ├── 000002_eiac_v06_claves.up.sql / .down.sql  # enumerados ampliados para EIAC V06 (CC-12)
-│   ├── 000003_ramo_etiqueta_nc                    # etiqueta de Nextcloud de cada ramo
+│   ├── 000003_ramo_etiqueta_nc                    # etiqueta de cada ramo
 │   ├── 000004_forma_pago_irregular                # FraccionPago EX → IRREGULAR
 │   ├── 000005_poliza_certificado                  # certificado en la clave de la póliza (colectivas)
 │   ├── 000006_fichero_eiac_mixto                  # tipo de mensaje MIXTO
-│   └── 000007_auditoria                           # tabla y trigger de auditoría (RGPD)
-├── queries/        # 63 consultas para sqlc, agrupadas por área
+│   ├── 000007_auditoria                           # tabla y trigger de auditoría (RGPD)
+│   └── 000008_obsidian_vault                      # destino vault de Obsidian: rutas del vault, sin ids de Nextcloud
+├── queries/        # 62 consultas para sqlc, agrupadas por área
 └── seed/           # datos semilla idempotentes (ramos, compañías, etiquetas)
 ```
 
@@ -27,7 +28,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 |---|---|
 | Enumerados | `VARCHAR` + `CHECK` en lugar de tipos `ENUM` nativos: ampliar un valor es un `ALTER … CONSTRAINT`, sin reescribir el tipo. |
 | Claves primarias | `UUID` (`gen_random_uuid()`) en entidades de negocio; `IDENTITY` en catálogos e históricos (`ramo`, `etiqueta`, `movimiento_poliza`, `incidencia_ingesta`, `nota_siniestro`, `outbox`). |
-| Borrado | Todas las FK de negocio son `ON DELETE RESTRICT`: nunca se borra en cascada. Única excepción: `documento_etiqueta`, espejo de Nextcloud (`CASCADE`). |
+| Borrado | Todas las FK de negocio son `ON DELETE RESTRICT`: nunca se borra en cascada. Única excepción: `documento_etiqueta`, espejo de las etiquetas de las notas del vault (`CASCADE`). |
 | Importes | `NUMERIC(12,2)`. |
 | Nombres de restricciones | `<tabla>_<columnas>_uk` (únicas), `_ck` (check), `_idx` (índices). Los errores de PostgreSQL indican así qué regla falló. |
 | `actualizado_en` | Trigger `set_actualizado_en` en `compania`, `cliente`, `poliza`, `recibo` y `siniestro`. **Solo cambia si la fila cambia de verdad** (`ROW(NEW.*) IS DISTINCT FROM ROW(OLD.*)`), de modo que reingerir el mismo fichero no altera nada. Usa `clock_timestamp()`, no `now()`, para reflejar el momento real dentro de transacciones largas. |
@@ -38,19 +39,19 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 |---|---|
 | `compania` | `UNIQUE (codigo_dgs)`, `UNIQUE (cif)` |
 | `ramo` | `UNIQUE (codigo)`; `datos_salud` marca datos de categoría especial (RGPD art. 9) |
-| `etiqueta` | `UNIQUE (nombre)`, `UNIQUE (nc_tag_id)`; `categoria` ∈ COMPANIA, RAMO, ESTADO, ANIO, TIPO_DOC |
+| `etiqueta` | `UNIQUE (nombre)`; formato de Obsidian (`compania/MAPFRE`: sin espacios, `:`, `#` ni `,`); `categoria` ∈ COMPANIA, RAMO, ESTADO, ANIO, TIPO_DOC |
 | `fichero_eiac` | `UNIQUE (sha256)` (idempotencia de la ingesta); `tipo_mensaje` ∈ POLIZA, RECIBO, SINIESTRO, LIQUIDACION, MIXTO; `sha256` validado como 64 hex en minúscula; `registros_ok <= registros_total` |
 | `incidencia_ingesta` | `severidad` ∈ ERROR, AVISO; `xpath` para localizar el error en el XML |
 | `cliente` | `UNIQUE (documento)` normalizado (`^[0-9A-Z]+$`); `tipo_documento` ∈ NIF, NIE, CIF, PAS, OTR; `fusionado_en` autorreferencia (no puede apuntar a sí mismo) |
 | `contacto_cliente` | `UNIQUE (cliente_id, tipo, valor)`; como mucho un `principal` por cliente y tipo (índice único parcial) |
-| `comunicacion` | `canal` ∈ EMAIL, TELEFONO, TALK, CARTA; `sentido` ∈ ENTRANTE, SALIENTE |
+| `comunicacion` | `canal` ∈ EMAIL, TELEFONO, CHAT, CARTA; `sentido` ∈ ENTRANTE, SALIENTE |
 | `poliza` | `UNIQUE (compania_id, numero_poliza, certificado)` (`certificado = ''` en las individuales); `fecha_vencimiento >= fecha_efecto`; `forma_pago` ∈ ANUAL, SEMESTRAL, CUATRIMESTRAL, TRIMESTRAL, BIMESTRAL, MENSUAL, UNICA, IRREGULAR |
 | `poliza_interviniente` | PK `(poliza_id, cliente_id, rol)`; `rol` ∈ TOMADOR, ASEGURADO, BENEFICIARIO, CONDUCTOR |
 | `movimiento_poliza` | Histórico inmutable; `datos_origen JSONB` con el fragmento EIAC normalizado |
 | `recibo` | `UNIQUE (poliza_id, numero_recibo)`; `prima_total >= 0` salvo `EXTORNO` |
 | `siniestro` | `UNIQUE (poliza_id, numero_siniestro)`; `fecha_cierre >= fecha_ocurrencia` |
 | `nota_siniestro` | `origen` ∈ EIAC, USUARIO |
-| `documento` | `UNIQUE (nc_file_id)`; `CHECK (num_nonnulls(cliente_id, poliza_id, siniestro_id) >= 1)` |
+| `documento` | `UNIQUE (vault_path)` (ruta relativa a la raíz del vault); `CHECK (num_nonnulls(cliente_id, poliza_id, siniestro_id) >= 1)` |
 | `documento_etiqueta` | PK `(documento_id, etiqueta_id)` |
 | `outbox` | Cola de publicación; `agregado_id` sin FK (referencia polimórfica) |
 | `auditoria` | Sin FK (el histórico sobrevive a los borrados); `accion` ∈ INSERT, UPDATE, DELETE; índices por `(tabla, registro_id)` y por `cliente_id` |
@@ -61,6 +62,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 - `outbox.creado_en` y `outbox.siguiente_intento_en` para programar los reintentos.
 - `UNIQUE (cliente_id, tipo, valor)` en `contacto_cliente`, para que el upsert sea idempotente.
 - Migración `000002`: `BIMESTRAL` y `CUATRIMESTRAL` en `forma_pago`, y `OTR` en `tipo_documento`, porque EIAC V06 los envía.
+- Migración `000008` ([ADR 0002](adr/0002-vault-obsidian.md)): el destino pasa de Nextcloud a un vault de Obsidian. `nc_carpeta_path` → `vault_carpeta` (cliente, póliza, siniestro); `documento.nc_path` → `vault_path`, que pasa a ser la clave única; `etiqueta_nc` → `etiqueta` (compañía, ramo) en formato de Obsidian (`compañia:MAPFRE` → `compania/MAPFRE`); `comunicacion.nc_referencia` → `referencia` y canal `TALK` → `CHAT`. Se eliminan `cliente.nc_contacto_uid`, `recibo.nc_evento_uid`, `documento.nc_file_id` y `etiqueta.nc_tag_id`. El diagrama del README ya refleja el esquema resultante.
 
 ## Índices
 
@@ -78,13 +80,13 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 
 | Fichero | Consultas |
 |---|---|
-| `catalogos.sql` | `GetCompaniaByCodigoDGS`, `ListCompaniasActivas`, `GetRamoByCodigo`, `ListRamos`, `ListEtiquetas`, `GetEtiquetaByNombre`, `UpsertEtiqueta`, `SetEtiquetaNCTagID` |
+| `catalogos.sql` | `GetCompaniaByCodigoDGS`, `ListCompaniasActivas`, `GetRamoByCodigo`, `ListRamos`, `ListEtiquetas`, `GetEtiquetaByNombre`, `UpsertEtiqueta` |
 | `ficheros.sql` | `InsertFicheroEIAC`, `GetFicheroEIAC`, `GetFicheroEIACBySHA256`, `UpdateFicheroEIACEstado`, `ListFicherosEIAC`, `InsertIncidenciaIngesta`, `ListIncidenciasByFichero` |
-| `clientes.sql` | `UpsertCliente`, `GetCliente`, `GetClienteByDocumento`, `SearchClientes`, `SetClienteNextcloud`, `FusionarCliente`, `ClearContactoPrincipal`, `UpsertContactoCliente`, `ListContactosCliente`, `InsertComunicacion`, `ListComunicacionesCliente` |
-| `polizas.sql` | `UpsertPoliza`, `GetPoliza`, `GetPolizaByNumero`, `SetPolizaNCCarpeta`, `UpsertInterviniente`, `DeleteIntervinientesPoliza`, `InsertMovimientoPoliza`, `ListMovimientosPoliza`, `ListPolizasCliente`, `ListVencimientos` |
-| `recibos.sql` | `UpsertRecibo`, `GetRecibo`, `SetReciboNCEvento`, `ListRecibosPoliza`, `ListRecibosPendientes`, `CountRecibosPendientesCliente` |
-| `siniestros.sql` | `UpsertSiniestro`, `GetSiniestro`, `SetSiniestroNCCarpeta`, `ListSiniestrosAbiertos`, `CountSiniestrosAbiertosCliente`, `InsertNotaSiniestro`, `ListNotasSiniestro` |
-| `documentos.sql` | `UpsertDocumento`, `GetDocumentoByNCFileID`, `ListDocumentosCliente`, `AddDocumentoEtiqueta`, `RemoveDocumentoEtiqueta`, `ListEtiquetasDocumento` |
+| `clientes.sql` | `UpsertCliente`, `GetCliente`, `GetClienteByDocumento`, `SearchClientes`, `SetClienteVaultCarpeta`, `FusionarCliente`, `ClearContactoPrincipal`, `UpsertContactoCliente`, `ListContactosCliente`, `InsertComunicacion`, `ListComunicacionesCliente` |
+| `polizas.sql` | `UpsertPoliza`, `GetPoliza`, `GetPolizaByNumero`, `SetPolizaVaultCarpeta`, `UpsertInterviniente`, `DeleteIntervinientesPoliza`, `InsertMovimientoPoliza`, `ListMovimientosPoliza`, `ListPolizasCliente`, `ListVencimientos` |
+| `recibos.sql` | `UpsertRecibo`, `GetRecibo`, `ListRecibosPoliza`, `ListRecibosPendientes`, `CountRecibosPendientesCliente` |
+| `siniestros.sql` | `UpsertSiniestro`, `GetSiniestro`, `SetSiniestroVaultCarpeta`, `ListSiniestrosAbiertos`, `CountSiniestrosAbiertosCliente`, `InsertNotaSiniestro`, `ListNotasSiniestro` |
+| `documentos.sql` | `UpsertDocumento`, `GetDocumentoByVaultPath`, `MoverDocumentosCarpeta`, `ListDocumentosCliente`, `AddDocumentoEtiqueta`, `RemoveDocumentoEtiqueta`, `ListEtiquetasDocumento` |
 | `outbox.sql` | `EnqueueOutbox`, `ClaimOutbox`, `MarkOutboxPublicado`, `MarkOutboxFallido` |
 | `auditoria.sql` | `SetAutorAuditoria`, `ListAuditoriaRegistro`, `ListAuditoriaCliente`, `DeleteAuditoriaCliente` |
 
@@ -107,9 +109,9 @@ Se cargan con `make seed`; son idempotentes (`ON CONFLICT`) y pueden ejecutarse 
 
 | Fichero | Contenido |
 |---|---|
-| `01_ramos.sql` | 24 ramos con las `claves_ramo` de EIAC y su denominación (`xsd/catalogo_ramos_dgs_eiac.json`) y su etiqueta de Nextcloud |
+| `01_ramos.sql` | 24 ramos con las `claves_ramo` de EIAC y su denominación (`xsd/catalogo_ramos_dgs_eiac.json`) y su etiqueta |
 | `02_companias.sql` | 22 compañías con código DGS y CIF (`xsd/aseguradoras_dgsfp.json`) |
-| `03_etiquetas.sql` | Etiquetas de compañía y de ramo tomadas de los catálogos, más estados (`estado:*`) y tipos de documento (`tipo_doc:*`) |
+| `03_etiquetas.sql` | Etiquetas de compañía y de ramo tomadas de los catálogos, más estados (`estado/*`) y tipos de documento (`tipo_doc/*`), en formato de etiqueta de Obsidian |
 
 ## Uso
 
@@ -138,5 +140,6 @@ Sin `TEST_DB_DSN`, los tests se omiten.
 | `TestInsertFicheroEIACDuplicado` | Un SHA-256 repetido devuelve `pgx.ErrNoRows` |
 | `TestVencimientosUsaIndiceParcial` | El plan de la consulta de vencimientos a 60 días usa `poliza_vencimiento_vigente_idx` |
 | `TestDocumentoRequiereVinculo` | Un documento sin cliente, póliza ni siniestro viola `documento_vinculo_ck` |
+| `TestMoverDocumentosCarpeta` | Renombrar la carpeta de un cliente actualiza la ruta de sus documentos y no la de carpetas con el mismo prefijo |
 
 Verificado manualmente: `migrate-up → migrate-down → migrate-up` sin errores, semillas cargadas dos veces sin duplicados, espera de la outbox y búsqueda de texto completo.

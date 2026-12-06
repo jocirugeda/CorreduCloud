@@ -1,3 +1,3 @@
-// Package ports define las interfaces (Repository, DocumentStore, ContactStore,
-// CalendarStore, EIACReader) que implementan los adaptadores.
+// Package ports define las interfaces (Repository, VaultStore, EIACReader) que
+// implementan los adaptadores.
 package ports
