@@ -1,0 +1,82 @@
+{{- $p := .V.Poliza -}}
+---
+tipo: poliza
+id: {{$p.ID}}
+cliente: {{enlace (nombreCliente $p.Tomador)}}
+compania: {{q $p.CompaniaNombre}}
+compania_dgs: {{$p.CompaniaDGS}}
+ramo: {{q $p.RamoNombre}}
+grupo_ramo: {{q (grupoRamo $p.RamoCodigo)}}
+tipo_persona: {{tipoPersona $p.Tomador}}
+colectiva: {{if $p.Certificado}}true{{else}}false{{end}}
+numero_poliza: {{q $p.Numero}}
+certificado: {{q $p.Certificado}}
+producto: {{q $p.Producto}}
+estado: {{$p.Estado}}
+fecha_efecto: {{fecha $p.FechaEfecto}}
+fecha_efecto_inicial: {{fecha $p.FechaEfectoInicial}}
+nueva_produccion: {{$p.NuevaProduccion}}
+fecha_vencimiento: {{fecha $p.FechaVencimiento}}
+forma_pago: {{$p.FormaPago}}
+prima_total: {{importe $p.PrimaTotal}}
+datos_salud: {{$p.DatosSalud}}
+{{template "cierre" .}}
+
+# {{nombrePoliza $p}}
+
+{{template "aviso"}}
+
+| | |
+|---|---|
+| Tomador | [[{{nombreCliente $p.Tomador}}]] |
+| Compañía | {{celda $p.CompaniaNombre}} ({{$p.CompaniaDGS}}) |
+| Ramo | {{celda $p.RamoNombre}} |
+| Número | {{celda $p.Numero}}{{if $p.Certificado}} · certificado {{celda $p.Certificado}}{{end}} |
+{{- if $p.Producto}}
+| Producto | {{celda $p.Producto}} |
+{{- end}}
+| Estado | {{titulo $p.Estado}} |
+| Efecto | {{fecha $p.FechaEfecto}} |
+| Efecto inicial | {{fecha $p.FechaEfectoInicial}}{{if $p.NuevaProduccion}} · nueva producción{{end}} |
+| Vencimiento | {{fecha $p.FechaVencimiento}} |
+{{- if $p.FormaPago}}
+| Forma de pago | {{titulo $p.FormaPago}} |
+{{- end}}
+{{- if $p.PrimaTotal}}
+| Prima total | {{importe $p.PrimaTotal}} € |
+{{- end}}
+{{- if $p.DescripcionRiesgo}}
+
+## Riesgo
+
+{{$p.DescripcionRiesgo}}
+{{- end}}
+
+## Intervinientes
+
+| Cliente | Rol |
+|---|---|
+{{- range $p.Intervinientes}}
+| [[{{nombreCliente .Cliente}}]] | {{titulo .Rol}} |
+{{- end}}
+
+## Recibos
+{{if .V.Recibos}}
+| Recibo | Tipo | Estado | Efecto | Vencimiento | Importe |
+|---|---|---|---|---|---:|
+{{- range .V.Recibos}}
+| [[{{nombreRecibo .}}]] | {{titulo .Tipo}} | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
+{{- end}}
+{{else}}
+Ninguno.
+{{end}}
+## Siniestros
+{{if .V.Siniestros}}
+| Siniestro | Estado | Ocurrencia | Cierre |
+|---|---|---|---|
+{{- range .V.Siniestros}}
+| [[{{nombreSiniestro .}}]] | {{titulo .Estado}} | {{fecha .FechaOcurrencia}} | {{fecha .FechaCierre}} |
+{{- end}}
+{{else}}
+Ninguno.
+{{end -}}

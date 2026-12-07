@@ -245,6 +245,98 @@ confirmar el punto 1.6 y 1.7  de Temas pendientes
 
 *Resultado:* tablas de códigos documentadas en `docs/eiac-v06.md`; regla para `PR` (propuesta si `FechaSituacion` es anterior al efecto, prorrogada y VIGENTE con aviso si no); `FraccionPago = EX` como nueva forma de pago `IRREGULAR` (migración `000004`); confirmados `ClasePoliza = PC` → CARTERA y la fecha de efecto actual.
 
+**Prompt 4** (implementación pendiente, sección 3 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+revisa los puntos de Implementacion pendiente  y implementa los que puedas que no esten pendientes de dudas
+```
+
+*Resultado:* implementados 3.1 (adaptador de repositorio), 3.2 (`IngestFile` y buzón `EIAC_INBOX`, con soporte de `MIXTO`), 3.3 (validador XSD con `xmllint --stream`), 3.10 (`EIAC_MAX_MB`) y el subcomando `ingest` de 3.8, con tests unitarios y de integración y `docs/ingesta.md`. Corregidos `UpdateFicheroEIACEstado` (tipos de parámetro), el origen de los contactos en reingestas y el código DGS de ALLIANZ en un fichero de prueba. Sin implementar por dudas, que quedan como puntos 1.8 a 1.10: recibos (claves `LI`/`RE` y clases sin equivalente), siniestros (`RA` y EN_TRAMITE) y V07.1 (falta su XSD); además 3.7 (publicador, bloqueado por los puntos abiertos del vault), 3.9 (emisión de tokens) y 3.11 (alcance legal de la supresión).
+
+**Prompt 5** (lector V07.1, punto 3.6 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+revisa el punto 3.6   hay un fichero xsd/v07_1/ProcesosEIAC-V07-1_V06.xsd   en el que se especifica el xsd de la v07
+```
+
+*Resultado:* el XSD V07.1 valida los 8 ejemplos oficiales (cierra 1.10). Comparados los tipos de V06 y V07.1: para pólizas solo cambian `CodigoEntidad` (código DGS como texto) y el teléfono (`Numero` sin tilde), así que el lector V06 admite ambos formatos y `v071.NewReader()` lo reutiliza para la versión 7.1; registrado en `ingest`. Ficheros sintéticos `testdata/eiac/v071` (los de V06 convertidos) que dan los mismos registros que los golden V06, y test de extremo a extremo con PostgreSQL. Nuevo pendiente 1.11: el objeto `<Mensaje>` de V07.1.
+
+**Prompt 6** (decisión sobre el punto 1.11 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+el punto 1.11  se vincula a siniestros , los adjuntos se incluyen y se enlazan en le Vault
+```
+
+*Resultado:* lector `v071.NewLectorMensajes()` (tipo `MENSAJE` en la cabecera y en la división de `MIXTO`); cada `<Mensaje>` se guarda como nota del siniestro (migración `000009`: datos del mensaje en `nota_siniestro`, vínculo nota–documento), buscado por compañía y número. Los adjuntos se buscan junto al XML en el buzón, se copian al vault en `_EIAC/Adjuntos/` con un nombre único (vault de salud si el ramo lo requiere; primer código del adaptador `vault`) y se registran como documentos del siniestro; se encola un evento `SINIESTRO` por siniestro y fichero para que el publicador los enlace. El buzón solo ingiere `.xml`: el resto espera como adjunto y se archiva con su XML, o va a rechazados a los 7 días. Tests unitarios, golden y de extremo a extremo con PostgreSQL. Queda pendiente que existan los siniestros (lector 3.5).
+
+**Prompt 7** (decisión sobre el punto 1.8 de `docs/PENDIENTES.md`, Claude Code). Se pegó la explicación de `LI` y `RE`:
+
+```
+para el punto 1.8   : la  explicacion es [LI (liquidado): el recibo pasa a CO cuando paga el cliente y a LI cuando
+mediador y aseguradora saldan la liquidación; mapear LI -> COBRADO y guardar liquidado_cia / fecha_liquidacion.
+RE (retenido / en incidencia): si el recibo es nuevo o estaba PENDIENTE, PENDIENTE con retenido_cia = TRUE; si ya
+constaba como DEVUELTO, conservar DEVUELTO para no ocultar el impago.]
+```
+
+A la pregunta sobre la otra mitad del punto (las 11 `ClaseRecibo` frente a los 4 tipos de la BD) se respondió: *ampliar con las 11 clases*.
+
+*Resultado:* migración `000010` (11 tipos de recibo, `liquidado_cia`, `fecha_liquidacion`, `retenido_cia`), `domain.Recibo` con la regla de `RE` sobre un DEVUELTO, lector de recibos V06 reutilizado para V07.1, `GuardarRecibo` en el repositorio (póliza ya cargada; la liquidación no se deshace; evento `RECIBO` solo si cambia) y registro en `ingest`. Ficheros sintéticos de recibos V06 y V07.1 con golden, tests unitarios y de extremo a extremo. Cierra 1.8 y 3.4.
+
+**Prompt 8** (decisión sobre el punto 1.9 de `docs/PENDIENTES.md`, Claude Code):
+
+```
+el punto 1.,9  mapear tanto AB como RA directamente a ABIERTO
+```
+
+*Resultado:* `AP` (abierto; en el prompt, "AB") y `RA` (reabierto) → ABIERTO, `CE` → CERRADO, `RC` → RECHAZADO, según la situación más reciente; EN_TRAMITE no lo produce la ingesta. `domain.Siniestro`, lector de siniestros V06 reutilizado para V07.1 (fechas de apertura y cierre, reserva y pagos con alternativas por pagos y expedientes), `GuardarSiniestro` (póliza ya cargada, evento `SINIESTRO` solo si cambia) y registro en `ingest`. Ficheros sintéticos de siniestros V06 y V07.1 con golden, tests unitarios y de extremo a extremo (incluidos mensajes V07.1 sobre un siniestro cargado por EIAC). Cierra 1.9 y 3.5.
+
+**Prompt 9** (decisiones sobre la sección 6 de `docs/obsidian-vault.md`, Claude Code):
+
+```
+6.1  fuera de alcance escribir en 'VAULT_DIR'  , 6.2  Incluir los datos dentro del mismo Vault , 6.3 Fuera del alcance
+```
+
+*Resultado:* 6.1 a 6.3 cerrados en `docs/obsidian-vault.md`. Por 6.2 se elimina el vault separado de salud: fuera `VAULT_SALUD_DIR` de la configuración, de `vault.Store`, de `ports.RutaVault` y `ports.SiniestroDestino` y de la consulta `ListSiniestrosByNumero`; los adjuntos van siempre a `VAULT_DIR`. ADR 0002, README (diagramas, despliegue, seguridad, ticket CC-21), `.env.example`, `docs/ingesta.md` y PENDIENTES 3.7 actualizados.
+
+**Prompt 10** (decisiones 6.4 y 6.7 de `docs/obsidian-vault.md` e implementación del publicador, Claude Code):
+
+```
+6.4 esta instalado Obsidian 1.15 , 6.7 fuera de alcance , implementa el publicator
+```
+
+*Resultado:* 6.4 (Obsidian 1.15) y 6.7 (avisos fuera de Obsidian, fuera de alcance) cerrados. Publicador implementado (PENDIENTES 3.7, CC-21):
+- Subcomandos `worker` (`-una-vez`, `-intervalo`) y `bootstrap-vault`.
+- Caso de uso `app.Publicador`: reserva de eventos con plazo, backoff y regeneración en cascada.
+- Paquete `internal/render` con nombres, rutas, etiquetas, plantillas de cliente, póliza, recibo, siniestro e informe de ingesta, y los paneles Bases con la configuración de Obsidian.
+- Adaptador del vault: escritura sin cambios que no toca nada, copias `(editado …)` y movimiento de carpetas.
+- Repositorio `PublicacionRepo` y migración `000011`: nota de cada agregado en `documento`, agregado `FICHERO` y `vault_carpeta` fuera de `actualizado_en`.
+- Tests unitarios, golden y de integración con la BD: idempotencia, renombrado y wikilinks.
+- Nuevo `docs/publicador.md`; actualizados `obsidian-vault.md`, ADR 0002, README, `base-de-datos.md`, `ingesta.md`, `docs/README.md` y PENDIENTES 3.7 y 3.8.
+
+**Prompt 11** (nueva producción y fecha de efecto inicial de la póliza, Claude Code):
+
+```
+necesito poder determinar si una poliza es de Nueva Produccion , y tener guardado la FechaEfectoInicial  para cada poliza
+```
+
+*Resultado:* migración `000012`: `poliza.fecha_efecto_inicial` (obligatoria, rellenada en las existentes desde `movimiento_poliza.datos_origen`), `fecha_primer_vencimiento` y la columna generada `nueva_produccion` (primer año de vida hasta la primera renovación, definición EIAC de `NP`, calculada con las fechas). `domain.Poliza` con `FechaEfectoInicial`, `FechaPrimerVencimiento` y `NuevaProduccion()`; el mapper V06/V07.1 las lee, con avisos `EFECTO_INICIAL_INCOHERENTE` y `PRIMER_VENCIMIENTO_INCOHERENTE`. Consulta `ListNuevaProduccion`. En el vault, propiedades `fecha_efecto_inicial` y `nueva_produccion`, etiqueta `estado/nueva_produccion` y panel *Nueva producción*. Tests de dominio, mapper, goldens e integración con la BD; `eiac-v06.md`, `base-de-datos.md`, `obsidian-vault.md` y README actualizados.
+
+**Prompt 12** (paneles de la declaración anual a la DGSFP, Claude Code):
+
+```
+quiero que basandote en el fichero xsd/EsquemaAnualVinculados2025.xsd   generes aquellos panaeles que se puedan obtener en base a los datos obtenidos de los ficheros EIAC
+```
+
+*Resultado:* seis paneles Bases en `Paneles/DGSFP/` (volumen y pólizas por entidad, distribución de cartera Vida / No Vida, pólizas colectivas, cartera por ramo y distribución territorial por CCAA), del ejercicio anterior, con vistas PF/PJ, agrupados y con totales de primas y comisiones. Nuevas propiedades: en recibos `ramo`, `grupo_ramo`, `tipo_persona`, `ccaa` y `nueva_produccion` (por recibo); en pólizas `grupo_ramo`, `tipo_persona` y `colectiva`. Funciones `render.TipoPersona`, `GrupoRamo`, `CCAA` y `ReciboNuevaProduccion` con tests; la póliza publicada carga los contactos principales del tomador. `docs/obsidian-vault.md` (§ 4.1, con los módulos que no se pueden obtener de EIAC) e `Inicio.md` actualizados.
+
+**Prompt 13** (vault de ejemplo con los paneles DGSFP, Claude Code):
+
+```
+vuelve a ejecutar el vault y genera un vault de ejemplo con los nuevos paneles
+```
+
+*Resultado:* juego de ficheros EIAC V06 sintéticos (20 pólizas y 81 recibos de 6 compañías, 7 ramos, 8 comunidades autónomas, personas físicas y jurídicas, una colectiva de accidentes con 5 certificados, altas de 2025 y cartera anterior, una anulación con extorno), ingerido con la CLI junto con los ficheros de prueba de siniestros y mensajes en una BD limpia, y publicado con `bootstrap-vault` y `worker -una-vez` en `/home/javier/LIDR_WORK/PROYECTO_INIT/vault-ejemplo` (fuera del repositorio): 153 eventos publicados sin fallos, sin enlaces rotos y con todas las propiedades de los paneles DGSFP rellenas.
+
 ---
 
 ### 7. Pull Requests

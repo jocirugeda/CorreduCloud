@@ -76,7 +76,8 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 	}
 
 	fechas := m.base.Hijo("Fechas")
-	// La ficha muestra el efecto del periodo en curso, no FechaEfectoInicial.
+	// FechaEfecto es el efecto del periodo en curso; FechaEfectoInicial se
+	// guarda aparte (ver efectoInicial).
 	efecto, _ := m.fecha(x.Fechas.FechaEfectoActual, fechas.Hijo("FechaEfectoActual"), true)
 	vencimiento, _ := m.fecha(x.Fechas.FechaVencimiento, fechas.Hijo("FechaVencimiento"), true)
 	if vencimiento != nil && vencimiento.Equal(eiac.FechaIndefinida) {
@@ -97,6 +98,8 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 	}
 	if efecto != nil {
 		p.FechaEfecto = *efecto
+		p.FechaEfectoInicial = m.efectoInicial(x.Fechas, fechas, *efecto)
+		p.FechaPrimerVencimiento = m.primerVencimiento(x.Fechas, fechas, p.FechaEfectoInicial)
 	}
 
 	if err := p.Validate(); err != nil && !m.hasErrors() {
@@ -115,6 +118,47 @@ func (m *mapper) poliza(x *xmlPoliza) (*ports.EIACPoliza, error) {
 		Intervinientes: m.intervinientes(x),
 		Movimiento:     mov,
 	}, nil
+}
+
+// efectoInicial devuelve FechaEfectoInicial (primer efecto del contrato, del
+// que depende la nueva producción). Si falta, no se lee o es posterior al
+// efecto actual, avisa y usa el efecto actual: la póliza no se pierde por un
+// dato secundario, pero contará como nueva producción hasta que se corrija.
+func (m *mapper) efectoInicial(f xmlFechas, fechas eiac.XPath, efecto time.Time) time.Time {
+	path := fechas.Hijo("FechaEfectoInicial")
+	inicial, ok := m.fecha(f.FechaEfectoInicial, path, false)
+	switch {
+	case !ok:
+		// m.fecha ya ha registrado el aviso de fecha inválida.
+	case inicial == nil:
+		m.add(ports.SeveridadAviso, codEfectoInicial, path,
+			"sin fecha de efecto inicial: se usa la de efecto actual %s", efecto.Format(time.DateOnly))
+	case inicial.After(efecto):
+		m.add(ports.SeveridadAviso, codEfectoInicial, path,
+			"efecto inicial %s posterior al efecto actual %s: se usa el efecto actual",
+			inicial.Format(time.DateOnly), efecto.Format(time.DateOnly))
+	default:
+		return *inicial
+	}
+	return efecto
+}
+
+// primerVencimiento devuelve FechaPrimerVencimiento, que solo se informa
+// cuando el primer periodo no dura un año. Si no es posterior al efecto
+// inicial se avisa y se ignora (la primera renovación se calcula a un año).
+func (m *mapper) primerVencimiento(f xmlFechas, fechas eiac.XPath, inicial time.Time) *time.Time {
+	path := fechas.Hijo("FechaPrimerVencimiento")
+	vto, ok := m.fecha(f.FechaPrimerVencimiento, path, false)
+	if !ok || vto == nil {
+		return nil
+	}
+	if !vto.After(inicial) {
+		m.add(ports.SeveridadAviso, codPrimerVencimiento, path,
+			"primer vencimiento %s no posterior al efecto inicial %s: se ignora",
+			vto.Format(time.DateOnly), inicial.Format(time.DateOnly))
+		return nil
+	}
+	return vto
 }
 
 // prorrogada indica si una póliza con situación PR la recibió en o después de

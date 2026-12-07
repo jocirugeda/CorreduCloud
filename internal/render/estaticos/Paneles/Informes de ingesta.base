@@ -1,0 +1,17 @@
+filters:
+  and:
+    - tipo == "informe_ingesta"
+views:
+  - type: table
+    name: Ficheros EIAC
+    order:
+      - file.name
+      - note.estado
+      - note.version_eiac
+      - note.tipo_mensaje
+      - note.registros_total
+      - note.registros_ok
+      - note.recibido
+    sort:
+      - property: note.recibido
+        direction: DESC

@@ -21,6 +21,9 @@ const (
 	EIACMensajeRecibo      = "RECIBO"
 	EIACMensajeSiniestro   = "SINIESTRO"
 	EIACMensajeLiquidacion = "LIQUIDACION"
+	// EIACMensajeMensaje son los mensajes de tramitación de siniestros de
+	// V07.1 (objeto <Mensaje>, ClaseMensaje MS, proceso 601).
+	EIACMensajeMensaje = "MENSAJE"
 	// EIACMensajeMixto marca un fichero cuyos detalles de proceso declaran
 	// varios tipos. Ningún lector lo procesa directamente: se divide en un
 	// fichero por tipo con eiac.SplitPorTipo.
@@ -64,12 +67,40 @@ type EIACPoliza struct {
 	Movimiento     domain.MovimientoPoliza `json:"movimiento"`
 }
 
+// EIACMensaje es un mensaje de tramitación de un siniestro (V07.1): se
+// guarda como nota del siniestro, con sus adjuntos.
+type EIACMensaje struct {
+	CompaniaDGS     string        `json:"companiaDGS"` // emisor de la cabecera
+	NumeroSiniestro string        `json:"numeroSiniestro"`
+	IDMensaje       string        `json:"idMensaje"`
+	Fecha           time.Time     `json:"fecha"`
+	Sistema         bool          `json:"sistema"` // nota automática, no escrita por una persona
+	Contenido       string        `json:"contenido"`
+	Ambito          string        `json:"ambito"`        // claves_mensajeambito (RC, AU…)
+	Titulo          string        `json:"titulo"`        // claves_mensajetitulo (RC-01…)
+	TituloEntidad   string        `json:"tituloEntidad"` // literal de la compañía
+	Adjuntos        []EIACAdjunto `json:"adjuntos,omitempty"`
+}
+
+// EIACAdjunto es la referencia a un fichero adjunto de un mensaje. El fichero
+// llega aparte, junto al XML en el buzón, con el nombre Nombre.
+type EIACAdjunto struct {
+	Nombre         string `json:"nombre"`
+	Descripcion    string `json:"descripcion"`
+	ClaseDocumento string `json:"claseDocumento,omitempty"` // claves_clasedocumento (SIN-01…)
+	XPath          string `json:"xpath"`
+}
+
 // EIACRecord es un objeto del fichero EIAC ya mapeado. Si alguna incidencia
-// es un ERROR, Poliza es nil y el registro no debe persistirse.
+// es un ERROR, Poliza, Recibo, Siniestro y Mensaje son nil y el registro no
+// debe persistirse.
 type EIACRecord struct {
 	Indice      int               `json:"indice"` // posición del objeto en <Objetos>, desde 1
 	XPath       string            `json:"xpath"`
 	Poliza      *EIACPoliza       `json:"poliza,omitempty"`
+	Recibo      *domain.Recibo    `json:"recibo,omitempty"`
+	Siniestro   *domain.Siniestro `json:"siniestro,omitempty"`
+	Mensaje     *EIACMensaje      `json:"mensaje,omitempty"`
 	Incidencias []EIACRecordError `json:"incidencias,omitempty"`
 }
 

@@ -1,0 +1,59 @@
+{{- $s := .V -}}
+---
+tipo: siniestro
+id: {{$s.ID}}
+poliza: {{enlace (nombrePoliza $s.Poliza)}}
+cliente: {{enlace (nombreCliente $s.Poliza.Tomador)}}
+compania: {{q $s.Poliza.CompaniaNombre}}
+numero_siniestro: {{q $s.Numero}}
+estado: {{$s.Estado}}
+fecha_ocurrencia: {{fecha $s.FechaOcurrencia}}
+fecha_apertura: {{fecha $s.FechaApertura}}
+fecha_cierre: {{fecha $s.FechaCierre}}
+importe_reserva: {{importe $s.Reserva}}
+importe_pagado: {{importe $s.Pagado}}
+{{template "cierre" .}}
+
+# {{nombreSiniestro $s}}
+
+{{template "aviso"}}
+
+| | |
+|---|---|
+| Póliza | [[{{nombrePoliza $s.Poliza}}]] |
+| Tomador | [[{{nombreCliente $s.Poliza.Tomador}}]] |
+| Número | {{celda $s.Numero}} |
+| Estado | {{titulo $s.Estado}} |
+| Ocurrencia | {{fecha $s.FechaOcurrencia}} |
+| Apertura | {{fecha $s.FechaApertura}} |
+{{- if $s.FechaCierre}}
+| Cierre | {{fecha $s.FechaCierre}} |
+{{- end}}
+{{- if $s.Reserva}}
+| Reserva | {{importe $s.Reserva}} € |
+{{- end}}
+{{- if $s.Pagado}}
+| Pagado | {{importe $s.Pagado}} € |
+{{- end}}
+{{- if $s.Descripcion}}
+
+## Descripción
+
+{{$s.Descripcion}}
+{{- end}}
+
+## Tramitación
+{{if $s.Mensajes}}
+{{- range $s.Mensajes}}
+> [!note] {{horaCorta .Fecha}}{{with .IDMensaje}} · {{.}}{{end}}{{with .TituloEntidad}} · {{celda .}}{{end}}
+{{cita .Texto}}
+{{- range .Adjuntos}}
+>
+> ![[{{base .Path}}]]{{with .Descripcion}}
+> {{celda .}}{{end}}
+{{- end}}
+
+{{end -}}
+{{else}}
+Sin mensajes.
+{{end -}}

@@ -1,0 +1,16 @@
+filters:
+  and:
+    - tipo == "cliente"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Clientes
+    order:
+      - file.name
+      - note.documento
+      - note.email
+      - note.telefono
+      - note.direccion
+    sort:
+      - property: file.name
+        direction: ASC

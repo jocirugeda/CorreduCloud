@@ -1,9 +1,19 @@
 package v06
 
+import (
+	"encoding/xml"
+	"strings"
+)
+
 // Structs del objeto <Poliza> de EIAC V06 (TiposEIAC_V06.xsd, tipo_poliza).
 // Solo se decodifican los nodos que usa el dominio: el resto se ignora.
 // Las etiquetas JSON dan forma al fragmento que se guarda en
 // movimiento_poliza.datos_origen para auditoría.
+//
+// Sirven también para EIAC V07.1 (TiposEIAC-V07-1_V06.xsd), que extiende el
+// esquema V06. En los nodos que se usan solo cambian dos cosas, que resuelven
+// xmlCodigoEntidad y xmlTelefono: <CodigoEntidad> pasa a ser el propio código
+// DGS y el teléfono se llama <Numero>, sin tilde.
 
 type xmlPoliza struct {
 	DatosPoliza     xmlDatosPoliza `xml:"DatosPoliza" json:"datosPoliza"`
@@ -19,17 +29,39 @@ type xmlPoliza struct {
 	Asegurado       *xmlPersona    `xml:"Asegurado" json:"asegurado,omitempty"`
 }
 
-type xmlCodigos struct {
-	CodigoInterno string `xml:"CodigoInterno" json:"codigoInterno"`
+// xmlCodigoEntidad es la compañía de la póliza. En V06 es tipo_codigosid
+// (<CodigoInterno> y <CodigoDGS>); en V07.1 es _t_codigoDGSea, el código DGS
+// como texto (<CodigoEntidad>C0058</CodigoEntidad>). Tras decodificar,
+// CodigoDGS lleva el código en ambos casos.
+type xmlCodigoEntidad struct {
+	CodigoInterno string `xml:"CodigoInterno" json:"codigoInterno,omitempty"`
 	CodigoDGS     string `xml:"CodigoDGS" json:"codigoDGS"`
 }
 
+// UnmarshalXML implementa xml.Unmarshaler.
+func (c *xmlCodigoEntidad) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var aux struct {
+		Texto         string `xml:",chardata"`
+		CodigoInterno string `xml:"CodigoInterno"`
+		CodigoDGS     string `xml:"CodigoDGS"`
+	}
+	if err := d.DecodeElement(&aux, &start); err != nil {
+		return err
+	}
+	c.CodigoInterno = aux.CodigoInterno
+	c.CodigoDGS = aux.CodigoDGS
+	if c.CodigoDGS == "" {
+		c.CodigoDGS = strings.TrimSpace(aux.Texto) // V07.1
+	}
+	return nil
+}
+
 type xmlDatosPoliza struct {
-	IdPoliza         string     `xml:"IdPoliza" json:"idPoliza"`
-	IdAplicacion     string     `xml:"IdAplicacion" json:"idAplicacion,omitempty"`
-	NumeroSuplemento string     `xml:"NumeroSuplemento" json:"numeroSuplemento,omitempty"`
-	CodigoEntidad    xmlCodigos `xml:"CodigoEntidad" json:"codigoEntidad"`
-	DatosRamo        xmlRamo    `xml:"DatosRamo" json:"datosRamo"`
+	IdPoliza         string           `xml:"IdPoliza" json:"idPoliza"`
+	IdAplicacion     string           `xml:"IdAplicacion" json:"idAplicacion,omitempty"`
+	NumeroSuplemento string           `xml:"NumeroSuplemento" json:"numeroSuplemento,omitempty"`
+	CodigoEntidad    xmlCodigoEntidad `xml:"CodigoEntidad" json:"codigoEntidad"`
+	DatosRamo        xmlRamo          `xml:"DatosRamo" json:"datosRamo"`
 }
 
 type xmlRamo struct {
@@ -51,6 +83,8 @@ type xmlFechas struct {
 	FechaEfectoActual  string `xml:"FechaEfectoActual" json:"fechaEfectoActual"`
 	FechaVencimiento   string `xml:"FechaVencimiento" json:"fechaVencimiento"`
 	FechaEmision       string `xml:"FechaEmision" json:"fechaEmision"`
+	// FechaPrimerVencimiento solo llega si el primer periodo se ajustó.
+	FechaPrimerVencimiento string `xml:"FechaPrimerVencimiento" json:"fechaPrimerVencimiento,omitempty"`
 }
 
 type xmlImportes struct {
@@ -122,8 +156,27 @@ type xmlContacto struct {
 }
 
 type xmlTelefono struct {
-	Numero string `xml:"Número" json:"numero"` // el XSD usa la tilde en el nombre del elemento
-	Clase  string `xml:"Clase" json:"clase,omitempty"`
+	Numero string `json:"numero"`
+	Clase  string `json:"clase,omitempty"`
+}
+
+// UnmarshalXML implementa xml.Unmarshaler: el número es <Número> en V06 (el
+// XSD lleva la tilde en el nombre del elemento) y <Numero> en V07.1.
+func (t *xmlTelefono) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var aux struct {
+		ConTilde string `xml:"Número"`
+		SinTilde string `xml:"Numero"`
+		Clase    string `xml:"Clase"`
+	}
+	if err := d.DecodeElement(&aux, &start); err != nil {
+		return err
+	}
+	t.Numero = aux.ConTilde
+	if t.Numero == "" {
+		t.Numero = aux.SinTilde
+	}
+	t.Clase = aux.Clase
+	return nil
 }
 
 type xmlEmail struct {

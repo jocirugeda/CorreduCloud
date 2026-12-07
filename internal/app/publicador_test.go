@@ -1,0 +1,376 @@
+package app_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
+	"github.com/jocirugeda/CorreduCloud/internal/app"
+	"github.com/jocirugeda/CorreduCloud/internal/ports"
+)
+
+type clavePub struct {
+	agregado string
+	id       uuid.UUID
+}
+
+// pubFalso es un PublicacionRepo en memoria: clientes, una póliza con sus
+// recibos y la outbox.
+type pubFalso struct {
+	clientes  map[uuid.UUID]*ports.ClienteVault
+	poliza    *ports.PolizaVault
+	roles     map[uuid.UUID]string // cliente → rol en la póliza
+	recibos   []*ports.ReciboVault
+	cola      []ports.EventoOutbox
+	notas     map[clavePub]ports.NotaPublicada
+	guardadas []ports.NotaAGuardar
+	fallidos  map[int64]string
+	publicado map[int64]bool
+	fallar    map[uuid.UUID]error
+}
+
+func (r *pubFalso) encolar(agregado string, id uuid.UUID) {
+	r.cola = append(r.cola, ports.EventoOutbox{
+		ID: int64(len(r.cola) + 1), Agregado: agregado, AgregadoID: id, Evento: ports.EventoUpsert,
+	})
+}
+
+func (r *pubFalso) ReservarEventos(_ context.Context, max int, _ time.Duration) ([]ports.EventoOutbox, error) {
+	var out []ports.EventoOutbox
+	for _, e := range r.cola {
+		if !r.publicado[e.ID] && r.fallidos[e.ID] == "" && len(out) < max {
+			out = append(out, e)
+		}
+	}
+	for _, e := range out {
+		r.publicado[e.ID] = true // reservado; MarcarFallido lo deshace
+	}
+	return out, nil
+}
+
+func (r *pubFalso) MarcarPublicado(_ context.Context, id int64) error {
+	r.publicado[id] = true
+	return nil
+}
+
+func (r *pubFalso) MarcarFallido(_ context.Context, id int64, causa string) error {
+	r.publicado[id] = false
+	r.fallidos[id] = causa
+	return nil
+}
+
+func (r *pubFalso) polizaActual() ports.PolizaVault {
+	p := *r.poliza
+	p.Intervinientes = nil
+	for id, rol := range r.roles {
+		c := *r.clientes[id]
+		p.Intervinientes = append(p.Intervinientes, ports.IntervinienteVault{Rol: rol, Cliente: c})
+		if rol == "TOMADOR" {
+			p.Tomador = c
+		}
+	}
+	slices.SortFunc(p.Intervinientes, func(a, b ports.IntervinienteVault) int {
+		return strings.Compare(a.Cliente.Documento, b.Cliente.Documento)
+	})
+	return p
+}
+
+func (r *pubFalso) FichaCliente(_ context.Context, id uuid.UUID) (ports.FichaClienteVault, error) {
+	if err := r.fallar[id]; err != nil {
+		return ports.FichaClienteVault{}, err
+	}
+	c, ok := r.clientes[id]
+	if !ok {
+		return ports.FichaClienteVault{}, ports.ErrNoEncontrado
+	}
+	f := ports.FichaClienteVault{Cliente: *c}
+	if rol, ok := r.roles[id]; ok {
+		f.Polizas = []ports.PolizaClienteVault{{Poliza: r.polizaActual(), Roles: []string{rol}}}
+	}
+	return f, nil
+}
+
+func (r *pubFalso) Poliza(_ context.Context, id uuid.UUID) (ports.NotaPolizaVault, error) {
+	if r.poliza == nil || r.poliza.ID != id {
+		return ports.NotaPolizaVault{}, ports.ErrNoEncontrado
+	}
+	n := ports.NotaPolizaVault{Poliza: r.polizaActual()}
+	for _, rec := range r.recibos {
+		rv := *rec
+		rv.Poliza = n.Poliza
+		n.Recibos = append(n.Recibos, rv)
+	}
+	return n, nil
+}
+
+func (r *pubFalso) Recibo(_ context.Context, id uuid.UUID) (ports.ReciboVault, error) {
+	for _, rec := range r.recibos {
+		if rec.ID == id {
+			rv := *rec
+			rv.Poliza = r.polizaActual()
+			return rv, nil
+		}
+	}
+	return ports.ReciboVault{}, ports.ErrNoEncontrado
+}
+
+func (r *pubFalso) Siniestro(context.Context, uuid.UUID) (ports.SiniestroVault, error) {
+	return ports.SiniestroVault{}, ports.ErrNoEncontrado
+}
+
+func (r *pubFalso) Informe(context.Context, uuid.UUID) (ports.InformeVault, error) {
+	return ports.InformeVault{}, ports.ErrNoEncontrado
+}
+
+func (r *pubFalso) NotaPublicada(_ context.Context, agregado string, id uuid.UUID) (ports.NotaPublicada, bool, error) {
+	n, ok := r.notas[clavePub{agregado, id}]
+	return n, ok, nil
+}
+
+func (r *pubFalso) GuardarNota(_ context.Context, n ports.NotaAGuardar) error {
+	r.notas[clavePub{n.Agregado, n.AgregadoID}] = ports.NotaPublicada{Path: n.Path, SHA256: n.SHA256}
+	r.guardadas = append(r.guardadas, n)
+	return nil
+}
+
+func (r *pubFalso) BorrarNota(_ context.Context, agregado string, id uuid.UUID) error {
+	delete(r.notas, clavePub{agregado, id})
+	return nil
+}
+
+func (r *pubFalso) FijarCarpeta(_ context.Context, agregado string, id uuid.UUID, anterior, nueva string) error {
+	mover := func(p string) string {
+		if anterior != "" && strings.HasPrefix(p, anterior+"/") {
+			return nueva + strings.TrimPrefix(p, anterior)
+		}
+		return p
+	}
+	switch agregado {
+	case ports.AgregadoCliente:
+		r.clientes[id].VaultCarpeta = nueva
+	case ports.AgregadoPoliza:
+		r.poliza.VaultCarpeta = nueva
+	}
+	if anterior == "" {
+		return nil
+	}
+	r.poliza.VaultCarpeta = mover(r.poliza.VaultCarpeta)
+	for k, n := range r.notas {
+		n.Path = mover(n.Path)
+		r.notas[k] = n
+	}
+	if agregado == ports.AgregadoCliente {
+		r.encolar(ports.AgregadoPoliza, r.poliza.ID)
+		for _, rec := range r.recibos {
+			r.encolar(ports.AgregadoRecibo, rec.ID)
+		}
+	}
+	return nil
+}
+
+func dia(s string) time.Time {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+func nuevoPub() *pubFalso {
+	maria := &ports.ClienteVault{ID: uuid.New(), TipoDocumento: "NIF", Documento: "12345678Z", TipoPersona: "F",
+		Nombre: "María", Apellido1: "García", Apellido2: "López"}
+	pedro := &ports.ClienteVault{ID: uuid.New(), TipoDocumento: "NIF", Documento: "87654321X", TipoPersona: "F",
+		Nombre: "Pedro", Apellido1: "Ruiz"}
+	r := &pubFalso{
+		clientes: map[uuid.UUID]*ports.ClienteVault{maria.ID: maria, pedro.ID: pedro},
+		poliza: &ports.PolizaVault{ID: uuid.New(), CompaniaDGS: "C0058", CompaniaNombre: "MAPFRE ESPAÑA",
+			CompaniaEtiqueta: "compania/MAPFRE", RamoEtiqueta: "ramo/auto", Numero: "AUT-1",
+			Estado: "VIGENTE", FechaEfecto: dia("2026-03-01")},
+		roles:     map[uuid.UUID]string{maria.ID: "TOMADOR", pedro.ID: "CONDUCTOR"},
+		notas:     map[clavePub]ports.NotaPublicada{},
+		fallidos:  map[int64]string{},
+		publicado: map[int64]bool{},
+		fallar:    map[uuid.UUID]error{},
+	}
+	r.recibos = []*ports.ReciboVault{{ID: uuid.New(), Numero: "R-1", Estado: "PENDIENTE",
+		FechaEfecto: dia("2026-03-01"), PrimaTotal: 41250}}
+	return r
+}
+
+func (r *pubFalso) maria() *ports.ClienteVault {
+	for _, c := range r.clientes {
+		if c.Documento == "12345678Z" {
+			return c
+		}
+	}
+	return nil
+}
+
+func existe(t *testing.T, dir, rel string) bool {
+	t.Helper()
+	_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel)))
+	return err == nil
+}
+
+const (
+	carpetaMaria = "Clientes/12345678Z - García López, María"
+	carpetaPol   = carpetaMaria + "/Pólizas/MAPFRE-AUT-1 (auto)"
+)
+
+func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	repo.encolar(ports.AgregadoCliente, repo.maria().ID) // ya regenerada por el recibo
+	res, err := pub.Vaciar(ctx)
+	if err != nil || res.Eventos != 2 || res.Publicados != 2 || res.Fallidos != 0 {
+		t.Fatalf("Vaciar: %+v, %v", res, err)
+	}
+
+	for _, rel := range []string{
+		carpetaMaria + "/12345678Z - García López, María.md",
+		carpetaMaria + "/Documentación",
+		carpetaPol + "/MAPFRE-AUT-1 (auto).md",
+		carpetaPol + "/Documentos",
+		carpetaPol + "/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
+		"Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md",
+	} {
+		if !existe(t, dir, rel) {
+			t.Errorf("falta %s", rel)
+		}
+	}
+	// Recibo, póliza y dos fichas: cada nota una sola vez.
+	if len(repo.guardadas) != 4 {
+		t.Errorf("notas guardadas: %d", len(repo.guardadas))
+	}
+
+	// Republicar sin cambios no escribe ni registra nada.
+	repo.guardadas = nil
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	if _, err := pub.Vaciar(ctx); err != nil || len(repo.guardadas) != 0 {
+		t.Errorf("republicar: %d notas guardadas, %v", len(repo.guardadas), err)
+	}
+}
+
+func TestPublicadorRenombraCliente(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+
+	repo.encolar(ports.AgregadoPoliza, repo.poliza.ID)
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	if _, err := pub.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, carpetaMaria, "Documentación", "dni.pdf"), []byte("dni"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	repo.maria().Apellido2 = "Lopez"
+	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
+	res, err := pub.Vaciar(ctx)
+	// El cliente, y la póliza y el recibo que encola el renombrado.
+	if err != nil || res.Publicados != 3 || res.Fallidos != 0 {
+		t.Fatalf("renombrar: %+v, %v", res, err)
+	}
+
+	nueva := "Clientes/12345678Z - García Lopez, María"
+	for _, rel := range []string{
+		nueva + "/12345678Z - García Lopez, María.md",
+		nueva + "/Documentación/dni.pdf",
+		nueva + "/Pólizas/MAPFRE-AUT-1 (auto)/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
+	} {
+		if !existe(t, dir, rel) {
+			t.Errorf("falta %s", rel)
+		}
+	}
+	if existe(t, dir, carpetaMaria) || existe(t, dir, nueva+"/12345678Z - García López, María.md") {
+		t.Error("quedan la carpeta o la ficha con el nombre anterior")
+	}
+	b, err := os.ReadFile(filepath.Join(dir, nueva, "Pólizas", "MAPFRE-AUT-1 (auto)", "MAPFRE-AUT-1 (auto).md"))
+	if err != nil || !strings.Contains(string(b), "[[12345678Z - García Lopez, María]]") {
+		t.Errorf("la póliza no enlaza al nombre nuevo: %v", err)
+	}
+}
+
+func TestPublicadorEventoFallidoYRetirada(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+
+	pedro := uuid.Nil
+	for id, c := range repo.clientes {
+		if c.Documento == "87654321X" {
+			pedro = id
+		}
+	}
+	repo.fallar[pedro] = errors.New("base de datos caída")
+	repo.encolar(ports.AgregadoCliente, pedro)
+	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
+	res, err := pub.Vaciar(ctx)
+	if err != nil || res.Publicados != 1 || res.Fallidos != 1 || !strings.Contains(repo.fallidos[1], "caída") {
+		t.Fatalf("evento fallido: %+v, %v, %v", res, err, repo.fallidos)
+	}
+
+	// El cliente desaparece: se retira su ficha.
+	ficha := carpetaMaria + "/12345678Z - García López, María.md"
+	if !existe(t, dir, ficha) {
+		t.Fatal("falta la ficha")
+	}
+	delete(repo.clientes, repo.maria().ID)
+	for id := range repo.notas {
+		repo.encolar(id.agregado, id.id)
+	}
+	if _, err := pub.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if existe(t, dir, ficha) || len(repo.notas) != 0 {
+		t.Errorf("la ficha no se ha retirado: %v", repo.notas)
+	}
+}
+
+func TestBootstrapVault(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	v := vault.Store{Dir: dir}
+	escritos, err := app.BootstrapVault(ctx, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Inicio.md", "Paneles/Vencimientos.base", ".obsidian/core-plugins.json"} {
+		if !slices.Contains(escritos, want) {
+			t.Errorf("no se ha escrito %s: %v", want, escritos)
+		}
+	}
+	for _, c := range []string{"Clientes", "_EIAC/Informes", "_EIAC/Adjuntos"} {
+		if !existe(t, dir, c) {
+			t.Errorf("falta la carpeta %s", c)
+		}
+	}
+	if escritos, err := app.BootstrapVault(ctx, v); err != nil || len(escritos) != 0 {
+		t.Errorf("segunda vez: %v, %v", escritos, err)
+	}
+
+	// Con una configuración de Obsidian propia no se añade nada a .obsidian.
+	otro := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(otro, ".obsidian"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	escritos, err = app.BootstrapVault(ctx, vault.Store{Dir: otro})
+	if err != nil || slices.ContainsFunc(escritos, func(p string) bool { return strings.HasPrefix(p, ".obsidian/") }) {
+		t.Errorf("con .obsidian existente: %v, %v", escritos, err)
+	}
+}

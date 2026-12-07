@@ -19,6 +19,7 @@ var tipoObjeto = map[string]string{
 	"Siniestro":      ports.EIACMensajeSiniestro,
 	"Liquidacion":    ports.EIACMensajeLiquidacion,
 	"CuentaEfectivo": ports.EIACMensajeLiquidacion,
+	"Mensaje":        ports.EIACMensajeMensaje,
 }
 
 // tipoClase traduce el elemento de clase de un <DetalleProceso> a su tipo.
@@ -27,6 +28,7 @@ var tipoClase = map[string]string{
 	"ClaseRecibo":      ports.EIACMensajeRecibo,
 	"ClaseSiniestro":   ports.EIACMensajeSiniestro,
 	"ClaseLiquidacion": ports.EIACMensajeLiquidacion,
+	"ClaseMensaje":     ports.EIACMensajeMensaje,
 }
 
 const (

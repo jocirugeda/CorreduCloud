@@ -7,7 +7,30 @@ package pgdb
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
+
+const getCompania = `-- name: GetCompania :one
+SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania
+WHERE id = $1
+`
+
+func (q *Queries) GetCompania(ctx context.Context, id uuid.UUID) (Companium, error) {
+	row := q.db.QueryRow(ctx, getCompania, id)
+	var i Companium
+	err := row.Scan(
+		&i.ID,
+		&i.CodigoDgs,
+		&i.Nombre,
+		&i.Cif,
+		&i.Activa,
+		&i.Etiqueta,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+	)
+	return i, err
+}
 
 const getCompaniaByCodigoDGS = `-- name: GetCompaniaByCodigoDGS :one
 SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania

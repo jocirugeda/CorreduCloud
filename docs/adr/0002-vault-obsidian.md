@@ -1,9 +1,9 @@
 # ADR 0002 · El back-end publica en un vault de Obsidian en lugar de en Nextcloud
 
-- **Estado:** aceptada (pendiente de prueba de concepto, ver "Puntos abiertos")
+- **Estado:** aceptada e implementada ([publicador.md](../publicador.md)); queda la prueba de concepto con Obsidian abierto (ver "Puntos abiertos")
 - **Fecha:** 2026-12-06
 - **Sustituye a:** [ADR 0001](0001-almacenamiento-gcs-externo.md) (buckets de GCS montados en Nextcloud)
-- **Afecta a:** publicador (CC-21, PENDIENTES 3.7), ingestor, modelo de datos (migración `000008`), infraestructura (README 2.4), seguridad (README 2.5)
+- **Afecta a:** publicador (CC-21, PENDIENTES 3.7), ingestor, modelo de datos (migraciones `000008` y `000011`), infraestructura (README 2.4), seguridad (README 2.5)
 
 ## Contexto
 
@@ -32,7 +32,7 @@ El diseño detallado del vault (estructura, nombres, propiedades, paneles) está
 
 ### Notas y enlaces
 
-- **Nombres de nota únicos en todo el vault** (`MAPFRE-0960123456 (Autos).md`, no `Ficha_poliza.md`). Obsidian resuelve los enlaces, el selector rápido y el grafo por nombre de fichero; con nombres repetidos serían ambiguos.
+- **Nombres de nota únicos en todo el vault** (`MAPFRE-0960123456 (auto).md`, no `Ficha_poliza.md`). Obsidian resuelve los enlaces, el selector rápido y el grafo por nombre de fichero; con nombres repetidos serían ambiguos.
 - **Enlaces `[[wikilink]]`** por nombre, en el cuerpo y en las propiedades (`cliente: "[[12345678Z - GARCÍA LÓPEZ, MARÍA]]"`). Solo los wikilinks se reconocen como enlaces dentro de las propiedades, que es lo que usan Bases, los *backlinks* y el grafo. Al no llevar ruta, **siguen valiendo si se mueve una carpeta**.
 - Esto **sustituye a la regla de rutas relativas** del README 0.3, pensada para la app Markdown Wiki de Nextcloud.
 
@@ -44,14 +44,14 @@ El diseño detallado del vault (estructura, nombres, propiedades, paneles) está
 ### Paneles en lugar de contactos, calendarios y *Dashboard*
 
 - Vistas **Bases** (ficheros `.base`, plugin principal de Obsidian) generadas en `Paneles/`: *Vencimientos* (pólizas vigentes que vencen en 60 días), *Recibos pendientes*, *Siniestros abiertos* y *Clientes* (sustituye a la libreta de contactos).
-- Se pierden las **alarmas de calendario** (60/30/15 días). Mitigación: el panel de vencimientos ordenado por fecha y, como mejora, exportar un `.ics` (ver "Puntos abiertos").
+- Se pierden las **alarmas de calendario** (60/30/15 días). Mitigación: el panel de vencimientos ordenado por fecha. Los avisos fuera de Obsidian (p. ej. un `.ics`) quedan fuera de alcance (obsidian-vault.md 6.7).
 
 ### Escritura
 
 - **Atómica:** se escribe un fichero temporal en el mismo directorio y se renombra, para que Obsidian nunca lea una nota a medias.
-- **Sin cambios, sin escritura:** se compara el SHA-256 del contenido generado con el guardado en `documento.sha256`; si coincide, no se toca el fichero.
+- **Sin cambios, sin escritura:** si el fichero ya tiene el contenido generado (mismo SHA-256), no se toca, ni crea temporal. La propiedad `actualizado` de las notas es la última modificación de los datos, no la hora de publicación, para que republicar sin cambios genere lo mismo.
 - **Ediciones de usuario:** si el fichero en disco no coincide con el último SHA-256 publicado, alguien lo editó. Se conserva su versión como `… (editado AAAA-MM-DD).md` y se escribe la nueva. El texto propio de los usuarios va en notas o ficheros que el back-end no genera.
-- **Renombrados** (p. ej. cambio de nombre del cliente): `os.Rename` de la carpeta, `MoverDocumentosCarpeta` en la BD y regeneración de las notas que enlazan a la nota renombrada.
+- **Renombrados** (p. ej. cambio de nombre del cliente): `os.Rename` de la carpeta, `MoverDocumentosCarpeta` en la BD y regeneración de las notas que enlazan a la nota renombrada (se encolan en la outbox). Obsidian se configura sin actualización automática de enlaces (`alwaysUpdateLinks: false`), para que no reescriba notas generadas.
 - **Saneamiento de rutas:** sin `/ \ : * ? " < > | # ^ [ ]` (los cuatro últimos rompen los wikilinks), sin `..`, longitud limitada; toda ruta se comprueba dentro de `VAULT_DIR` antes de escribir.
 
 ### Ingesta
@@ -60,7 +60,7 @@ Los ficheros EIAC **no entran al vault**: llegan a `EIAC_INBOX` (directorio loca
 
 ### Datos de salud
 
-Un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Las pólizas de ramos con `datos_salud = true` se publican en un **vault separado** (`VAULT_SALUD_DIR`), que solo se distribuye al personal autorizado. En el vault general, la ficha del cliente las cita como enlace sin resolver. A confirmar con el DPD.
+Un vault no tiene permisos por carpeta: quien lo abre lo ve entero. **Decisión (obsidian-vault.md 6.2): los datos de salud van en el mismo vault** (`VAULT_DIR`), sin un vault separado. Las pólizas de ramos con `datos_salud = true` llevan esa propiedad en su nota. El control de acceso depende del mecanismo de distribución, que queda fuera de alcance, igual que el cifrado de los equipos (6.1 y 6.3).
 
 ## Consecuencias
 
@@ -76,8 +76,8 @@ Un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Las pólizas
 
 | Riesgo | Mitigación |
 |---|---|
-| **Sin control de acceso** dentro del vault | Vault separado para datos de salud; control de acceso en el mecanismo de distribución (fuera de alcance). |
-| **Datos personales en cada puesto** que tenga el vault | Cifrado de disco obligatorio en los equipos; lo decide el DPD junto con la distribución. |
+| **Sin control de acceso** dentro del vault, también para los datos de salud (mismo vault) | Control de acceso en el mecanismo de distribución (fuera de alcance). |
+| **Datos personales en cada puesto** que tenga el vault | Fuera de alcance: el cifrado de los equipos corresponde a la correduría. |
 | **Sin contactos ni calendario** con alarmas en el móvil | Paneles Bases; exportación `.ics` como mejora. |
 | **Ediciones de usuario sobre notas generadas** | Detección por hash y copia `(editado …)`; aviso "no editar" en cada nota. |
 | **Distribución sin resolver**: hasta decidirla, solo se ve el vault en la máquina del back-end | Punto abierto prioritario antes del uso con datos reales. |
@@ -92,8 +92,10 @@ Un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Las pólizas
 
 ## Puntos abiertos (prueba de concepto)
 
-1. **Distribución del vault** a los puestos y su control de acceso (fuera del alcance de esta decisión).
-2. Sintaxis y rendimiento de los filtros de Bases con fechas relativas (`today() + "60d"`) sobre un vault con el volumen de una cartera real.
-3. Comportamiento de Obsidian cuando el back-end renombra una carpeta con el vault abierto.
-4. Exportación de vencimientos y recibos a `.ics` para recuperar las alarmas en el calendario del móvil.
-5. Modelo de acceso a datos de salud (vault separado) con el DPD.
+Los puestos usan **Obsidian 1.15** (obsidian-vault.md 6.4).
+
+1. ~~Distribución del vault~~: fuera de alcance (obsidian-vault.md 6.1).
+2. Sintaxis y rendimiento de los filtros de Bases con fechas relativas (`today() + "60d"`) sobre un vault con el volumen de una cartera real (6.5).
+3. Comportamiento de Obsidian cuando el back-end renombra una carpeta con el vault abierto (6.6; el renombrado ya está implementado).
+4. ~~Exportación a `.ics`~~: fuera de alcance (6.7).
+5. ~~Modelo de acceso a datos de salud~~: decidido, en el mismo vault (obsidian-vault.md 6.2).

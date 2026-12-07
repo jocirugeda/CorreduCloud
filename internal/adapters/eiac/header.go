@@ -121,6 +121,7 @@ type xmlDetalleProceso struct {
 	ClaseRecibo      string `xml:"ClaseRecibo"`
 	ClaseSiniestro   string `xml:"ClaseSiniestro"`
 	ClaseLiquidacion string `xml:"ClaseLiquidacion"`
+	ClaseMensaje     string `xml:"ClaseMensaje"` // V07.1
 }
 
 // tipo devuelve el tipo de mensaje que declara el detalle, o "".
@@ -134,6 +135,8 @@ func (d xmlDetalleProceso) tipo() string {
 		return ports.EIACMensajeSiniestro
 	case d.ClaseLiquidacion != "":
 		return ports.EIACMensajeLiquidacion
+	case d.ClaseMensaje != "":
+		return ports.EIACMensajeMensaje
 	default:
 		return ""
 	}
@@ -205,6 +208,8 @@ func tipoMensaje(c xmlCabecera) string {
 		return ports.EIACMensajeSiniestro
 	case cod[0] == '5':
 		return ports.EIACMensajeLiquidacion
+	case cod[0] == '6':
+		return ports.EIACMensajeMensaje // 601, V07.1
 	default:
 		return ""
 	}

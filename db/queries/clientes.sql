@@ -55,12 +55,14 @@ WHERE cliente_id = $1 AND tipo = $2 AND principal AND valor <> $3;
 -- name: UpsertContactoCliente :one
 -- Un contacto que llega como principal lo pasa a ser; uno que llega sin
 -- marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
+-- origen_fichero_id es el fichero en que llegó por primera vez: no cambia al
+-- reingerirlo, para que una reingesta sin cambios no deje rastro de auditoría.
 INSERT INTO contacto_cliente (cliente_id, tipo, valor, principal, origen_fichero_id)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (cliente_id, tipo, valor) DO UPDATE
     SET principal         = contacto_cliente.principal OR EXCLUDED.principal,
-        origen_fichero_id = COALESCE(EXCLUDED.origen_fichero_id, contacto_cliente.origen_fichero_id)
-RETURNING *;
+        origen_fichero_id = COALESCE(contacto_cliente.origen_fichero_id, EXCLUDED.origen_fichero_id)
+RETURNING *, (xmax = 0)::boolean AS insertado;
 
 -- name: ListContactosCliente :many
 SELECT * FROM contacto_cliente

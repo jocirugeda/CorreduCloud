@@ -4,11 +4,12 @@
     "xpath": "/ProcesosEIAC/Objetos/Poliza[1]",
     "poliza": {
       "poliza": {
-        "companiaDGS": "C0010",
+        "companiaDGS": "C0109",
         "ramoCodigo": "291",
         "numeroPoliza": "HOG-0001",
         "estado": "ANULADA",
         "fechaEfecto": "2026-06-15T00:00:00Z",
+        "fechaEfectoInicial": "2026-06-15T00:00:00Z",
         "fechaVencimiento": "2027-06-15T00:00:00Z",
         "formaPago": "ANUAL",
         "primaTotal": "320.75",

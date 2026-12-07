@@ -204,27 +204,27 @@ func (q *Queries) ListIncidenciasByFichero(ctx context.Context, ficheroID uuid.U
 
 const updateFicheroEIACEstado = `-- name: UpdateFicheroEIACEstado :exec
 UPDATE fichero_eiac
-SET estado          = $2,
-    registros_total = $3,
-    registros_ok    = $4,
-    procesado_en    = CASE WHEN $2 IN ('PROCESADO', 'CON_AVISOS', 'RECHAZADO')
+SET estado          = $1::text,
+    registros_total = $2,
+    registros_ok    = $3,
+    procesado_en    = CASE WHEN $1::text IN ('PROCESADO', 'CON_AVISOS', 'RECHAZADO')
                            THEN now() ELSE procesado_en END
-WHERE id = $1
+WHERE id = $4
 `
 
 type UpdateFicheroEIACEstadoParams struct {
-	ID             uuid.UUID
 	Estado         string
 	RegistrosTotal pgtype.Int4
 	RegistrosOk    pgtype.Int4
+	ID             uuid.UUID
 }
 
 func (q *Queries) UpdateFicheroEIACEstado(ctx context.Context, arg UpdateFicheroEIACEstadoParams) error {
 	_, err := q.db.Exec(ctx, updateFicheroEIACEstado,
-		arg.ID,
 		arg.Estado,
 		arg.RegistrosTotal,
 		arg.RegistrosOk,
+		arg.ID,
 	)
 	return err
 }

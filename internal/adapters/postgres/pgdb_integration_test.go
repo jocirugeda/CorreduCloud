@@ -78,13 +78,74 @@ func polizaParams(t *testing.T, ctx context.Context, q *pgdb.Queries) pgdb.Upser
 	}
 
 	return pgdb.UpsertPolizaParams{
-		CompaniaID:       compania.ID,
-		RamoID:           ramo.ID,
-		NumeroPoliza:     "TEST-0960123456",
-		Estado:           "VIGENTE",
-		FechaEfecto:      date(t, "2026-03-01"),
-		FechaVencimiento: date(t, "2027-03-01"),
-		FormaPago:        pgtype.Text{String: "ANUAL", Valid: true},
+		CompaniaID:         compania.ID,
+		RamoID:             ramo.ID,
+		NumeroPoliza:       "TEST-0960123456",
+		Estado:             "VIGENTE",
+		FechaEfecto:        date(t, "2026-03-01"),
+		FechaEfectoInicial: date(t, "2026-03-01"),
+		FechaVencimiento:   date(t, "2027-03-01"),
+		FormaPago:          pgtype.Text{String: "ANUAL", Valid: true},
+	}
+}
+
+// TestNuevaProduccion comprueba la columna generada poliza.nueva_produccion
+// con los mismos casos que domain.Poliza.NuevaProduccion, y las restricciones
+// de las fechas.
+func TestNuevaProduccion(t *testing.T) {
+	ctx, tx := beginTx(t)
+	q := pgdb.New(tx)
+	nula := pgtype.Date{}
+
+	casos := []struct {
+		name                  string
+		efecto, inicial, venc string
+		primerVto             pgtype.Date
+		want                  bool
+	}{
+		{name: "alta", efecto: "2026-03-01", inicial: "2026-03-01", venc: "2027-03-01", primerVto: nula, want: true},
+		{name: "suplemento", efecto: "2026-09-15", inicial: "2026-03-01", venc: "2027-03-01", primerVto: nula, want: true},
+		{name: "renovada", efecto: "2027-03-01", inicial: "2026-03-01", venc: "2028-03-01", primerVto: nula, want: false},
+		{name: "29 de febrero", efecto: "2029-02-28", inicial: "2028-02-29", venc: "2030-02-28", primerVto: nula, want: false},
+		{name: "vencimiento ajustado", efecto: "2027-01-01", inicial: "2026-03-15", venc: "2028-01-01", primerVto: date(t, "2027-01-01"), want: false},
+	}
+	params := polizaParams(t, ctx, q)
+	for _, c := range casos {
+		params.FechaEfecto = date(t, c.efecto)
+		params.FechaEfectoInicial = date(t, c.inicial)
+		params.FechaVencimiento = date(t, c.venc)
+		params.FechaPrimerVencimiento = c.primerVto
+		fila, err := q.UpsertPoliza(ctx, params)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if fila.NuevaProduccion != c.want {
+			t.Errorf("%s: nueva_produccion = %v, se esperaba %v", c.name, fila.NuevaProduccion, c.want)
+		}
+	}
+
+	incoherentes := []struct {
+		name  string
+		mutar func(*pgdb.UpsertPolizaParams)
+	}{
+		{"efecto inicial posterior", func(p *pgdb.UpsertPolizaParams) { p.FechaEfectoInicial = date(t, "2030-01-01") }},
+		{"primer vencimiento = efecto inicial", func(p *pgdb.UpsertPolizaParams) { p.FechaPrimerVencimiento = p.FechaEfectoInicial }},
+	}
+	for _, c := range incoherentes {
+		// Punto de guardado: el error de la restricción aborta la transacción.
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := polizaParams(t, ctx, pgdb.New(sp))
+		p.NumeroPoliza = "TEST-INCOHERENTE"
+		c.mutar(&p)
+		if _, err := pgdb.New(sp).UpsertPoliza(ctx, p); err == nil {
+			t.Errorf("%s: la base de datos lo acepta", c.name)
+		}
+		if err := sp.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

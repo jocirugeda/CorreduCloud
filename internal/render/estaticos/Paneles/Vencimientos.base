@@ -1,0 +1,19 @@
+filters:
+  and:
+    - tipo == "poliza"
+    - estado == "VIGENTE"
+    - fecha_vencimiento <= today() + "60d"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Próximos 60 días
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_vencimiento
+      - note.prima_total
+    sort:
+      - property: note.fecha_vencimiento
+        direction: ASC

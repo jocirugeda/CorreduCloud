@@ -68,15 +68,20 @@ type ContactoCliente struct {
 }
 
 type Documento struct {
-	ID          uuid.UUID
-	ClienteID   uuid.NullUUID
-	PolizaID    uuid.NullUUID
-	SiniestroID uuid.NullUUID
-	Tipo        string
-	VaultPath   string
-	Sha256      pgtype.Text
-	Generado    bool
-	CreadoEn    pgtype.Timestamptz
+	ID              uuid.UUID
+	ClienteID       uuid.NullUUID
+	PolizaID        uuid.NullUUID
+	SiniestroID     uuid.NullUUID
+	Tipo            string
+	VaultPath       string
+	Sha256          pgtype.Text
+	Generado        bool
+	CreadoEn        pgtype.Timestamptz
+	NotaSiniestroID pgtype.Int8
+	Descripcion     pgtype.Text
+	ClaseEiac       pgtype.Text
+	Agregado        pgtype.Text
+	AgregadoID      uuid.NullUUID
 }
 
 type DocumentoEtiquetum struct {
@@ -123,11 +128,17 @@ type MovimientoPoliza struct {
 }
 
 type NotaSiniestro struct {
-	ID          int64
-	SiniestroID uuid.UUID
-	Fecha       pgtype.Timestamptz
-	Texto       string
-	Origen      string
+	ID              int64
+	SiniestroID     uuid.UUID
+	Fecha           pgtype.Timestamptz
+	Texto           string
+	Origen          string
+	IDMensaje       pgtype.Text
+	Sistema         pgtype.Bool
+	Ambito          pgtype.Text
+	Titulo          pgtype.Text
+	TituloEntidad   pgtype.Text
+	OrigenFicheroID uuid.NullUUID
 }
 
 type Outbox struct {
@@ -143,21 +154,24 @@ type Outbox struct {
 }
 
 type Poliza struct {
-	ID                uuid.UUID
-	CompaniaID        uuid.UUID
-	RamoID            int16
-	NumeroPoliza      string
-	Estado            string
-	FechaEfecto       pgtype.Date
-	FechaVencimiento  pgtype.Date
-	FormaPago         pgtype.Text
-	PrimaTotal        pgtype.Numeric
-	Producto          pgtype.Text
-	DescripcionRiesgo pgtype.Text
-	VaultCarpeta      pgtype.Text
-	CreadoEn          pgtype.Timestamptz
-	ActualizadoEn     pgtype.Timestamptz
-	Certificado       string
+	ID                     uuid.UUID
+	CompaniaID             uuid.UUID
+	RamoID                 int16
+	NumeroPoliza           string
+	Estado                 string
+	FechaEfecto            pgtype.Date
+	FechaVencimiento       pgtype.Date
+	FormaPago              pgtype.Text
+	PrimaTotal             pgtype.Numeric
+	Producto               pgtype.Text
+	DescripcionRiesgo      pgtype.Text
+	VaultCarpeta           pgtype.Text
+	CreadoEn               pgtype.Timestamptz
+	ActualizadoEn          pgtype.Timestamptz
+	Certificado            string
+	FechaEfectoInicial     pgtype.Date
+	FechaPrimerVencimiento pgtype.Date
+	NuevaProduccion        bool
 }
 
 type PolizaInterviniente struct {
@@ -189,6 +203,9 @@ type Recibo struct {
 	FicheroID        uuid.NullUUID
 	CreadoEn         pgtype.Timestamptz
 	ActualizadoEn    pgtype.Timestamptz
+	LiquidadoCia     bool
+	FechaLiquidacion pgtype.Date
+	RetenidoCia      bool
 }
 
 type Siniestro struct {

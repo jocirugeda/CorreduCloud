@@ -27,6 +27,35 @@ func (q *Queries) CountSiniestrosAbiertosCliente(ctx context.Context, clienteID 
 	return count, err
 }
 
+const getNotaMensaje = `-- name: GetNotaMensaje :one
+SELECT id, siniestro_id, fecha, texto, origen, id_mensaje, sistema, ambito, titulo, titulo_entidad, origen_fichero_id FROM nota_siniestro
+WHERE siniestro_id = $1 AND id_mensaje = $2
+`
+
+type GetNotaMensajeParams struct {
+	SiniestroID uuid.UUID
+	IDMensaje   pgtype.Text
+}
+
+func (q *Queries) GetNotaMensaje(ctx context.Context, arg GetNotaMensajeParams) (NotaSiniestro, error) {
+	row := q.db.QueryRow(ctx, getNotaMensaje, arg.SiniestroID, arg.IDMensaje)
+	var i NotaSiniestro
+	err := row.Scan(
+		&i.ID,
+		&i.SiniestroID,
+		&i.Fecha,
+		&i.Texto,
+		&i.Origen,
+		&i.IDMensaje,
+		&i.Sistema,
+		&i.Ambito,
+		&i.Titulo,
+		&i.TituloEntidad,
+		&i.OrigenFicheroID,
+	)
+	return i, err
+}
+
 const getSiniestro = `-- name: GetSiniestro :one
 SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, vault_carpeta, creado_en, actualizado_en FROM siniestro
 WHERE id = $1
@@ -53,10 +82,41 @@ func (q *Queries) GetSiniestro(ctx context.Context, id uuid.UUID) (Siniestro, er
 	return i, err
 }
 
+const getSiniestroByNumero = `-- name: GetSiniestroByNumero :one
+SELECT id, poliza_id, numero_siniestro, fecha_ocurrencia, fecha_apertura, fecha_cierre, estado, descripcion, importe_reserva, importe_pagado, vault_carpeta, creado_en, actualizado_en FROM siniestro
+WHERE poliza_id = $1 AND numero_siniestro = $2
+`
+
+type GetSiniestroByNumeroParams struct {
+	PolizaID        uuid.UUID
+	NumeroSiniestro string
+}
+
+func (q *Queries) GetSiniestroByNumero(ctx context.Context, arg GetSiniestroByNumeroParams) (Siniestro, error) {
+	row := q.db.QueryRow(ctx, getSiniestroByNumero, arg.PolizaID, arg.NumeroSiniestro)
+	var i Siniestro
+	err := row.Scan(
+		&i.ID,
+		&i.PolizaID,
+		&i.NumeroSiniestro,
+		&i.FechaOcurrencia,
+		&i.FechaApertura,
+		&i.FechaCierre,
+		&i.Estado,
+		&i.Descripcion,
+		&i.ImporteReserva,
+		&i.ImportePagado,
+		&i.VaultCarpeta,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+	)
+	return i, err
+}
+
 const insertNotaSiniestro = `-- name: InsertNotaSiniestro :one
 INSERT INTO nota_siniestro (siniestro_id, fecha, texto, origen)
 VALUES ($1, $2, $3, $4)
-RETURNING id, siniestro_id, fecha, texto, origen
+RETURNING id, siniestro_id, fecha, texto, origen, id_mensaje, sistema, ambito, titulo, titulo_entidad, origen_fichero_id
 `
 
 type InsertNotaSiniestroParams struct {
@@ -80,12 +140,18 @@ func (q *Queries) InsertNotaSiniestro(ctx context.Context, arg InsertNotaSiniest
 		&i.Fecha,
 		&i.Texto,
 		&i.Origen,
+		&i.IDMensaje,
+		&i.Sistema,
+		&i.Ambito,
+		&i.Titulo,
+		&i.TituloEntidad,
+		&i.OrigenFicheroID,
 	)
 	return i, err
 }
 
 const listNotasSiniestro = `-- name: ListNotasSiniestro :many
-SELECT id, siniestro_id, fecha, texto, origen FROM nota_siniestro
+SELECT id, siniestro_id, fecha, texto, origen, id_mensaje, sistema, ambito, titulo, titulo_entidad, origen_fichero_id FROM nota_siniestro
 WHERE siniestro_id = $1
 ORDER BY fecha
 `
@@ -105,6 +171,12 @@ func (q *Queries) ListNotasSiniestro(ctx context.Context, siniestroID uuid.UUID)
 			&i.Fecha,
 			&i.Texto,
 			&i.Origen,
+			&i.IDMensaje,
+			&i.Sistema,
+			&i.Ambito,
+			&i.Titulo,
+			&i.TituloEntidad,
+			&i.OrigenFicheroID,
 		); err != nil {
 			return nil, err
 		}
@@ -156,6 +228,47 @@ func (q *Queries) ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, erro
 	return items, nil
 }
 
+const listSiniestrosByNumero = `-- name: ListSiniestrosByNumero :many
+SELECT s.id, s.numero_siniestro
+FROM siniestro s
+JOIN poliza p ON p.id = s.poliza_id
+WHERE p.compania_id = $1
+  AND s.numero_siniestro = $2
+ORDER BY s.creado_en
+`
+
+type ListSiniestrosByNumeroParams struct {
+	CompaniaID      uuid.UUID
+	NumeroSiniestro string
+}
+
+type ListSiniestrosByNumeroRow struct {
+	ID              uuid.UUID
+	NumeroSiniestro string
+}
+
+// Siniestros de una compañía con un número dado (el número es único por
+// póliza, no por compañía).
+func (q *Queries) ListSiniestrosByNumero(ctx context.Context, arg ListSiniestrosByNumeroParams) ([]ListSiniestrosByNumeroRow, error) {
+	rows, err := q.db.Query(ctx, listSiniestrosByNumero, arg.CompaniaID, arg.NumeroSiniestro)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSiniestrosByNumeroRow{}
+	for rows.Next() {
+		var i ListSiniestrosByNumeroRow
+		if err := rows.Scan(&i.ID, &i.NumeroSiniestro); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setSiniestroVaultCarpeta = `-- name: SetSiniestroVaultCarpeta :exec
 UPDATE siniestro
 SET vault_carpeta = $2
@@ -170,6 +283,57 @@ type SetSiniestroVaultCarpetaParams struct {
 func (q *Queries) SetSiniestroVaultCarpeta(ctx context.Context, arg SetSiniestroVaultCarpetaParams) error {
 	_, err := q.db.Exec(ctx, setSiniestroVaultCarpeta, arg.ID, arg.VaultCarpeta)
 	return err
+}
+
+const upsertNotaMensaje = `-- name: UpsertNotaMensaje :one
+INSERT INTO nota_siniestro (
+    siniestro_id, fecha, texto, origen, id_mensaje, sistema, ambito, titulo,
+    titulo_entidad, origen_fichero_id
+) VALUES ($1, $2, $3, 'EIAC', $4, $5, $6, $7, $8, $9)
+ON CONFLICT (siniestro_id, id_mensaje) DO UPDATE
+    SET fecha          = EXCLUDED.fecha,
+        texto          = EXCLUDED.texto,
+        sistema        = EXCLUDED.sistema,
+        ambito         = EXCLUDED.ambito,
+        titulo         = EXCLUDED.titulo,
+        titulo_entidad = EXCLUDED.titulo_entidad
+    WHERE (nota_siniestro.fecha, nota_siniestro.texto, nota_siniestro.sistema,
+           nota_siniestro.ambito, nota_siniestro.titulo, nota_siniestro.titulo_entidad)
+          IS DISTINCT FROM
+          (EXCLUDED.fecha, EXCLUDED.texto, EXCLUDED.sistema,
+           EXCLUDED.ambito, EXCLUDED.titulo, EXCLUDED.titulo_entidad)
+RETURNING id
+`
+
+type UpsertNotaMensajeParams struct {
+	SiniestroID     uuid.UUID
+	Fecha           pgtype.Timestamptz
+	Texto           string
+	IDMensaje       pgtype.Text
+	Sistema         pgtype.Bool
+	Ambito          pgtype.Text
+	Titulo          pgtype.Text
+	TituloEntidad   pgtype.Text
+	OrigenFicheroID uuid.NullUUID
+}
+
+// Nota de un mensaje EIAC V07.1. Solo devuelve fila si se inserta o cambia
+// algún dato (pgx.ErrNoRows si llega igual que estaba).
+func (q *Queries) UpsertNotaMensaje(ctx context.Context, arg UpsertNotaMensajeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, upsertNotaMensaje,
+		arg.SiniestroID,
+		arg.Fecha,
+		arg.Texto,
+		arg.IDMensaje,
+		arg.Sistema,
+		arg.Ambito,
+		arg.Titulo,
+		arg.TituloEntidad,
+		arg.OrigenFicheroID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const upsertSiniestro = `-- name: UpsertSiniestro :one

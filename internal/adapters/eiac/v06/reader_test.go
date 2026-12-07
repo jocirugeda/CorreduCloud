@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac"
 	"github.com/jocirugeda/CorreduCloud/internal/domain"
@@ -286,14 +287,14 @@ func TestMapperCasos(t *testing.T) {
 		return &xmlPoliza{
 			DatosPoliza: xmlDatosPoliza{
 				IdPoliza:      "P1",
-				CodigoEntidad: xmlCodigos{CodigoDGS: "C0058"},
+				CodigoEntidad: xmlCodigoEntidad{CodigoDGS: "C0058"},
 				DatosRamo:     xmlRamo{RamoDGS: "241", DescripcionRamo: "Autos", DescripcionModalidad: "Todo riesgo"},
 			},
 			SituacionPoliza: "EV",
 			ClasePoliza:     "NP",
 			Fechas: xmlFechas{
 				FechaSituacion: "2026-01-01T00:00:00", FechaEfectoActual: "2026-01-01T00:00:00",
-				FechaVencimiento: "2027-01-01T00:00:00",
+				FechaEfectoInicial: "2024-01-01T00:00:00", FechaVencimiento: "2027-01-01T00:00:00",
 			},
 			FraccionPago: "AN",
 			Tomador: xmlPersona{Fisica: &xmlPersonaFisica{
@@ -330,6 +331,41 @@ func TestMapperCasos(t *testing.T) {
 		{name: "situación desconocida", mutar: func(x *xmlPoliza) { x.SituacionPoliza = "ZZ" }, sev: ports.SeveridadError, codigo: codSituacionDesconoc},
 		{name: "clase desconocida", mutar: func(x *xmlPoliza) { x.ClasePoliza = "ZZ" }, sev: ports.SeveridadError, codigo: codClaseDesconocida},
 		{name: "efecto inválido", mutar: func(x *xmlPoliza) { x.Fechas.FechaEfectoActual = "x" }, sev: ports.SeveridadError, codigo: codFechaInvalida},
+		{
+			name: "efecto inicial y cartera", valida: true,
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if got := p.Poliza.FechaEfectoInicial.Format(time.DateOnly); got != "2024-01-01" {
+					t.Errorf("efecto inicial = %s", got)
+				}
+				if p.Poliza.NuevaProduccion() {
+					t.Error("una póliza de 2024 renovada en 2026 no es nueva producción")
+				}
+			},
+		},
+		{
+			name: "sin efecto inicial", valida: true, sev: ports.SeveridadAviso, codigo: codEfectoInicial,
+			mutar: func(x *xmlPoliza) { x.Fechas.FechaEfectoInicial = "" },
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if !p.Poliza.FechaEfectoInicial.Equal(p.Poliza.FechaEfecto) || !p.Poliza.NuevaProduccion() {
+					t.Errorf("efecto inicial = %s, se esperaba el efecto actual", p.Poliza.FechaEfectoInicial)
+				}
+			},
+		},
+		{name: "efecto inicial inválido", mutar: func(x *xmlPoliza) { x.Fechas.FechaEfectoInicial = "x" }, valida: true, sev: ports.SeveridadAviso, codigo: codFechaInvalida},
+		{name: "efecto inicial posterior", mutar: func(x *xmlPoliza) { x.Fechas.FechaEfectoInicial = "2026-06-01" }, valida: true, sev: ports.SeveridadAviso, codigo: codEfectoInicial},
+		{
+			name: "primer vencimiento ajustado", valida: true,
+			mutar: func(x *xmlPoliza) {
+				x.Fechas.FechaEfectoInicial = "2025-03-15T00:00:00"
+				x.Fechas.FechaPrimerVencimiento = "2026-01-01T00:00:00"
+			},
+			comprobar: func(t *testing.T, p *ports.EIACPoliza) {
+				if p.Poliza.FechaPrimerVencimiento == nil || p.Poliza.NuevaProduccion() {
+					t.Errorf("primer vencimiento = %v, nueva producción = %v", p.Poliza.FechaPrimerVencimiento, p.Poliza.NuevaProduccion())
+				}
+			},
+		},
+		{name: "primer vencimiento incoherente", mutar: func(x *xmlPoliza) { x.Fechas.FechaPrimerVencimiento = "2023-01-01" }, valida: true, sev: ports.SeveridadAviso, codigo: codPrimerVencimiento},
 		{name: "vencimiento anterior", mutar: func(x *xmlPoliza) { x.Fechas.FechaVencimiento = "2025-01-01" }, sev: ports.SeveridadError, codigo: codPolizaInvalida},
 		{name: "sin número de póliza", mutar: func(x *xmlPoliza) { x.DatosPoliza.IdPoliza = " " }, sev: ports.SeveridadError, codigo: codPolizaInvalida},
 		{name: "prima inválida", mutar: func(x *xmlPoliza) { x.Importes = &xmlImportes{PrimaTotal: "1,5"} }, valida: true, sev: ports.SeveridadAviso, codigo: codImporteInvalido},

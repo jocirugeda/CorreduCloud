@@ -13,9 +13,6 @@ import (
 
 type Querier interface {
 	AddDocumentoEtiqueta(ctx context.Context, arg AddDocumentoEtiquetaParams) error
-	// El worker reclama un lote de eventos pendientes dentro de una transacción.
-	// SKIP LOCKED permite varios workers en paralelo sin bloquearse.
-	ClaimOutbox(ctx context.Context, limit int32) ([]Outbox, error)
 	// Desmarca el principal anterior de un tipo antes de guardar uno nuevo con
 	// principal = true (índice contacto_cliente_principal_uk). Regla: el contacto
 	// principal es el que consta cuando el cliente actúa como tomador.
@@ -24,30 +21,52 @@ type Querier interface {
 	CountSiniestrosAbiertosCliente(ctx context.Context, clienteID uuid.UUID) (int64, error)
 	// Derecho de supresión (RGPD): borra el rastro de auditoría de un cliente.
 	DeleteAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) (int64, error)
+	DeleteEtiquetasDocumento(ctx context.Context, documentoID uuid.UUID) error
+	// La ingesta borra solo los intervinientes que ya no llegan, para que una
+	// reingesta sin cambios no deje rastro en la auditoría.
+	DeleteInterviniente(ctx context.Context, arg DeleteIntervinienteParams) error
 	// Para reemplazar los intervinientes cuando llega un suplemento.
 	DeleteIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) error
+	DeleteNotaAgregado(ctx context.Context, arg DeleteNotaAgregadoParams) error
+	// Al renombrar la carpeta de un cliente, regenera las notas que lo enlazan:
+	// sus pólizas y los recibos y siniestros de las que es tomador.
+	EncolarDependientesCliente(ctx context.Context, clienteID uuid.UUID) error
+	// Al renombrar o mover la carpeta de una póliza, regenera sus recibos y
+	// siniestros (las fichas de los intervinientes las regenera la propia póliza).
+	EncolarDependientesPoliza(ctx context.Context, polizaID uuid.UUID) error
 	// Debe ejecutarse en la misma transacción que el cambio de negocio.
 	EnqueueOutbox(ctx context.Context, arg EnqueueOutboxParams) (Outbox, error)
 	FusionarCliente(ctx context.Context, arg FusionarClienteParams) error
 	GetCliente(ctx context.Context, id uuid.UUID) (Cliente, error)
 	GetClienteByDocumento(ctx context.Context, documento string) (Cliente, error)
+	GetCompania(ctx context.Context, id uuid.UUID) (Companium, error)
 	GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) (Companium, error)
 	GetDocumentoByVaultPath(ctx context.Context, vaultPath string) (Documento, error)
 	GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error)
 	GetFicheroEIAC(ctx context.Context, id uuid.UUID) (FicheroEiac, error)
 	GetFicheroEIACBySHA256(ctx context.Context, sha256 string) (FicheroEiac, error)
+	// Nota que el publicador generó para un agregado.
+	GetNotaAgregado(ctx context.Context, arg GetNotaAgregadoParams) (Documento, error)
+	GetNotaMensaje(ctx context.Context, arg GetNotaMensajeParams) (NotaSiniestro, error)
 	GetPoliza(ctx context.Context, id uuid.UUID) (Poliza, error)
 	GetPolizaByNumero(ctx context.Context, arg GetPolizaByNumeroParams) (Poliza, error)
+	// Consultas del publicador del vault de Obsidian (PENDIENTES 3.7).
+	GetPolizaVault(ctx context.Context, id uuid.UUID) (GetPolizaVaultRow, error)
 	GetRamoByCodigo(ctx context.Context, codigo string) (Ramo, error)
 	GetRecibo(ctx context.Context, id uuid.UUID) (Recibo, error)
+	GetReciboByNumero(ctx context.Context, arg GetReciboByNumeroParams) (Recibo, error)
 	GetSiniestro(ctx context.Context, id uuid.UUID) (Siniestro, error)
+	GetSiniestroByNumero(ctx context.Context, arg GetSiniestroByNumeroParams) (Siniestro, error)
 	InsertComunicacion(ctx context.Context, arg InsertComunicacionParams) (Comunicacion, error)
+	InsertEtiquetaSiFalta(ctx context.Context, arg InsertEtiquetaSiFaltaParams) error
 	// Registra un fichero recibido. Si el SHA-256 ya existe no devuelve filas
 	// (pgx.ErrNoRows): el fichero es un duplicado y no se procesa.
 	InsertFicheroEIAC(ctx context.Context, arg InsertFicheroEIACParams) (FicheroEiac, error)
 	InsertIncidenciaIngesta(ctx context.Context, arg InsertIncidenciaIngestaParams) error
 	InsertMovimientoPoliza(ctx context.Context, arg InsertMovimientoPolizaParams) (MovimientoPoliza, error)
 	InsertNotaSiniestro(ctx context.Context, arg InsertNotaSiniestroParams) (NotaSiniestro, error)
+	// Adjuntos de los mensajes de un siniestro (copiados por la ingesta).
+	ListAdjuntosSiniestro(ctx context.Context, siniestroID uuid.NullUUID) ([]Documento, error)
 	// Rastro de un cliente para el derecho de acceso (RGPD).
 	ListAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Auditorium, error)
 	ListAuditoriaRegistro(ctx context.Context, arg ListAuditoriaRegistroParams) ([]Auditorium, error)
@@ -55,28 +74,50 @@ type Querier interface {
 	ListComunicacionesCliente(ctx context.Context, arg ListComunicacionesClienteParams) ([]Comunicacion, error)
 	ListContactosCliente(ctx context.Context, clienteID uuid.UUID) ([]ContactoCliente, error)
 	ListDocumentosCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Documento, error)
+	ListDocumentosNotaSiniestro(ctx context.Context, notaSiniestroID pgtype.Int8) ([]Documento, error)
 	ListEtiquetas(ctx context.Context) ([]Etiquetum, error)
 	ListEtiquetasDocumento(ctx context.Context, documentoID uuid.UUID) ([]Etiquetum, error)
 	ListFicherosEIAC(ctx context.Context, arg ListFicherosEIACParams) ([]FicheroEiac, error)
 	ListIncidenciasByFichero(ctx context.Context, ficheroID uuid.UUID) ([]IncidenciaIngestum, error)
+	ListIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesPolizaRow, error)
+	ListIntervinientesVault(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesVaultRow, error)
 	ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID) ([]MovimientoPoliza, error)
 	ListNotasSiniestro(ctx context.Context, siniestroID uuid.UUID) ([]NotaSiniestro, error)
+	// Pólizas dadas de alta (primer efecto) en [desde, hasta], con la compañía y
+	// el ramo, para los listados de producción. Con solo_primer_anio = true se
+	// limitan a las que siguen en su primer año (nueva_produccion).
+	ListNuevaProduccion(ctx context.Context, arg ListNuevaProduccionParams) ([]ListNuevaProduccionRow, error)
 	// Pólizas de un cliente con cualquier rol, para la ficha 360º.
 	ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) ([]ListPolizasClienteRow, error)
 	ListRamos(ctx context.Context) ([]Ramo, error)
 	ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) ([]Recibo, error)
+	ListRecibosPendientesTomador(ctx context.Context, clienteID uuid.UUID) ([]Recibo, error)
 	ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Recibo, error)
+	// Pólizas en las que participa un cliente, con sus roles.
+	ListRolesCliente(ctx context.Context, clienteID uuid.UUID) ([]ListRolesClienteRow, error)
 	ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, error)
+	ListSiniestrosAbiertosTomador(ctx context.Context, clienteID uuid.UUID) ([]Siniestro, error)
+	// Siniestros de una compañía con un número dado (el número es único por
+	// póliza, no por compañía).
+	ListSiniestrosByNumero(ctx context.Context, arg ListSiniestrosByNumeroParams) ([]ListSiniestrosByNumeroRow, error)
+	ListSiniestrosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Siniestro, error)
 	// Pólizas vigentes que vencen en [desde, hasta]. Usa el índice parcial
 	// poliza_vencimiento_vigente_idx.
 	ListVencimientos(ctx context.Context, arg ListVencimientosParams) ([]Poliza, error)
 	// Backoff exponencial: 10 s · 2^intentos, con un máximo de 1 hora.
 	MarkOutboxFallido(ctx context.Context, arg MarkOutboxFallidoParams) error
 	MarkOutboxPublicado(ctx context.Context, id int64) error
+	// Carpetas de póliza bajo una carpeta que se ha movido en el vault.
+	MoverCarpetasPoliza(ctx context.Context, arg MoverCarpetasPolizaParams) error
+	MoverCarpetasSiniestro(ctx context.Context, arg MoverCarpetasSiniestroParams) error
 	// Actualiza las rutas de los documentos de una carpeta que se ha renombrado o
 	// movido en el vault (p. ej. al cambiar el nombre del cliente).
 	MoverDocumentosCarpeta(ctx context.Context, arg MoverDocumentosCarpetaParams) (int64, error)
 	RemoveDocumentoEtiqueta(ctx context.Context, arg RemoveDocumentoEtiquetaParams) error
+	// El worker reserva hasta `limite` eventos pendientes durante `plazo_segundos`
+	// (arrendamiento): si se cae sin marcarlos, vuelven a estar disponibles al
+	// vencer el plazo. SKIP LOCKED permite varios workers en paralelo.
+	ReservarOutbox(ctx context.Context, arg ReservarOutboxParams) ([]Outbox, error)
 	// Búsqueda de texto completo por nombre y apellidos.
 	SearchClientes(ctx context.Context, arg SearchClientesParams) ([]Cliente, error)
 	// Fija el autor de los cambios de la transacción en curso (trigger auditar).
@@ -84,6 +125,8 @@ type Querier interface {
 	SetAutorAuditoria(ctx context.Context, autor string) error
 	// Carpeta del cliente, relativa a la raíz del vault de Obsidian.
 	SetClienteVaultCarpeta(ctx context.Context, arg SetClienteVaultCarpetaParams) error
+	// Sustituye las etiquetas de un documento por las de la lista (deben existir).
+	SetEtiquetasDocumento(ctx context.Context, arg SetEtiquetasDocumentoParams) error
 	SetPolizaVaultCarpeta(ctx context.Context, arg SetPolizaVaultCarpetaParams) error
 	SetSiniestroVaultCarpeta(ctx context.Context, arg SetSiniestroVaultCarpetaParams) error
 	UpdateFicheroEIACEstado(ctx context.Context, arg UpdateFicheroEIACEstadoParams) error
@@ -94,17 +137,32 @@ type Querier interface {
 	UpsertCliente(ctx context.Context, arg UpsertClienteParams) (UpsertClienteRow, error)
 	// Un contacto que llega como principal lo pasa a ser; uno que llega sin
 	// marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
-	UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (ContactoCliente, error)
+	// origen_fichero_id es el fichero en que llegó por primera vez: no cambia al
+	// reingerirlo, para que una reingesta sin cambios no deje rastro de auditoría.
+	UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (UpsertContactoClienteRow, error)
 	// vault_path es la ruta del fichero relativa a la raíz del vault de Obsidian.
 	// sha256 es el del último contenido escrito: si el fichero en disco no coincide,
 	// lo ha editado un usuario.
 	UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams) (Documento, error)
+	// Adjunto de un mensaje de siniestro (EIAC V07.1), copiado al vault por la
+	// ingesta. Solo devuelve fila si se inserta o cambia algún dato
+	// (pgx.ErrNoRows si llega igual que estaba).
+	UpsertDocumentoAdjunto(ctx context.Context, arg UpsertDocumentoAdjuntoParams) (uuid.UUID, error)
 	UpsertEtiqueta(ctx context.Context, arg UpsertEtiquetaParams) (Etiquetum, error)
 	UpsertInterviniente(ctx context.Context, arg UpsertIntervinienteParams) error
+	UpsertNotaAgregado(ctx context.Context, arg UpsertNotaAgregadoParams) (uuid.UUID, error)
+	// Nota de un mensaje EIAC V07.1. Solo devuelve fila si se inserta o cambia
+	// algún dato (pgx.ErrNoRows si llega igual que estaba).
+	UpsertNotaMensaje(ctx context.Context, arg UpsertNotaMensajeParams) (int64, error)
 	// Alta o actualización idempotente por (compania_id, numero_poliza, certificado).
 	// certificado es '' en las pólizas individuales.
 	// actualizado_en solo cambia si algún dato es distinto (trigger).
+	// nueva_produccion es una columna generada a partir de las fechas.
 	UpsertPoliza(ctx context.Context, arg UpsertPolizaParams) (UpsertPolizaRow, error)
+	// fichero_id es el fichero en que llegó el recibo por primera vez: así una
+	// reingesta con los mismos datos no cambia la fila (ni actualizado_en, ni
+	// la auditoría). La liquidación con la compañía no se deshace: liquidado_cia
+	// se queda a true y fecha_liquidacion conserva la última informada.
 	UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (UpsertReciboRow, error)
 	UpsertSiniestro(ctx context.Context, arg UpsertSiniestroParams) (UpsertSiniestroRow, error)
 }

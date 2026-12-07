@@ -356,8 +356,8 @@ INSERT INTO contacto_cliente (cliente_id, tipo, valor, principal, origen_fichero
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (cliente_id, tipo, valor) DO UPDATE
     SET principal         = contacto_cliente.principal OR EXCLUDED.principal,
-        origen_fichero_id = COALESCE(EXCLUDED.origen_fichero_id, contacto_cliente.origen_fichero_id)
-RETURNING id, cliente_id, tipo, valor, principal, origen_fichero_id
+        origen_fichero_id = COALESCE(contacto_cliente.origen_fichero_id, EXCLUDED.origen_fichero_id)
+RETURNING id, cliente_id, tipo, valor, principal, origen_fichero_id, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertContactoClienteParams struct {
@@ -368,9 +368,21 @@ type UpsertContactoClienteParams struct {
 	OrigenFicheroID uuid.NullUUID
 }
 
+type UpsertContactoClienteRow struct {
+	ID              uuid.UUID
+	ClienteID       uuid.UUID
+	Tipo            string
+	Valor           string
+	Principal       bool
+	OrigenFicheroID uuid.NullUUID
+	Insertado       bool
+}
+
 // Un contacto que llega como principal lo pasa a ser; uno que llega sin
 // marcar (de un asegurado, conductor...) no le quita la marca a uno existente.
-func (q *Queries) UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (ContactoCliente, error) {
+// origen_fichero_id es el fichero en que llegó por primera vez: no cambia al
+// reingerirlo, para que una reingesta sin cambios no deje rastro de auditoría.
+func (q *Queries) UpsertContactoCliente(ctx context.Context, arg UpsertContactoClienteParams) (UpsertContactoClienteRow, error) {
 	row := q.db.QueryRow(ctx, upsertContactoCliente,
 		arg.ClienteID,
 		arg.Tipo,
@@ -378,7 +390,7 @@ func (q *Queries) UpsertContactoCliente(ctx context.Context, arg UpsertContactoC
 		arg.Principal,
 		arg.OrigenFicheroID,
 	)
-	var i ContactoCliente
+	var i UpsertContactoClienteRow
 	err := row.Scan(
 		&i.ID,
 		&i.ClienteID,
@@ -386,6 +398,7 @@ func (q *Queries) UpsertContactoCliente(ctx context.Context, arg UpsertContactoC
 		&i.Valor,
 		&i.Principal,
 		&i.OrigenFicheroID,
+		&i.Insertado,
 	)
 	return i, err
 }

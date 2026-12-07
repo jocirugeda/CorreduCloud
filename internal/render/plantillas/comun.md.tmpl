@@ -1,0 +1,12 @@
+{{- define "cierre" -}}
+actualizado: {{hora .Actualizado}}
+tags:
+{{- range .Etiquetas}}
+  - {{.}}
+{{- end}}
+---
+{{- end -}}
+
+{{- define "aviso" -}}
+> [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
+{{- end -}}

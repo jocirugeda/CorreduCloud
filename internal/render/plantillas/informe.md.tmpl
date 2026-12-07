@@ -1,0 +1,44 @@
+{{- $i := .V -}}
+---
+tipo: informe_ingesta
+id: {{$i.ID}}
+fichero: {{q $i.NombreOriginal}}
+sha256: {{$i.SHA256}}
+version_eiac: {{$i.VersionEIAC}}
+tipo_mensaje: {{$i.TipoMensaje}}
+compania_dgs: {{$i.CompaniaDGS}}
+estado: {{$i.Estado}}
+registros_total: {{with $i.RegistrosTotal}}{{.}}{{end}}
+registros_ok: {{with $i.RegistrosOK}}{{.}}{{end}}
+recibido: {{hora $i.Recibido}}
+procesado: {{hora $i.Procesado}}
+{{template "cierre" .}}
+
+# {{celda $i.NombreOriginal}}
+
+{{template "aviso"}}
+
+| | |
+|---|---|
+| Estado | {{titulo $i.Estado}} |
+| Versión EIAC | {{$i.VersionEIAC}} |
+{{- if $i.TipoMensaje}}
+| Tipo de mensaje | {{titulo $i.TipoMensaje}} |
+{{- end}}
+{{- if $i.CompaniaDGS}}
+| Compañía | {{$i.CompaniaDGS}} |
+{{- end}}
+| Registros | {{with $i.RegistrosOK}}{{.}}{{else}}0{{end}} correctos de {{with $i.RegistrosTotal}}{{.}}{{else}}0{{end}} |
+| Recibido | {{hora $i.Recibido}} |
+| SHA-256 | `{{$i.SHA256}}` |
+
+## Incidencias
+{{if $i.Incidencias}}
+| Severidad | Código | Mensaje | XPath |
+|---|---|---|---|
+{{- range $i.Incidencias}}
+| {{.Severidad}} | {{.Codigo}} | {{celda .Mensaje}} | {{celda .XPath}} |
+{{- end}}
+{{else}}
+Ninguna.
+{{end -}}

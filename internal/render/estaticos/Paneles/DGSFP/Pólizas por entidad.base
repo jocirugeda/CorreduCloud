@@ -1,0 +1,99 @@
+# DGSFP D_MOD21_VOL_TOTAL_X_ENTIDAD: número de pólizas en vigor (VT) y de nueva
+# producción (NP) por entidad, PF/PJ. VT: alta hasta el fin del ejercicio y
+# vigentes hoy o con vencimiento posterior al ejercicio (aproximación: la nota
+# no guarda la fecha de anulación). NP: efecto inicial en el ejercicio.
+filters:
+  and:
+    - tipo == "poliza"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Pólizas VT · PF
+    filters:
+      and:
+        - 'fecha_efecto_inicial.year <= today().year - 1'
+        - 'tipo_persona == "fisica"'
+        - or:
+            - 'estado == "VIGENTE"'
+            - 'fecha_vencimiento.year > today().year - 1'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.numero_poliza
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.estado
+      - note.fecha_efecto_inicial
+      - note.prima_total
+    summaries:
+      note.numero_poliza: Filled
+      note.prima_total: Sum
+  - type: table
+    name: Pólizas VT · PJ
+    filters:
+      and:
+        - 'fecha_efecto_inicial.year <= today().year - 1'
+        - 'tipo_persona == "juridica"'
+        - or:
+            - 'estado == "VIGENTE"'
+            - 'fecha_vencimiento.year > today().year - 1'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.numero_poliza
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.estado
+      - note.fecha_efecto_inicial
+      - note.prima_total
+    summaries:
+      note.numero_poliza: Filled
+      note.prima_total: Sum
+  - type: table
+    name: Pólizas NP · PF
+    filters:
+      and:
+        - 'fecha_efecto_inicial.year == today().year - 1'
+        - 'tipo_persona == "fisica"'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.numero_poliza
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.estado
+      - note.fecha_efecto_inicial
+      - note.prima_total
+    summaries:
+      note.numero_poliza: Filled
+      note.prima_total: Sum
+  - type: table
+    name: Pólizas NP · PJ
+    filters:
+      and:
+        - 'fecha_efecto_inicial.year == today().year - 1'
+        - 'tipo_persona == "juridica"'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.numero_poliza
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.estado
+      - note.fecha_efecto_inicial
+      - note.prima_total
+    summaries:
+      note.numero_poliza: Filled
+      note.prima_total: Sum

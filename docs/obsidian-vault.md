@@ -1,8 +1,8 @@
 # Vault de Obsidian: diseño y necesidades
 
-Qué genera el **publicador** (PENDIENTES 3.7, ticket CC-21) y el subcomando `bootstrap-vault`, y qué queda por decidir antes de implementarlos. La decisión de arquitectura está en el [ADR 0002](adr/0002-vault-obsidian.md).
+Qué genera el **publicador** (PENDIENTES 3.7, ticket CC-21) y el subcomando `bootstrap-vault`, y qué queda por decidir. Cómo funciona el publicador (worker, escritura, renombrados) está en [publicador.md](publicador.md). La decisión de arquitectura está en el [ADR 0002](adr/0002-vault-obsidian.md).
 
-El back-end escribe en `VAULT_DIR` (y en `VAULT_SALUD_DIR` las pólizas con datos de salud). **Cómo llega el vault a los equipos de la correduría queda fuera de alcance.**
+El back-end escribe en `VAULT_DIR`, un único vault que incluye también los datos de salud (6.2). **Cómo llega el vault a los equipos de la correduría y el cifrado de esos equipos quedan fuera de alcance** (6.1 y 6.3). Los puestos usan **Obsidian 1.15** (6.4).
 
 ---
 
@@ -13,15 +13,24 @@ $VAULT_DIR/
 ├── Inicio.md                                    ← portada: enlaces a paneles e informes
 ├── Paneles/
 │   ├── Vencimientos.base                        ← pólizas vigentes que vencen en 60 días
+│   ├── Nueva producción.base                    ← pólizas en su primer año
 │   ├── Recibos pendientes.base
 │   ├── Siniestros abiertos.base
-│   └── Clientes.base                            ← sustituye a la libreta de contactos
+│   ├── Clientes.base                            ← sustituye a la libreta de contactos
+│   ├── Informes de ingesta.base
+│   └── DGSFP/                                   ← declaración anual de mediadores (§ 4.1)
+│       ├── Volumen por entidad.base
+│       ├── Pólizas por entidad.base
+│       ├── Distribución de cartera.base
+│       ├── Pólizas colectivas.base
+│       ├── Cartera por ramo.base
+│       └── Distribución territorial.base
 ├── Clientes/
 │   └── 12345678Z - GARCÍA LÓPEZ, MARÍA/
 │       ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md   ← ficha 360º (nota de carpeta)
 │       ├── Pólizas/
-│       │   └── MAPFRE-0960123456 (Autos)/
-│       │       ├── MAPFRE-0960123456 (Autos).md
+│       │   └── MAPFRE-0960123456 (auto)/
+│       │       ├── MAPFRE-0960123456 (auto).md
 │       │       ├── Recibos/
 │       │       │   └── 2026-01 MAPFRE-0960123456 R00123.md
 │       │       └── Documentos/                  ← usuarios: condicionados, suplementos
@@ -30,8 +39,11 @@ $VAULT_DIR/
 │       │       └── 2026-0042 MAPFRE-0960123456.md
 │       └── Documentación/                       ← usuarios: DNI, correos, otros
 ├── _EIAC/
-│   └── Informes/
-│       └── 2026-12-06 polizas_autos.xml.md
+│   ├── Informes/
+│   │   └── 2026-12-06 polizas_autos.xml (b019df1d).md   ← con el inicio del SHA-256
+│   └── Adjuntos/                                ← adjuntos de los mensajes de siniestro (V07.1)
+│       └── C0058-2026-0042/
+│           └── 2026-11-18 C0058 M-0001 parte_amistoso.pdf
 └── .obsidian/                                   ← configuración mínima (solo si no existe)
 ```
 
@@ -40,14 +52,15 @@ $VAULT_DIR/
 | Nombres únicos | Cada nota generada tiene un nombre único en todo el vault, para que los wikilinks, el selector rápido y el grafo no sean ambiguos. |
 | Nota de carpeta | La nota principal de cada carpeta se llama como la carpeta (convención del plugin *Folder notes*; sin él funciona igual). |
 | Póliza en el tomador | La carpeta de la póliza vive en la del **tomador**. Asegurados, conductores y beneficiarios la ven enlazada desde su ficha. |
-| Colectivas | El certificado se añade al nombre: `MAPFRE-0960123456-0007 (Vida)` (PENDIENTES 2.2). |
+| Nombres | Cliente: `<documento> - <APELLIDOS, NOMBRE>` (razón social en las personas jurídicas). Póliza: `<compañía>-<número> (<ramo>)`, con la compañía y el ramo de su etiqueta (`compania/MAPFRE` → `MAPFRE`, `ramo/auto` → `auto`). Recibo: `<AAAA-MM de efecto> <compañía>-<número de póliza> <número de recibo>`. Siniestro: `<número> <compañía>-<número de póliza>`. Informe: `<AAAA-MM-DD> <fichero> (<8 primeros del SHA-256>)`. Se calculan en `internal/render/nombres.go`. |
+| Colectivas | El certificado se añade al nombre: `MAPFRE-0960123456-0007 (vida)` (PENDIENTES 2.2). |
 | Orden | Recibos con prefijo `AAAA-MM`, para que se ordenen cronológicamente. |
-| Zonas de usuario | `Documentos/` y `Documentación/` no se tocan nunca; tampoco ningún fichero sin registro `generado = true` en `documento`. |
-| Saneamiento | Sin `/ \ : * ? " < > \| # ^ [ ]`, sin `..`, como mucho 120 caracteres por segmento; la ruta final debe quedar dentro de `VAULT_DIR`. |
+| Zonas de usuario | `Documentos/` y `Documentación/` se crean vacías y no se tocan nunca (se mueven con su carpeta si esta se renombra). Una nota generada que un usuario edita se conserva como `… (editado AAAA-MM-DD).md`; los paneles excluyen esas copias. |
+| Saneamiento | Sin `/ \ : * ? " < > \| # ^ [ ]` (se cambian por `-`), sin puntos ni espacios en los extremos, como mucho 120 caracteres por segmento (`.md` incluido); la ruta final debe quedar dentro de `VAULT_DIR`. |
 
 ## 2. Propiedades por tipo de nota
 
-Todas las notas generadas llevan `tipo`, `id` (UUID de la BD), `generado` (fecha y hora) y `tags`. Los enlaces van como wikilinks entre comillas, que es como Obsidian los reconoce en las propiedades.
+Todas las notas generadas llevan `tipo`, `id` (UUID de la BD), `actualizado` (fecha y hora de la última modificación de los datos que muestra, no de la publicación: así republicar sin cambios no reescribe la nota) y `tags`. Los enlaces van como wikilinks entre comillas, que es como Obsidian los reconoce en las propiedades. Las propiedades vacías quedan sin valor (nulas). Las plantillas están en `internal/render/plantillas/` y hay un ejemplo de cada tipo en `testdata/vault/`.
 
 **Póliza** (ejemplo):
 
@@ -62,11 +75,13 @@ numero_poliza: "0960123456"
 certificado: ""
 estado: VIGENTE
 fecha_efecto: 2026-03-01
+fecha_efecto_inicial: 2026-03-01
+nueva_produccion: true
 fecha_vencimiento: 2027-03-01
 forma_pago: ANUAL
 prima_total: 412.50
 datos_salud: false
-generado: 2026-12-06T10:15:00+01:00
+actualizado: 2026-12-06T10:15:00+01:00
 tags:
   - compania/MAPFRE
   - ramo/auto
@@ -74,7 +89,7 @@ tags:
   - tipo_doc/ficha
 ---
 
-# MAPFRE-0960123456 (Autos)
+# MAPFRE-0960123456 (auto)
 
 > [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
 
@@ -84,13 +99,13 @@ Tomador: [[12345678Z - GARCÍA LÓPEZ, MARÍA]]
 
 | Tipo | Propiedades propias |
 |---|---|
-| `cliente` | `documento`, `tipo_documento`, `tipo_persona`, `email`, `telefono`, `direccion` (principales), `polizas` (lista de enlaces) |
-| `poliza` | las del ejemplo |
-| `recibo` | `poliza` (enlace), `cliente` (enlace), `numero_recibo`, `tipo`, `estado`, `fecha_efecto`, `fecha_vencimiento`, `prima_total`, `comision` |
-| `siniestro` | `poliza` (enlace), `cliente` (enlace), `numero_siniestro`, `estado`, `fecha_ocurrencia`, `fecha_apertura`, `fecha_cierre`, `importe_reserva`, `importe_pagado` |
-| `informe_ingesta` | `fichero`, `sha256`, `version_eiac`, `estado`, `registros_total`, `registros_ok` |
+| `cliente` | `documento`, `tipo_documento`, `tipo_persona` (`fisica` / `juridica`), `nombre`, `fecha_nacimiento`, `email`, `telefono`, `direccion` (principales), `polizas` (lista de enlaces). En el cuerpo: pólizas con su rol, recibos pendientes y siniestros abiertos de las que es tomador |
+| `poliza` | las del ejemplo, más `compania_dgs`, `producto`, `grupo_ramo` (`Vida` / `No Vida`, por el primer dígito de la clave de ramo), `tipo_persona` (la del tomador) y `colectiva` (casilla: tiene certificado). `fecha_efecto` es el periodo en curso y `fecha_efecto_inicial`, el primer efecto; `nueva_produccion` (casilla) indica si sigue en su primer año, y entonces lleva además la etiqueta `estado/nueva_produccion`. En el cuerpo: intervinientes, recibos y siniestros |
+| `recibo` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `ramo`, `grupo_ramo`, `tipo_persona` (la del tomador), `ccaa` (comunidad autónoma del domicilio del tomador, con su código INE: `13 Comunidad de Madrid`, o `Extranjero`), `nueva_produccion` (el efecto del recibo es anterior a la primera renovación de la póliza; a diferencia de la de la póliza, no cambia al renovarse), `numero_recibo`, `tipo_recibo` (clase EIAC; `tipo` es el tipo de nota), `estado`, `fecha_efecto`, `fecha_vencimiento`, `prima_neta`, `impuestos`, `prima_total`, `comision`, `liquidado_cia`, `fecha_liquidacion`, `retenido_cia` |
+| `siniestro` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `numero_siniestro`, `estado`, `fecha_ocurrencia`, `fecha_apertura`, `fecha_cierre`, `importe_reserva`, `importe_pagado`. En el cuerpo, los mensajes de tramitación (`nota_siniestro`) por fecha, cada uno en un *callout* con sus adjuntos incrustados (`![[2026-11-18 C0058 M-0001 parte_amistoso.pdf]]`) |
+| `informe_ingesta` | `fichero`, `sha256`, `version_eiac`, `tipo_mensaje`, `compania_dgs`, `estado`, `registros_total`, `registros_ok`, `recibido`, `procesado`. En el cuerpo, las incidencias |
 
-Fechas en ISO (`AAAA-MM-DD`) e importes como número, para que Bases pueda filtrar y ordenar.
+Fechas en ISO (`AAAA-MM-DD`) e importes como número, para que Bases pueda filtrar y ordenar. `bootstrap-vault` declara sus tipos en `.obsidian/types.json` (fecha, número, casilla).
 
 ## 3. Etiquetas
 
@@ -100,15 +115,17 @@ Formato de Obsidian: anidadas con `/`, sin espacios ni `:`. Están en la tabla `
 |---|---|
 | `COMPANIA` | `compania/MAPFRE`, `compania/MUTUA_MADRILEÑA` |
 | `RAMO` | `ramo/auto`, `ramo/salud`, `ramo/multirriesgo`, `ramo/vida` |
-| `ESTADO` | `estado/vigente`, `estado/pendiente_cobro`, `estado/siniestro_abierto` |
-| `ANIO` | `anio/2026` |
-| `TIPO_DOC` | `tipo_doc/ficha`, `tipo_doc/recibo` |
+| `ESTADO` | Póliza: `estado/vigente`, `estado/anulada`… Recibo: `estado/pendiente_cobro`, `estado/devuelto`, `estado/cobrado`, `estado/anulado`. Siniestro: `estado/siniestro_abierto` (también en trámite), `estado/siniestro_cerrado`, `estado/siniestro_rechazado` |
+| `ANIO` | `anio/2026` (efecto de la póliza o del recibo, ocurrencia del siniestro, recepción del fichero) |
+| `TIPO_DOC` | `tipo_doc/ficha` (cliente, póliza, siniestro), `tipo_doc/recibo`, `tipo_doc/informe` |
+
+Cada nota lleva las de su compañía, ramo, estado, año y tipo; la ficha del cliente, las compañías y ramos de sus pólizas. El publicador las registra en `documento_etiqueta` y crea en `etiqueta` las que falten.
 
 Al estar anidadas, el panel de etiquetas de Obsidian las agrupa (`compania` → `MAPFRE`, `ALLIANZ`…) y una búsqueda por `#estado` encuentra todos los estados.
 
 ## 4. Paneles (Bases)
 
-`bootstrap-vault` genera los ficheros `.base` de `Paneles/`. Ejemplo de *Vencimientos* (sintaxis a verificar en la prueba de concepto, sección 6):
+`bootstrap-vault` genera los ficheros `.base` de `Paneles/` (en `internal/render/estaticos/Paneles/`). Ejemplo de *Vencimientos* (rendimiento a verificar en la prueba de concepto, 6.5):
 
 ```yaml
 filters:
@@ -116,34 +133,55 @@ filters:
     - tipo == "poliza"
     - estado == "VIGENTE"
     - fecha_vencimiento <= today() + "60d"
+    - '!file.name.contains("(editado ")'
 views:
   - type: table
     name: Próximos 60 días
     order:
       - file.name
-      - cliente
-      - compania
-      - ramo
-      - fecha_vencimiento
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_vencimiento
+      - note.prima_total
     sort:
-      - property: fecha_vencimiento
+      - property: note.fecha_vencimiento
         direction: ASC
 ```
 
 | Panel | Filtro | Sustituye a |
 |---|---|---|
 | Vencimientos | pólizas `VIGENTE` con vencimiento en 60 días | calendario "Vencimientos" (CalDAV) y widget del *Dashboard* |
+| Nueva producción | pólizas con `nueva_produccion` (primer año, hasta la primera renovación), por efecto inicial descendente | — |
 | Recibos pendientes | recibos `PENDIENTE` o `DEVUELTO` | calendario "Recibos pendientes" (CalDAV) |
 | Siniestros abiertos | siniestros `ABIERTO` o `EN_TRAMITE` | widget "Siniestros abiertos" |
 | Clientes | notas `tipo: cliente`, con email y teléfono | libreta "Clientes" (CardDAV) |
+| Informes de ingesta | notas `tipo: informe_ingesta`, las más recientes primero | — |
+
+### 4.1 Declaración anual a la DGSFP
+
+`Paneles/DGSFP/` tiene un panel por cada módulo de la declaración anual de mediadores (`xsd/EsquemaAnualVinculados2025.xsd`, `DEC_ANUAL_DE_VINCULADOS`) que se puede obtener de los datos EIAC. Todos usan los recibos (o las pólizas) del **ejercicio anterior** (`today().year - 1`, el de la declaración; para otro ejercicio se cambia el filtro del `.base`), tienen una vista para personas físicas (PF, `tipo_persona == "fisica"`) y otra para jurídicas (PJ), y totalizan primas (`prima_total`) y comisiones (`comision`) con los resúmenes de Bases. Las primas son las de los recibos con efecto en el ejercicio y no anulados; los extornos restan porque llegan con importe negativo.
+
+| Panel | Módulo y campos | Cómo se obtiene |
+|---|---|---|
+| Volumen por entidad | `D_MOD21_VOL_TOTAL_X_ENTIDAD`: `NVALPRIMASVT_PF/PJ`, `NVALPRIMASNP_PF/PJ`, `NVALCOMISION` | Recibos agrupados por compañía; vistas VT y NP (`nueva_produccion` del recibo) |
+| Pólizas por entidad | `D_MOD21_VOL_TOTAL_X_ENTIDAD`: `NVALPOLIZASVT_PF/PJ`, `NVALPOLIZASNP_PF/PJ` | Pólizas por compañía, contadas con el resumen *Filled*. VT: alta (`fecha_efecto_inicial`) hasta el fin del ejercicio y vigentes hoy o con vencimiento posterior; es una aproximación, porque la nota no guarda la fecha de anulación. NP: efecto inicial en el ejercicio |
+| Distribución de cartera | `D_MOD21_DISTRIBUCION_CARTERA`: primas y comisiones Vida / No Vida | Recibos agrupados por `grupo_ramo`. Vida riesgo y Vida ahorro (`VPI/VPA/VDI/VDA`, `NRATVIDAR/NRATVIDAA`) no se distinguen con la clave de ramo |
+| Pólizas colectivas | `D_MOD21_POLIZAS_COLECTIVAS`: `NVALPOLIZASCOLEC`, `NVALNTOTASEGURADOS` | Pólizas vigentes con certificado, por compañía: colectivas = números de póliza distintos (*Unique*), asegurados = certificados (*Filled*); la media es el cociente |
+| Cartera por ramo | `D_MOD22_23_DISTRIBUCION_CARTERA_RAMOS`: `NVALPRIMAS_PF/PJ`, `NVALCOMISIONES` | Recibos agrupados por `ramo` (la correspondencia con `NCODGRAMO/NCODRAMO/NCODDTRAMO` se hace al transcribir) |
+| Distribución territorial | `D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA`: `NCODCCAA`, `NVALPRIMAS_PF/PJ`, `NVALCOMISION` | Recibos agrupados por `ccaa`, que sale de la provincia del domicilio principal del tomador (o de las dos primeras cifras del código postal). La parte UE y terceros países (`_UE`, `_3P`) queda en el grupo `Extranjero` |
+
+Los porcentajes (`NRAT…`) se calculan a partir de estos totales. **No se pueden obtener de EIAC**: los datos del mediador y su sociedad (`D_MOD00`, administradores, socios, vinculaciones con aseguradoras y redes, IBAN), los medios personales, sedes y sucursales (`D_MOD1`), la actividad externalizada (`D_MOD12`), el detalle de venta vinculada o combinada (`D_MOD21_DETALLE_VENTA`), el canal de distribución (`NCODDISTRIBUCION`, red propia o auxiliares, con o sin cobertura), los fondos de pensiones (`D_MOD25`) y la cuenta de resultados (`D_MOD3`).
+
+Las propiedades `ccaa`, `tipo_persona` y `grupo_ramo` de un recibo se calculan al publicarlo: si cambia el domicilio del tomador, el recibo se actualiza la próxima vez que se publique.
 
 ## 5. `bootstrap-vault`
 
 Idempotente; no sobrescribe nada que ya exista.
 
-1. Crea `VAULT_DIR` (y `VAULT_SALUD_DIR`) con `Clientes/`, `Paneles/` y `_EIAC/Informes/`.
-2. Escribe `Inicio.md` y los paneles `.base`.
-3. Si no existe `.obsidian/`, escribe una configuración mínima: plugins principales *Bases*, *Propiedades*, *Etiquetas*, *Enlaces entrantes* y *Grafo* activados; enlaces nuevos como wikilinks por nombre más corto.
+1. Crea `VAULT_DIR` con `Clientes/`, `Paneles/`, `_EIAC/Informes/` y `_EIAC/Adjuntos/`.
+2. Escribe `Inicio.md` y los paneles `.base` que falten.
+3. Si no existe `.obsidian/`, escribe una configuración mínima: plugins principales *Bases*, *Propiedades*, *Etiquetas*, *Enlaces entrantes* y *Grafo* activados (`core-plugins.json`); enlaces nuevos como wikilinks por nombre más corto y sin actualización automática de enlaces al renombrar (`app.json`); tipos de las propiedades (`types.json`).
 4. Comprueba que el proceso puede escribir y renombrar dentro del vault.
 
 ## 6. Necesidades y puntos abiertos
@@ -152,20 +190,21 @@ Cada fila indica quién debería aportarla y la propuesta por defecto. Marca con
 
 | # | Necesidad | Quién | Propuesta por defecto |
 |---|---|---|---|
-| 6.1 | **Distribución del vault** a los puestos (Git, Syncthing, Obsidian Sync, carpeta de red) y su control de acceso | Negocio / Sistemas | Fuera de alcance por ahora; el back-end solo escribe en `VAULT_DIR` |
-| 6.2 | **Datos de salud** (RGPD art. 9): vault separado o ninguna restricción adicional | DPD | Vault separado `VAULT_SALUD_DIR`, distribuido solo al personal autorizado |
-| 6.3 | **Cifrado de los equipos** que tengan una copia del vault | DPD / Sistemas | Cifrado de disco obligatorio (BitLocker, FileVault, LUKS) |
-| 6.4 | Versión mínima de Obsidian (Bases es un plugin principal desde la 1.9) | Desarrollo | Obsidian 1.9 o superior |
+| 6.1 | ✅ **Distribución del vault** a los puestos (Git, Syncthing, Obsidian Sync, carpeta de red) y su control de acceso | Negocio / Sistemas | **Decidido:** fuera de alcance; el back-end solo escribe en `VAULT_DIR` |
+| 6.2 | ✅ **Datos de salud** (RGPD art. 9): vault separado o ninguna restricción adicional | DPD | **Decidido:** los datos de salud van **en el mismo vault**. Se elimina `VAULT_SALUD_DIR`; las pólizas de ramos con `datos_salud` siguen marcadas con esa propiedad. Quien tenga el vault ve también esos datos: su control de acceso depende de la distribución (6.1) |
+| 6.3 | ✅ **Cifrado de los equipos** que tengan una copia del vault | DPD / Sistemas | **Decidido:** fuera de alcance |
+| 6.4 | ✅ Versión mínima de Obsidian (Bases es un plugin principal desde la 1.9) | Desarrollo | **Decidido:** Obsidian 1.15, la versión instalada en los puestos |
 | 6.5 | Sintaxis y rendimiento de los filtros de Bases con fechas relativas, con el volumen de una cartera real | Desarrollo (prueba) | Vault sintético de 10 000 clientes generado desde `testdata/` |
-| 6.6 | Comportamiento de Obsidian cuando el back-end renombra una carpeta con el vault abierto | Desarrollo (prueba) | `os.Rename` y regeneración de las notas que enlazan |
-| 6.7 | Avisos de vencimiento fuera de Obsidian (las alarmas de calendario se pierden) | Negocio | Panel de vencimientos; exportar `.ics` como mejora |
-| 6.8 | Patrón de nombres definitivo de cliente, póliza, recibo y siniestro | Negocio | El de la sección 1 |
-| 6.9 | Clientes fusionados (`fusionado_en`) | Negocio | Mover los documentos a la carpeta del cliente destino y dejar una nota de redirección con enlace |
+| 6.6 | Comportamiento de Obsidian cuando el back-end renombra una carpeta con el vault abierto | Desarrollo (prueba) | Implementado: `os.Rename` y regeneración de las notas que enlazan, con `alwaysUpdateLinks: false` ([publicador.md](publicador.md#carpetas-y-renombrados)). Falta verlo con Obsidian abierto |
+| 6.7 | ✅ Avisos de vencimiento fuera de Obsidian (las alarmas de calendario se pierden) | Negocio | **Decidido:** fuera de alcance; queda el panel de vencimientos |
+| 6.8 | Patrón de nombres definitivo de cliente, póliza, recibo y siniestro | Negocio | El de la sección 1 (implementado) |
+| 6.9 | Clientes fusionados (`fusionado_en`) | Negocio | Mover los documentos a la carpeta del cliente destino y dejar una nota de redirección con enlace. Hoy el publicador trata al cliente fusionado como uno más |
 | 6.10 | Retención de los ficheros EIAC originales en `EIAC_INBOX/procesados` | DPD | 5 años y después borrado |
 | 6.11 | Copia de seguridad del vault: las notas generadas se regeneran desde la BD, pero `Documentos/` y `Documentación/` no | Sistemas | `restic` diario del vault junto con PostgreSQL |
 
 ## Siguiente paso
 
-1. Cerrar 6.1 a 6.3 (distribución, datos de salud y cifrado) antes de usar datos reales.
-2. Prueba de concepto (6.4 a 6.6) con un vault sintético, y anotar aquí los resultados.
-3. Detallar el ticket CC-21 y el subcomando `bootstrap-vault`.
+1. ✅ 6.1 a 6.3 cerrados (distribución y cifrado fuera de alcance; datos de salud en el mismo vault).
+2. ✅ 6.4 (Obsidian 1.15) y 6.7 (avisos fuera de alcance) cerrados.
+3. ✅ Publicador y `bootstrap-vault` implementados ([publicador.md](publicador.md)).
+4. Prueba de concepto con Obsidian 1.15 (6.5 y 6.6): abrir un vault generado, comprobar los paneles Bases con un vault sintético grande y renombrar un cliente con el vault abierto. Anotar aquí los resultados.

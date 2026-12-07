@@ -1,0 +1,74 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Siniestro[1]",
+    "siniestro": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroSiniestro": "S-AUT-0001-01",
+      "estado": "ABIERTO",
+      "fechaOcurrencia": "2026-11-15T00:00:00Z",
+      "fechaApertura": "2026-11-16T00:00:00Z",
+      "descripcion": "Colisión por alcance en semáforo",
+      "importeReserva": "1500.00"
+    }
+  },
+  {
+    "indice": 2,
+    "xpath": "/ProcesosEIAC/Objetos/Siniestro[2]",
+    "siniestro": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroSiniestro": "S-AUT-0001-02",
+      "estado": "CERRADO",
+      "fechaOcurrencia": "2026-04-02T00:00:00Z",
+      "fechaApertura": "2026-04-03T00:00:00Z",
+      "fechaCierre": "2026-06-30T00:00:00Z",
+      "descripcion": "Rotura de luna",
+      "importeReserva": "0.00",
+      "importePagado": "370.50"
+    }
+  },
+  {
+    "indice": 3,
+    "xpath": "/ProcesosEIAC/Objetos/Siniestro[3]",
+    "siniestro": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0002",
+      "numeroSiniestro": "S-AUT-0002-01",
+      "estado": "ABIERTO",
+      "fechaOcurrencia": "2026-05-01T00:00:00Z",
+      "fechaApertura": "2026-05-02T00:00:00Z",
+      "descripcion": "Daños por granizo, reabierto por nuevos daños",
+      "importeReserva": "800.00",
+      "importePagado": "300.00"
+    }
+  },
+  {
+    "indice": 4,
+    "xpath": "/ProcesosEIAC/Objetos/Siniestro[4]",
+    "siniestro": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0002",
+      "numeroSiniestro": "S-AUT-0002-02",
+      "estado": "RECHAZADO",
+      "fechaOcurrencia": "2026-08-10T00:00:00Z",
+      "fechaApertura": "2026-08-11T00:00:00Z",
+      "fechaCierre": "2026-09-01T00:00:00Z",
+      "descripcion": "Siniestro sin cobertura"
+    }
+  },
+  {
+    "indice": 5,
+    "xpath": "/ProcesosEIAC/Objetos/Siniestro[5]",
+    "siniestro": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-9999",
+      "numeroSiniestro": "S-AUT-9999-01",
+      "estado": "ABIERTO",
+      "fechaOcurrencia": "2026-09-01T00:00:00Z",
+      "fechaApertura": "2026-09-02T00:00:00Z",
+      "descripcion": "Siniestro de una póliza que no está en la cartera"
+    }
+  }
+]

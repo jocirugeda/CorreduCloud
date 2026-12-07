@@ -29,3 +29,7 @@ VALUES ($1, $2)
 ON CONFLICT (nombre) DO UPDATE
     SET categoria = EXCLUDED.categoria
 RETURNING *;
+
+-- name: GetCompania :one
+SELECT * FROM compania
+WHERE id = $1;

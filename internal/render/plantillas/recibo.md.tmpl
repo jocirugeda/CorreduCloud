@@ -1,0 +1,52 @@
+{{- $r := .V -}}
+---
+tipo: recibo
+id: {{$r.ID}}
+poliza: {{enlace (nombrePoliza $r.Poliza)}}
+cliente: {{enlace (nombreCliente $r.Poliza.Tomador)}}
+compania: {{q $r.Poliza.CompaniaNombre}}
+ramo: {{q $r.Poliza.RamoNombre}}
+grupo_ramo: {{q (grupoRamo $r.Poliza.RamoCodigo)}}
+tipo_persona: {{tipoPersona $r.Poliza.Tomador}}
+ccaa: {{q (ccaa $r.Poliza.Tomador.Direccion)}}
+nueva_produccion: {{reciboNP $r}}
+numero_recibo: {{q $r.Numero}}
+tipo_recibo: {{$r.Tipo}}
+estado: {{$r.Estado}}
+fecha_efecto: {{fecha $r.FechaEfecto}}
+fecha_vencimiento: {{fecha $r.FechaVencimiento}}
+prima_neta: {{importe $r.PrimaNeta}}
+impuestos: {{importe $r.Impuestos}}
+prima_total: {{importe $r.PrimaTotal}}
+comision: {{importe $r.Comision}}
+liquidado_cia: {{$r.Liquidado}}
+fecha_liquidacion: {{fecha $r.FechaLiquidacion}}
+retenido_cia: {{$r.Retenido}}
+{{template "cierre" .}}
+
+# {{nombreRecibo $r}}
+
+{{template "aviso"}}
+
+| | |
+|---|---|
+| Póliza | [[{{nombrePoliza $r.Poliza}}]] |
+| Tomador | [[{{nombreCliente $r.Poliza.Tomador}}]] |
+| Número | {{celda $r.Numero}} |
+{{- if $r.Tipo}}
+| Tipo | {{titulo $r.Tipo}} |
+{{- end}}
+| Estado | {{titulo $r.Estado}}{{if $r.Retenido}} · retenido por la compañía{{end}} |
+| Efecto | {{fecha $r.FechaEfecto}} |
+| Vencimiento | {{fecha $r.FechaVencimiento}} |
+{{- if $r.PrimaNeta}}
+| Prima neta | {{importe $r.PrimaNeta}} € |
+{{- end}}
+{{- if $r.Impuestos}}
+| Impuestos y recargos | {{importe $r.Impuestos}} € |
+{{- end}}
+| Prima total | {{importe $r.PrimaTotal}} € |
+{{- if $r.Comision}}
+| Comisión | {{importe $r.Comision}} € |
+{{- end}}
+| Liquidado con la compañía | {{if $r.Liquidado}}sí{{with $r.FechaLiquidacion}} ({{fecha .}}){{end}}{{else}}no{{end}} |

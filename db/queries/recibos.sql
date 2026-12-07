@@ -1,8 +1,13 @@
 -- name: UpsertRecibo :one
+-- fichero_id es el fichero en que llegó el recibo por primera vez: así una
+-- reingesta con los mismos datos no cambia la fila (ni actualizado_en, ni
+-- la auditoría). La liquidación con la compañía no se deshace: liquidado_cia
+-- se queda a true y fecha_liquidacion conserva la última informada.
 INSERT INTO recibo (
     poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento,
-    prima_neta, impuestos, prima_total, comision, fichero_id
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    prima_neta, impuestos, prima_total, comision, fichero_id,
+    liquidado_cia, fecha_liquidacion, retenido_cia
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (poliza_id, numero_recibo) DO UPDATE
     SET tipo              = EXCLUDED.tipo,
         estado            = EXCLUDED.estado,
@@ -12,8 +17,15 @@ ON CONFLICT (poliza_id, numero_recibo) DO UPDATE
         impuestos         = EXCLUDED.impuestos,
         prima_total       = EXCLUDED.prima_total,
         comision          = EXCLUDED.comision,
-        fichero_id        = EXCLUDED.fichero_id
+        fichero_id        = COALESCE(recibo.fichero_id, EXCLUDED.fichero_id),
+        liquidado_cia     = recibo.liquidado_cia OR EXCLUDED.liquidado_cia,
+        fecha_liquidacion = COALESCE(EXCLUDED.fecha_liquidacion, recibo.fecha_liquidacion),
+        retenido_cia      = EXCLUDED.retenido_cia
 RETURNING *, (xmax = 0)::boolean AS insertado;
+
+-- name: GetReciboByNumero :one
+SELECT * FROM recibo
+WHERE poliza_id = $1 AND numero_recibo = $2;
 
 -- name: GetRecibo :one
 SELECT * FROM recibo

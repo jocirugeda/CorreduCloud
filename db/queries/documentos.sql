@@ -40,3 +40,30 @@ FROM etiqueta e
 JOIN documento_etiqueta de ON de.etiqueta_id = e.id
 WHERE de.documento_id = $1
 ORDER BY e.categoria, e.nombre;
+
+-- name: UpsertDocumentoAdjunto :one
+-- Adjunto de un mensaje de siniestro (EIAC V07.1), copiado al vault por la
+-- ingesta. Solo devuelve fila si se inserta o cambia algún dato
+-- (pgx.ErrNoRows si llega igual que estaba).
+INSERT INTO documento (
+    siniestro_id, nota_siniestro_id, tipo, vault_path, sha256, generado,
+    descripcion, clase_eiac
+) VALUES ($1, $2, $3, $4, $5, true, $6, $7)
+ON CONFLICT (vault_path) DO UPDATE
+    SET siniestro_id      = EXCLUDED.siniestro_id,
+        nota_siniestro_id = EXCLUDED.nota_siniestro_id,
+        tipo              = EXCLUDED.tipo,
+        sha256            = EXCLUDED.sha256,
+        descripcion       = EXCLUDED.descripcion,
+        clase_eiac        = EXCLUDED.clase_eiac
+    WHERE (documento.siniestro_id, documento.nota_siniestro_id, documento.tipo,
+           documento.sha256, documento.descripcion, documento.clase_eiac)
+          IS DISTINCT FROM
+          (EXCLUDED.siniestro_id, EXCLUDED.nota_siniestro_id, EXCLUDED.tipo,
+           EXCLUDED.sha256, EXCLUDED.descripcion, EXCLUDED.clase_eiac)
+RETURNING id;
+
+-- name: ListDocumentosNotaSiniestro :many
+SELECT * FROM documento
+WHERE nota_siniestro_id = $1
+ORDER BY vault_path;

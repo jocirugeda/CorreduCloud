@@ -89,15 +89,15 @@ El usuario trabaja en **Obsidian** (escritorio o móvil), una aplicación de not
 
 **Recorrido principal:**
 
-1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Recibos pendientes", "Siniestros abiertos" y "Clientes" (vistas Bases) y los últimos informes de ingesta.
+1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Nueva producción", "Recibos pendientes", "Siniestros abiertos" y "Clientes" (vistas Bases) y los últimos informes de ingesta.
 2. **Búsqueda de cliente**: con el selector rápido (`Ctrl/Cmd+O`) se escribe el NIF o el nombre y se abre la ficha del cliente.
 3. **Carpeta del cliente**:
    ```
    Clientes/12345678Z - GARCÍA LÓPEZ, MARÍA/
    ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md     ← ficha 360º (pólizas, recibos, siniestros)
    ├── Pólizas/
-   │   ├── MAPFRE-0960123456 (Autos)/
-   │   │   ├── MAPFRE-0960123456 (Autos).md
+   │   ├── MAPFRE-0960123456 (auto)/
+   │   │   ├── MAPFRE-0960123456 (auto).md
    │   │   ├── Recibos/2026-01 MAPFRE-0960123456 R00123.md
    │   │   └── Documentos/Condicionado.pdf
    │   └── ALLIANZ-H77881 (Hogar)/…
@@ -115,7 +115,7 @@ El diseño detallado del vault está en [docs/obsidian-vault.md](docs/obsidian-v
 
 ### **1.4. Instrucciones de instalación:**
 
-**Requisitos:** Docker ≥ 24 y Docker Compose v2, Go ≥ 1.25 (solo para desarrollo), `make`, y [Obsidian](https://obsidian.md) ≥ 1.9 para abrir el vault.
+**Requisitos:** Docker ≥ 24 y Docker Compose v2, Go ≥ 1.25 (solo para desarrollo), `make`, y [Obsidian](https://obsidian.md) 1.15 para abrir el vault.
 
 ```bash
 # 1. Clonar
@@ -123,7 +123,7 @@ git clone <url-repositorio> correducloud && cd correducloud
 
 # 2. Variables de entorno
 cp .env.example .env
-#   VAULT_DIR=./data/vault  VAULT_SALUD_DIR=./data/vault-salud   → vaults de Obsidian destino
+#   VAULT_DIR=./data/vault   → vault de Obsidian destino
 #   DB_DSN=postgres://corredu:***@db:5432/corredu?sslmode=disable
 #   EIAC_INBOX=/data/inbox  EIAC_XSD_DIR=/app/xsd
 
@@ -137,7 +137,8 @@ make seed
 # 5. Inicializar el vault (carpetas raíz, Inicio.md, paneles Bases y configuración de Obsidian)
 docker compose exec backend correducloud bootstrap-vault
 
-# 6. Probar con ficheros EIAC de ejemplo
+# 6. Probar con ficheros EIAC de ejemplo: el ingestor los carga y el worker
+#    publica la outbox en el vault (correducloud ingest -vigilar / worker)
 cp testdata/eiac/v06/*.xml ./data/inbox/
 docker compose logs -f backend
 
@@ -178,7 +179,6 @@ flowchart LR
         PUB["Publicador<br/>notas Markdown · propiedades · Bases"]
         API["API REST admin<br/>/api/v1"]
         VLT[("Vault de Obsidian<br/>VAULT_DIR")]
-        VLS[("Vault de datos de salud<br/>VAULT_SALUD_DIR")]
         ING --> VAL
         VAL --> PAR
         PAR --> UNI
@@ -186,7 +186,6 @@ flowchart LR
         DB --> Q
         Q --> PUB
         PUB -->|"escritura atómica"| VLT
-        PUB -->|"ramos con datos de salud"| VLS
         API --> DB
     end
 
@@ -223,13 +222,13 @@ flowchart LR
 
 | Componente | Tecnología | Responsabilidad |
 |---|---|---|
-| **Obsidian** | Obsidian ≥ 1.9 en los puestos, con los plugins principales Bases, Propiedades, Etiquetas, Enlaces entrantes y Grafo | Interfaz de consulta: abre el vault generado, navega por enlaces, busca y filtra por propiedades y etiquetas, y muestra los paneles. |
+| **Obsidian** | Obsidian 1.15 en los puestos, con los plugins principales Bases, Propiedades, Etiquetas, Enlaces entrantes y Grafo | Interfaz de consulta: abre el vault generado, navega por enlaces, busca y filtra por propiedades y etiquetas, y muestra los paneles. |
 | **Ingestor** | Go, `fsnotify` (carpeta local o buzón SFTP), subida por API | Detecta ficheros nuevos en `EIAC_INBOX`. Calcula el SHA-256, registra `fichero_eiac` y mueve el fichero a `procesados/AAAA-MM/` o `rechazados/`. Los ficheros EIAC no entran en el vault. |
 | **Validador XSD** | `libxml2` vía `xmllint` en contenedor (o `lestrrat-go/libxml2`) | Valida contra los XSD oficiales de la versión detectada (atributo de versión / *namespace*). |
 | **Parser / Mapper EIAC** | Go `encoding/xml` en *streaming* (`xml.Decoder.Token`) | Convierte los mensajes EIAC (pólizas, recibos, siniestros, liquidaciones) en entidades de dominio. Un *mapper* por versión implementa la interfaz `eiac.Reader`. |
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
-| **Publicador** | Go, plantillas `text/template`, `gopkg.in/yaml.v3` para las propiedades, `os` (escritura atómica) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
+| **Publicador** | Go, plantillas `text/template` (`internal/render`), `os` (escritura atómica); worker de outbox ([docs/publicador.md](docs/publicador.md)) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
 | **API REST** | Go `net/http` (`chi`), OpenAPI 3 | Consultas de estado de ingesta, subida manual de ficheros, reprocesado y búsqueda de clientes. Uso administrativo e integraciones futuras. |
 | **Observabilidad** | `log/slog` (JSON), Prometheus `/metrics`, Grafana opcional | Métricas de ficheros procesados, errores y latencia de publicación. |
 
@@ -240,7 +239,7 @@ Estructura basada en el *Standard Go Project Layout* con capas hexagonales:
 ```
 correducloud/
 ├── cmd/
-│   └── correducloud/          # main: subcomandos serve | worker | bootstrap-vault | reprocess
+│   └── correducloud/          # main: subcomandos ingest | serve | worker | bootstrap-vault | reprocess
 ├── internal/
 │   ├── domain/                # Entidades y reglas de negocio puras (Cliente, Poliza, Recibo, Siniestro)
 │   ├── app/                   # Casos de uso: IngestFile, UnifyClient, PublishEntity
@@ -250,6 +249,7 @@ correducloud/
 │   │   │   ├── v06/           # Mapper EIAC V06 → dominio
 │   │   │   └── v071/          # Mapper EIAC V07.1 → dominio
 │   │   ├── postgres/          # Implementación Repository (sqlc + pgx)
+│   │   ├── xsd/               # Validador XSD (xmllint)
 │   │   ├── vault/             # Escritura del vault de Obsidian (notas, propiedades, Bases)
 │   │   └── httpapi/           # Handlers REST + middleware auth
 │   ├── render/                # Plantillas de notas Markdown
@@ -284,7 +284,7 @@ flowchart TB
         BE["correducloud<br/>serve + worker"]
         PG[("PostgreSQL 16")]
         SFTP["Buzón SFTP<br/>opcional"]
-        VAULT[("Volumen del vault<br/>/data/vault · /data/vault-salud")]
+        VAULT[("Volumen del vault<br/>/data/vault")]
         CADDY --> BE
         BE --> PG
         BE -->|"escribe notas"| VAULT
@@ -301,7 +301,7 @@ flowchart TB
     VAULT -->|"restic diario"| BCK
 ```
 
-- **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`), con el vault en un volumen propio (`VAULT_DIR`) y el de datos de salud en otro (`VAULT_SALUD_DIR`).
+- **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 - **CI/CD (GitHub Actions):**
   1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL) y un vault en un directorio temporal.
@@ -314,9 +314,9 @@ flowchart TB
 Se tratan **datos personales y, en salud y vida, datos de categoría especial** (RGPD art. 9). Prácticas:
 
 - **Transporte:** TLS 1.2+ en todos los extremos (Caddy) y HSTS.
-- **Vault:** un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Por eso las pólizas de ramos con datos de salud se publican en un **vault separado** (`VAULT_SALUD_DIR`), que solo se distribuye al personal autorizado. El control de acceso real depende del mecanismo de distribución, aún por decidir.
-- **Puestos:** cada equipo con una copia del vault guarda datos personales en local: **cifrado de disco obligatorio** (BitLocker, FileVault, LUKS) y bloqueo de sesión. A cerrar con el DPD.
-- **Back-end → vault:** el proceso escribe solo bajo `VAULT_DIR` y `VAULT_SALUD_DIR`, con un usuario del sistema sin otros permisos.
+- **Vault:** un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Los datos de salud van en el mismo vault, marcados con la propiedad `datos_salud` ([obsidian-vault.md](docs/obsidian-vault.md) 6.2). El control de acceso depende del mecanismo de distribución, que queda fuera de alcance.
+- **Puestos:** cada equipo con una copia del vault guarda datos personales en local. Su cifrado queda fuera del alcance del proyecto ([obsidian-vault.md](docs/obsidian-vault.md) 6.3).
+- **Back-end → vault:** el proceso escribe solo bajo `VAULT_DIR`, con un usuario del sistema sin otros permisos.
 - **API admin:** tokens Bearer con *scopes* (`ingest:write`, `clients:read`), almacenados con hash (argon2id), lista blanca de IPs y *rate limiting*.
 - **Secretos:** solo por variables de entorno o *Docker secrets*, nunca en el repositorio. `gitleaks` se ejecuta en CI.
 - **Cifrado en reposo:** volúmenes cifrados (LUKS) y backups cifrados con restic.
@@ -359,6 +359,7 @@ erDiagram
     CLIENTE |o--o{ DOCUMENTO : posee
     POLIZA |o--o{ DOCUMENTO : adjunta
     SINIESTRO |o--o{ DOCUMENTO : adjunta
+    NOTA_SINIESTRO |o--o{ DOCUMENTO : adjunta
     DOCUMENTO ||--o{ DOCUMENTO_ETIQUETA : etiquetado
     ETIQUETA ||--o{ DOCUMENTO_ETIQUETA : asignada
     COMPANIA |o--o{ FICHERO_EIAC : envia
@@ -411,7 +412,10 @@ erDiagram
         varchar numero_poliza "NOT NULL - UK con compania_id y certificado"
         varchar certificado "NOT NULL default vacio - IdAplicacion de colectivas"
         varchar estado "VIGENTE / ANULADA / SUSPENDIDA / VENCIDA - NOT NULL"
-        date fecha_efecto "NOT NULL"
+        date fecha_efecto "NOT NULL - periodo en curso"
+        date fecha_efecto_inicial "NOT NULL - primer efecto"
+        date fecha_primer_vencimiento "si el primer periodo no es anual"
+        boolean nueva_produccion "generada - primer año hasta la renovación"
         date fecha_vencimiento
         varchar forma_pago "ANUAL / SEMESTRAL / CUATRIMESTRAL / TRIMESTRAL / BIMESTRAL / MENSUAL / UNICA / IRREGULAR"
         numeric prima_total "precision 12.2"
@@ -437,7 +441,7 @@ erDiagram
         uuid id PK
         uuid poliza_id FK "NOT NULL"
         varchar numero_recibo "NOT NULL - UK con poliza_id"
-        varchar tipo "NUEVA_PRODUCCION / CARTERA / SUPLEMENTO / EXTORNO"
+        varchar tipo "11 clases EIAC: NUEVA_PRODUCCION / CARTERA / EXTORNO..."
         varchar estado "PENDIENTE / COBRADO / DEVUELTO / ANULADO - NOT NULL"
         date fecha_efecto "NOT NULL"
         date fecha_vencimiento
@@ -446,6 +450,9 @@ erDiagram
         numeric prima_total "precision 12.2 - NOT NULL"
         numeric comision "precision 12.2"
         uuid fichero_id FK "FICHERO_EIAC.id"
+        boolean liquidado_cia "EIAC LI - NOT NULL"
+        date fecha_liquidacion
+        boolean retenido_cia "EIAC RE - NOT NULL"
     }
     SINIESTRO {
         uuid id PK
@@ -466,16 +473,27 @@ erDiagram
         timestamptz fecha "NOT NULL"
         text texto "NOT NULL"
         varchar origen "EIAC / USUARIO"
+        varchar id_mensaje "IdMensaje V07.1 - UK con siniestro_id"
+        boolean sistema "nota automatica de la compania"
+        varchar ambito "claves_mensajeambito"
+        varchar titulo "claves_mensajetitulo"
+        text titulo_entidad
+        uuid origen_fichero_id FK "FICHERO_EIAC.id"
     }
     DOCUMENTO {
         uuid id PK
         uuid cliente_id FK "nullable"
         uuid poliza_id FK "nullable"
         uuid siniestro_id FK "nullable - al menos una FK informada"
-        varchar tipo "FICHA / CONDICIONADO / RECIBO / PARTE / IDENTIFICACION / OTRO"
+        varchar tipo "FICHA / CONDICIONADO / RECIBO / PARTE / IDENTIFICACION / OTRO / INFORME"
         varchar vault_path UK "ruta en el vault - NOT NULL"
         varchar sha256
         boolean generado "NOT NULL - true si es ficha automatica"
+        bigint nota_siniestro_id FK "mensaje que trae el adjunto"
+        text descripcion
+        varchar clase_eiac "claves_clasedocumento (SIN-03...)"
+        varchar agregado "nota generada de CLIENTE / POLIZA / RECIBO / SINIESTRO / FICHERO"
+        uuid agregado_id "UK con agregado - sin FK"
         timestamptz creado_en "NOT NULL"
     }
     ETIQUETA {
@@ -502,7 +520,7 @@ erDiagram
         varchar nombre_original "NOT NULL"
         char sha256 UK "64 caracteres - NOT NULL"
         varchar version_eiac "V06 / V07.1 - NOT NULL"
-        varchar tipo_mensaje "POLIZA / RECIBO / SINIESTRO / LIQUIDACION / MIXTO"
+        varchar tipo_mensaje "POLIZA / RECIBO / SINIESTRO / LIQUIDACION / MENSAJE / MIXTO"
         uuid compania_id FK "nullable"
         varchar estado "RECIBIDO / VALIDADO / PROCESADO / CON_AVISOS / RECHAZADO - NOT NULL"
         int registros_total
@@ -531,7 +549,7 @@ erDiagram
     }
     OUTBOX {
         bigint id PK
-        varchar agregado "CLIENTE / POLIZA / RECIBO / SINIESTRO - NOT NULL"
+        varchar agregado "CLIENTE / POLIZA / RECIBO / SINIESTRO / FICHERO - NOT NULL"
         uuid agregado_id "NOT NULL - referencia polimorfica sin FK"
         varchar evento "UPSERT / DELETE - NOT NULL"
         int intentos "NOT NULL default 0"
@@ -556,11 +574,11 @@ erDiagram
 
 **MOVIMIENTO_POLIZA**: histórico inmutable de cada operación EIAC sobre una póliza (nueva producción, suplemento, anulación, cartera). `datos_origen` (JSONB) guarda el fragmento normalizado para auditoría. FK a `FICHERO_EIAC`.
 
-**RECIBO**: recibos de prima. `UNIQUE (poliza_id, numero_recibo)`. `estado` (`PENDIENTE`, `COBRADO`, `DEVUELTO`, `ANULADO`) alimenta el panel "Recibos pendientes". Incluye importes desglosados y comisión. `CHECK (prima_total >= 0 OR tipo = 'EXTORNO')`.
+**RECIBO**: recibos de prima. `UNIQUE (poliza_id, numero_recibo)`. `estado` (`PENDIENTE`, `COBRADO`, `DEVUELTO`, `ANULADO`) alimenta el panel "Recibos pendientes". Incluye importes desglosados y comisión. `CHECK (prima_total >= 0 OR tipo = 'EXTORNO')`. `tipo` es la clase de recibo EIAC (11 valores). `liquidado_cia` y `fecha_liquidacion` registran la liquidación con la compañía (situación EIAC `LI`, que es COBRADO para el cliente) y `retenido_cia` la retención o incidencia en la compañía (situación `RE`).
 
-**SINIESTRO**: siniestro de una póliza. `UNIQUE (poliza_id, numero_siniestro)`. Lleva el estado de tramitación, las fechas y los importes de reserva y pago. 1:N con `NOTA_SINIESTRO`, que recoge las notas de tramitación (mensajes V07.1) o las añadidas por usuarios.
+**SINIESTRO**: siniestro de una póliza. `UNIQUE (poliza_id, numero_siniestro)`. Lleva el estado de tramitación, las fechas y los importes de reserva y pago. La ingesta EIAC asigna ABIERTO (situaciones `AP` y `RA`), CERRADO (`CE`) o RECHAZADO (`RC`); EN_TRAMITE queda para la gestión manual. 1:N con `NOTA_SINIESTRO`, que recoge las notas de tramitación (mensajes V07.1) o las añadidas por usuarios.
 
-**DOCUMENTO**: índice de los ficheros del vault vinculados a cliente, póliza o siniestro (al menos uno no nulo: `CHECK (num_nonnulls(cliente_id, poliza_id, siniestro_id) >= 1)`). `vault_path` es la ruta del fichero relativa a la raíz del vault y su clave única; si se renombra una carpeta, `MoverDocumentosCarpeta` actualiza las rutas. `generado` distingue las notas automáticas, que se regeneran, de los documentos subidos por usuarios, que nunca se sobrescriben. `sha256` es el del último contenido escrito: si el fichero en disco no coincide, un usuario lo ha editado.
+**DOCUMENTO**: índice de los ficheros del vault vinculados a cliente, póliza, siniestro o a un agregado publicado (al menos uno no nulo: `CHECK (num_nonnulls(cliente_id, poliza_id, siniestro_id, agregado_id) >= 1)`). `agregado` y `agregado_id` señalan la nota que el publicador genera para cada cliente, póliza, recibo, siniestro o informe de ingesta (como mucho una por agregado). `vault_path` es la ruta del fichero relativa a la raíz del vault y su clave única; si se renombra una carpeta, `MoverDocumentosCarpeta` actualiza las rutas. `generado` distingue las notas automáticas, que se regeneran, de los documentos subidos por usuarios, que nunca se sobrescriben. `sha256` es el del último contenido escrito: si el fichero en disco no coincide, un usuario lo ha editado.
 
 **ETIQUETA / DOCUMENTO_ETIQUETA**: catálogo de etiquetas de Obsidian (anidadas con `/`, sin espacios ni `:`) y su asignación N:M a documentos, organizadas por `categoria`. Es el espejo de la propiedad `tags` de cada nota.
 
@@ -570,7 +588,7 @@ erDiagram
 
 **AUDITORIA**: registro de cada alta, cambio o baja en las tablas de clientes, contactos, comunicaciones, pólizas, intervinientes, recibos, siniestros, notas y documentos, con autor y fecha (RGPD). Lo rellena un trigger; en las actualizaciones solo guarda los campos que cambian y una reingesta sin cambios no deja rastro. Sin FK, para conservar el histórico; `cliente_id` permite exportar o suprimir el rastro de un cliente.
 
-**OUTBOX**: cola transaccional de publicación hacia el vault. El *worker* la consume con `SELECT … FOR UPDATE SKIP LOCKED` y reintenta con *backoff* exponencial (`intentos`, `ultimo_error`).
+**OUTBOX**: cola transaccional de publicación hacia el vault. El *worker* reserva lotes con `FOR UPDATE SKIP LOCKED` durante un plazo y reintenta con *backoff* exponencial (`intentos`, `ultimo_error`). `FICHERO` publica el informe de ingesta de un fichero EIAC ([docs/publicador.md](docs/publicador.md)).
 
 ---
 
@@ -851,6 +869,8 @@ Escenario: Póliza anulada
 | Estimación | 5 SP |
 | Prioridad | Alta |
 
+*Estado:* implementado (PENDIENTES 3.7). Las plantillas están en `internal/render/plantillas/`, el puerto es `ports.VaultNotas` y el caso de uso `app.Publicador`; ver [docs/publicador.md](docs/publicador.md).
+
 *Descripción:* dado que la interfaz es Obsidian, el "front-end" consiste en generar y mantener lo que el usuario ve: la estructura de carpetas del vault, la ficha del cliente con sus propiedades y etiquetas, y los enlaces a sus pólizas ([ADR 0002](docs/adr/0002-vault-obsidian.md), [diseño del vault](docs/obsidian-vault.md)).
 
 *Tareas:*
@@ -865,7 +885,7 @@ Escenario: Póliza anulada
    - `Rename(oldDir, newDir)`: renombra la carpeta y llama a `MoverDocumentosCarpeta`.
 3. Saneamiento de nombres: quitar `/ \ : * ? " < > | # ^ [ ]`, rechazar `..`, limitar a 120 caracteres por segmento y comprobar que la ruta final queda dentro de `VAULT_DIR`.
 4. Si cambia el nombre del cliente, renombrar su carpeta y su nota y regenerar las notas que la enlazan (pólizas, recibos y siniestros del cliente).
-5. Pólizas de ramos con `datos_salud`: se escriben en `VAULT_SALUD_DIR`.
+5. Pólizas de ramos con `datos_salud`: en el mismo vault, con la propiedad `datos_salud: true`.
 6. Caso de uso `app.PublishCliente` invocado por el *worker* de outbox.
 
 *Criterios de aceptación:*
