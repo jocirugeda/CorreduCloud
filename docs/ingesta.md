@@ -1,6 +1,6 @@
 # Ingesta de ficheros EIAC
 
-Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault (3.7) aún no está implementada.
+Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault la hace después el publicador ([publicador.md](publicador.md)).
 
 ## Uso
 
@@ -36,6 +36,15 @@ EIAC_INBOX/
 - Solo los `.xml` se procesan como EIAC. Los demás son **posibles adjuntos** de mensajes de siniestro: esperan en la raíz hasta que un XML los usa (entonces se archivan con él en `procesados/AAAA-MM/`) o hasta que pasan 7 días sin que ninguno lo haga (entonces van a `rechazados/`). Los adjuntos deben llegar **antes** que su XML (o en la misma subida, dejando el XML para el final): si el XML se procesa primero, el adjunto queda como `ADJUNTO_NO_ENCONTRADO`.
 - Al mover un fichero no se pisa otro con el mismo nombre: se añade ` (1)`, ` (2)`…
 - Si falla la infraestructura (base de datos, disco, `xmllint`), el fichero se queda en el buzón y se reintenta en la siguiente pasada.
+
+## Origen: captura desde CIMA (planificado)
+
+Los ficheros se descargarán del WS de descarga de CIMA con un captador (`correducloud capture`, README 1.1 e historias de usuario 4 a 7, PENDIENTES 3.12), aún sin implementar porque los contratos del servicio solo se obtienen en homologación. El captador no toca la base de datos ni el vault: su único contrato con la ingesta es el buzón.
+
+- Escribe cada fichero como `.tmp`, hace `fsync` y lo renombra dentro de `EIAC_INBOX`. El buzón ignora los `.tmp` y los ficheros de menos de 10 segundos, así que nunca lee uno a medio escribir.
+- Los adjuntos de un mensaje V07.1 se dejan **antes** que su XML.
+- Solo acusa en CIMA (`DESCARGADO`) lo que ya está en disco. Si el acuse falla y CIMA vuelve a ofrecer el fichero, la nueva copia llega al buzón y la ingesta la trata como **duplicado** por SHA-256, sin tocar datos.
+- Para la trazabilidad, el captador registra `id_fichero` y SHA-256 de cada descarga, y el informe de ingesta mostrará el origen.
 
 ## Caso de uso `IngestFile` (`internal/app/ingesta.go`)
 
