@@ -41,10 +41,10 @@ EIAC_INBOX/
 
 Los ficheros se descargarán del WS de descarga de CIMA con un captador (`correducloud capture`, README 1.1 e historias de usuario 4 a 7, PENDIENTES 3.12), aún sin implementar porque los contratos del servicio solo se obtienen en homologación. El captador no toca la base de datos ni el vault: su único contrato con la ingesta es el buzón.
 
-- Escribe cada fichero como `.tmp`, hace `fsync` y lo renombra dentro de `EIAC_INBOX`. El buzón ignora los `.tmp` y los ficheros de menos de 10 segundos, así que nunca lee uno a medio escribir.
-- Los adjuntos de un mensaje V07.1 se dejan **antes** que su XML.
-- Solo acusa en CIMA (`DESCARGADO`) lo que ya está en disco. Si el acuse falla y CIMA vuelve a ofrecer el fichero, la nueva copia llega al buzón y la ingesta la trata como **duplicado** por SHA-256, sin tocar datos.
-- Para la trazabilidad, el captador registra `id_fichero` y SHA-256 de cada descarga, y el informe de ingesta mostrará el origen.
+- Descomprime el lote y escribe cada fichero como temporal oculto propio (`.cima-<id_fichero>-<nombre>.tmp`, que el buzón ignora). Después hace `fsync`, lo renombra a su nombre definitivo con `os.Chtimes` a la hora actual y hace `fsync` del directorio. Lo que protege de leer un fichero a medio escribir es el renombrado, no la espera de 10 s: el renombrado conserva la fecha del temporal y, sin `Chtimes`, el fichero pasaría el filtro al instante.
+- Los adjuntos de un mensaje V07.1 se dejan **antes** que su XML, y el XML es el último fichero del lote. Los adjuntos conservan el nombre exacto que cita el XML: si ya hay un fichero con ese nombre en el buzón, el lote se aplaza en vez de renombrarlo.
+- Solo acusa en CIMA (`DESCARGADO`) cuando todo el lote está en disco. Si el acuse falla y CIMA vuelve a ofrecer el fichero, el captador lo reconoce por su `id_fichero` y su SHA-256 y no lo reescribe. Si aun así llega al buzón, la ingesta lo trata como **duplicado** por SHA-256: no toca datos y el buzón lo archiva en `rechazados/`.
+- Para la trazabilidad, el captador registra el `id_fichero` y el SHA-256 de cada fichero extraído (relación 1:N con `fichero_eiac`), y el informe de ingesta mostrará el origen.
 
 ## Caso de uso `IngestFile` (`internal/app/ingesta.go`)
 
