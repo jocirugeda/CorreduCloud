@@ -62,13 +62,57 @@ https://github.com/jocirugeda/CorreduCloud
 | Tramitador de siniestros | Ve todos los siniestros abiertos y su documentación en un único expediente. |
 | Comercial | Ficha 360º del cliente para detectar oportunidades de venta cruzada. |
 
+**Captura de ficheros desde CIMA.** Los ficheros EIAC no se piden a cada aseguradora. CIMA, la plataforma de TIREA, hace de *hub*: cada compañía deja en ella los ficheros del mediador y este los recoge con un único **Web Service de descarga**, por HTTPS con certificado digital o credenciales de entidad. CorreduCloud incorpora un **captador** que consulta ese servicio periódicamente (*polling*) y deja los ficheros en el buzón de entrada (`EIAC_INBOX`), del que los toma la ingesta. El ciclo tiene tres fases ([guía de integración con CIMA](xsd/integraci_n_y_polling_de_ficheros_en_cima.md)):
+
+1. **Consulta de pendientes.** El captador pide la lista de ficheros en estado `PENDIENTE`/`DISPONIBLE`, filtrada por la clave DGSFP del mediador y, si se quiere, por compañía o tipo de movimiento (pólizas, recibos, siniestros, liquidaciones). CIMA devuelve un manifiesto con un `id_fichero` por fichero, la compañía de origen, la versión EIAC, la fecha de puesta a disposición y el tamaño.
+2. **Descarga.** Por cada `id_fichero`, el captador descarga el contenido (`.zip`, Base64/MTOM en la respuesta o URL temporal firmada, según la versión del servicio). Si llega comprimido, lo descomprime (solo entradas que sean un fichero simple, con límites de tamaño y número). Cada fichero se escribe como temporal oculto (`.cima-<id_fichero>-<nombre>.tmp`), se hace `fsync`, se renombra dentro de `EIAC_INBOX` actualizando su fecha de modificación (`os.Chtimes`) y se hace `fsync` del directorio. El orden es primero los adjuntos y **el XML de cada mensaje el último**. La ingesta no puede leer un fichero a medio escribir porque solo ve el nombre definitivo tras el renombrado. La espera de 10 s del buzón cuenta desde ese momento gracias a `Chtimes`: sin él, el renombrado conservaría la fecha del temporal.
+3. **Acuse.** Solo cuando **todos** los ficheros del `id_fichero` están renombrados y el directorio sincronizado (`fsync`) se confirma la recepción con su `id_fichero`. CIMA lo marca como `DESCARGADO` y no lo vuelve a ofrecer en el siguiente ciclo. Si un fichero falla después en la ingesta, CIMA ofrece un flujo de consulta y notificación de "ficheros no procesados".
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CAP as Captador CIMA<br/>(correducloud capture)
+    participant CIMA as WS de descarga CIMA<br/>(TIREA)
+    participant FS as EIAC_INBOX<br/>(disco local)
+    participant BUZ as Buzón + ingesta
+    loop cada intervalo
+        CAP->>CIMA: Consulta de pendientes (clave DGSFP, filtros)
+        CIMA-->>CAP: Manifiesto: id_fichero, compañía, versión, fecha, tamaño
+        loop por cada id_fichero
+            CAP->>CIMA: Descarga(id_fichero)
+            CIMA-->>CAP: Contenido EIAC (.zip / Base64)
+            CAP->>CAP: Descomprime (sin rutas, con límites)
+            CAP->>FS: Escribe .cima-ID-NOMBRE.tmp + fsync
+            CAP->>FS: Renombra (adjuntos primero, XML el último) + Chtimes + fsync del directorio
+            CAP->>CIMA: Acuse(id_fichero) → DESCARGADO
+        end
+    end
+    BUZ->>FS: Sondea la raíz e ignora .tmp y ficheros recientes
+```
+
+CIMA ofrece tres familias de servicios. El MVP solo usa la primera:
+
+| Familia de API / servicio | Modalidad | Propósito | En CorreduCloud |
+|---|---|---|---|
+| **WS de descarga de ficheros EIAC** | Asíncrono (*batch* / *polling*) | Intercambio masivo de movimientos de cartera: pólizas, suplementos, recibos, liquidaciones y siniestros | **Sí**: captador CIMA |
+| API de bidireccionalidad de recibos | Asíncrono / síncrono | Devolver a la compañía estados de cobro, devoluciones o liquidaciones de recibos | Fuera de alcance |
+| API de Póliza Digital (CIMA Conectividad) | Síncrono (tiempo real) | Tarificación, emisión, consulta puntual de póliza o siniestro y firma electrónica | Fuera de alcance |
+
+**Requisitos previos.** Los contratos técnicos (WSDL/XSD u OpenAPI, URLs de entorno, códigos de retorno y certificados) no son públicos. Para obtenerlos, la correduría:
+
+1. Tramita la adhesión en [cimaseg.es](https://cimaseg.es/) en la modalidad **"Corredor con software propio"** (o la de su proveedor de software).
+2. Recibe de TIREA las credenciales del repositorio documental de **`homologacioncima.tirea.es`**, de donde descarga los contratos del servicio de descarga, el manual de códigos de retorno y gestión de ficheros no procesados, y los certificados del entorno de preproducción (homologación).
+3. Registra en el portal de CIMA sus claves de acceso de cada aseguradora, para que TIREA recoja y encole sus ficheros en el buzón del mediador.
+
+Hasta disponer de esos contratos, el captador está diseñado pero no implementado (historias de usuario 4 a 7): los ficheros se dejan en `EIAC_INBOX` a mano o por SFTP, y el resto de la cadena funciona igual.
+
 **Diferencial.** No se construye un ERP de correduría desde cero (como los productos comerciales tipo SoftQS). Se reutiliza Obsidian como interfaz de consulta, y se aporta el valor en la **capa de integración EIAC y unificación de datos**. Los datos quedan bajo control de la correduría en ficheros Markdown estándar, sin dependencia de un proveedor (soberanía del dato y RGPD).
 
 ### **1.2. Características y funcionalidades principales:**
 
 | # | Funcionalidad | Descripción |
 |---|---|---|
-| F1 | **Ingesta de ficheros EIAC** | Recepción de ficheros XML EIAC (versiones **V06** y **V07.1**, que conviven desde el 16/11/2026) desde una carpeta de entrada local, un buzón SFTP o una subida por API. Validación contra los XSD oficiales, control de duplicados por hash e idempotencia. |
+| F1 | **Ingesta de ficheros EIAC** | Recepción de ficheros XML EIAC (versiones **V06** y **V07.1**, que conviven desde el 16/11/2026) por **captura automática del WS de descarga de CIMA** (*polling* con acuse), por una carpeta de entrada local o buzón SFTP, o por subida por API. Todos los canales dejan el fichero en el mismo buzón (`EIAC_INBOX`). Validación contra los XSD oficiales, control de duplicados por hash e idempotencia. |
 | F2 | **Repositorio unificado** | Normalización a un modelo común: compañías, clientes, pólizas, intervinientes (tomador, asegurado, beneficiario), recibos, siniestros y liquidaciones. Histórico de movimientos (nueva producción, suplemento, anulación, cartera). |
 | F3 | **Deduplicación de clientes** | Identificación del cliente por documento (NIF/NIE/CIF normalizado), con fusión asistida cuando hay coincidencias dudosas (nombre + fecha de nacimiento + dirección). |
 | F4 | **Publicación en un vault de Obsidian** | Árbol de carpetas por cliente (`Clientes/{NIF} - {Nombre}/Pólizas/{Compañía}-{Nº póliza} ({ramo})/…`) con una nota Markdown por entidad, generada y actualizada automáticamente, enlazada con wikilinks. |
@@ -81,7 +125,7 @@ https://github.com/jocirugeda/CorreduCloud
 | F11 | **Panel de ingesta** | Estado de cada fichero procesado (OK, con avisos, rechazado), errores de validación y reintentos. |
 | F12 | **Auditoría** | Trazabilidad de qué fichero EIAC originó cada dato, con fecha y versión. |
 
-**Fuera de alcance del MVP:** emisión de pólizas hacia la compañía (flujo bidireccional EIAC), contabilidad, liquidación de comisiones a colaboradores y tarificación multicompañía.
+**Fuera de alcance del MVP:** emisión de pólizas hacia la compañía (flujo bidireccional EIAC), las APIs de CIMA de **bidireccionalidad de recibos** y de **Póliza Digital** (CIMA Conectividad), contabilidad, liquidación de comisiones a colaboradores y tarificación multicompañía.
 
 ### **1.3. Diseño y experiencia de usuario:**
 
@@ -164,13 +208,15 @@ API: `http://localhost:8081/api/v1`.
 flowchart LR
     subgraph EXT["Fuentes externas"]
         CIA[("Aseguradoras")]
-        CIMA["Plataforma CIMA / EIAC"]
+        CIMA["Plataforma CIMA (TIREA)<br/>WS de descarga EIAC"]
         CIA -->|"XML EIAC"| CIMA
     end
 
     subgraph SRV["Servidor · Back-end de integración (Go)"]
         direction TB
-        ING["Ingestor<br/>carpeta local / SFTP / API"]
+        CAP["Captador CIMA<br/>polling · descarga · acuse<br/>(planificado)"]
+        INB[("EIAC_INBOX<br/>buzón de entrada")]
+        ING["Buzón / Ingestor<br/>sondeo de EIAC_INBOX"]
         VAL["Validador XSD<br/>V06 · V07.1"]
         PAR["Parser + Mapper<br/>EIAC → dominio"]
         UNI["Servicio de unificación<br/>deduplicación de clientes"]
@@ -179,6 +225,8 @@ flowchart LR
         PUB["Publicador<br/>notas Markdown · propiedades · Bases"]
         API["API REST admin<br/>/api/v1"]
         VLT[("Vault de Obsidian<br/>VAULT_DIR")]
+        CAP -->|".tmp + fsync + renombrado"| INB
+        INB --> ING
         ING --> VAL
         VAL --> PAR
         PAR --> UNI
@@ -192,10 +240,43 @@ flowchart LR
     OBS["Obsidian<br/>puestos de la correduría"]
     ADM["Administrador"]
 
-    CIMA -->|"descarga / buzón SFTP"| ING
+    CIMA -->|"1 pendientes · 2 descarga<br/>HTTPS + certificado"| CAP
+    CAP -->|"3 acuse DESCARGADO"| CIMA
+    CIMA -.->|"alternativa: buzón SFTP / copia manual"| INB
+    ADM -->|"subida por API"| API
+    API -.->|"deja el fichero (planificado, 3.9)"| INB
     VLT -.->|"distribución fuera de alcance"| OBS
-    VLS -.->|"solo personal autorizado"| OBS
     ADM -->|"HTTPS + token"| API
+```
+
+**Flujo completo de un fichero EIAC.** Del *polling* a CIMA a la nota en el vault, con los módulos de código que intervienen:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CIMA as CIMA (WS de descarga)
+    participant CAP as app.Captador<br/>(planificado)
+    participant INB as EIAC_INBOX
+    participant BUZ as app.Buzon<br/>(buzon.go)
+    participant ING as app.Ingesta.IngestFile<br/>(ingesta.go)
+    participant DB as PostgreSQL<br/>(adapters/postgres)
+    participant PUB as app.Publicador<br/>(publicador.go)
+    participant VLT as Vault de Obsidian
+
+    CAP->>CIMA: Consulta de pendientes
+    CIMA-->>CAP: Manifiesto (id_fichero…)
+    CAP->>CIMA: Descarga(id_fichero)
+    CAP->>INB: descomprime → .tmp → fsync → renombrado (XML el último) → fsync dir
+    CAP->>CIMA: Acuse(id_fichero)
+    BUZ->>INB: ReadDir cada intervalo (ingest -vigilar)
+    BUZ->>ING: fichero listo (≥ 10 s, no .tmp)
+    ING->>ING: SHA-256 y cabecera (eiac.DetectHeader)
+    ING->>DB: fichero_eiac (¿duplicado por SHA-256?)
+    ING->>ING: Validación XSD (adapters/xsd) y lector por versión (eiac/v06, eiac/v071)
+    ING->>DB: Una transacción: clientes, pólizas, recibos, siniestros, mensajes + outbox
+    BUZ->>INB: mueve a procesados/AAAA-MM/ o rechazados/
+    PUB->>DB: ReservarOutbox (worker)
+    PUB->>VLT: Notas de cliente, póliza, recibo, siniestro e informe _EIAC/Informes/
 ```
 
 **Patrón.** El back-end sigue una **arquitectura hexagonal** (puertos y adaptadores) con un *pipeline* de ingesta por etapas y el **patrón outbox** para publicar en el vault:
@@ -223,7 +304,8 @@ flowchart LR
 | Componente | Tecnología | Responsabilidad |
 |---|---|---|
 | **Obsidian** | Obsidian 1.15 en los puestos, con los plugins principales Bases, Propiedades, Etiquetas, Enlaces entrantes y Grafo | Interfaz de consulta: abre el vault generado, navega por enlaces, busca y filtra por propiedades y etiquetas, y muestra los paneles. |
-| **Ingestor** | Go, `fsnotify` (carpeta local o buzón SFTP), subida por API | Detecta ficheros nuevos en `EIAC_INBOX`. Calcula el SHA-256, registra `fichero_eiac` y mueve el fichero a `procesados/AAAA-MM/` o `rechazados/`. Los ficheros EIAC no entran en el vault. |
+| **Captador CIMA** *(planificado, HU 4–7)* | Go, cliente HTTPS del WS de descarga de CIMA (SOAP o REST según el contrato de homologación) con certificado digital; `archive/zip` con límites | Ciclo de *polling*: consulta de pendientes, descarga por `id_fichero`, escritura en `EIAC_INBOX` (temporal oculto propio + `fsync` + renombrado con `Chtimes` + `fsync` del directorio, adjuntos antes que su XML) y acuse `DESCARGADO` del lote completo. Un único captador por buzón (bloqueo de fichero). Puerto `ports.CIMAClient` (`ListarPendientes`, `Descargar`, `Acusar`), caso de uso `app.Captador`, adaptador `internal/adapters/cima` y subcomando `correducloud capture`. Registra cada descarga (`id_fichero`, compañía, fecha de puesta a disposición) y el SHA-256 de **cada fichero extraído** (un `id_fichero` puede traer varios XML y adjuntos) para trazarlos con `fichero_eiac`. |
+| **Buzón / Ingestor** | Go, sondeo del directorio (`app.Buzon`: `os.ReadDir` cada intervalo con `ingest -vigilar`); caso de uso `app.Ingesta.IngestFile` | Recorre la raíz de `EIAC_INBOX`, a la que llegan los ficheros por cualquier canal (captador, SFTP, copia manual o API). Ignora los ficheros ocultos, `.tmp`, `.part` y `~` y los modificados en los últimos 10 s. Calcula el SHA-256 (un duplicado no toca datos y se archiva en `rechazados/`), registra `fichero_eiac`, valida, lee y guarda, y mueve el fichero a `procesados/AAAA-MM/` o `rechazados/`. Los adjuntos V07.1 esperan en el buzón a su XML. Los ficheros EIAC no entran en el vault. Ver [docs/ingesta.md](docs/ingesta.md). |
 | **Validador XSD** | `libxml2` vía `xmllint` en contenedor (o `lestrrat-go/libxml2`) | Valida contra los XSD oficiales de la versión detectada (atributo de versión / *namespace*). |
 | **Parser / Mapper EIAC** | Go `encoding/xml` en *streaming* (`xml.Decoder.Token`) | Convierte los mensajes EIAC (pólizas, recibos, siniestros, liquidaciones) en entidades de dominio. Un *mapper* por versión implementa la interfaz `eiac.Reader`. |
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
@@ -239,27 +321,29 @@ Estructura basada en el *Standard Go Project Layout* con capas hexagonales:
 ```
 correducloud/
 ├── cmd/
-│   └── correducloud/          # main: subcomandos ingest | serve | worker | bootstrap-vault | reprocess
+│   └── correducloud/          # main: subcomandos ingest | worker | bootstrap-vault | serve | reprocess (| capture, planificado)
 ├── internal/
 │   ├── domain/                # Entidades y reglas de negocio puras (Cliente, Poliza, Recibo, Siniestro)
-│   ├── app/                   # Casos de uso: IngestFile, UnifyClient, PublishEntity
-│   ├── ports/                 # Interfaces: Repository, VaultStore, EIACReader
+│   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador
+│   │                          #   (+ Captador CIMA, planificado)
+│   ├── ports/                 # Interfaces: Repository, EIACReader, XSDValidator, PublicacionRepo, VaultNotas
+│   │                          #   (+ CIMAClient, planificado)
 │   ├── adapters/
 │   │   ├── eiac/
 │   │   │   ├── v06/           # Mapper EIAC V06 → dominio
 │   │   │   └── v071/          # Mapper EIAC V07.1 → dominio
+│   │   ├── cima/              # Cliente del WS de descarga de CIMA (planificado)
 │   │   ├── postgres/          # Implementación Repository (sqlc + pgx)
 │   │   ├── xsd/               # Validador XSD (xmllint)
 │   │   ├── vault/             # Escritura del vault de Obsidian (notas, propiedades, Bases)
 │   │   └── httpapi/           # Handlers REST + middleware auth
-│   ├── render/                # Plantillas de notas Markdown
+│   ├── render/                # Nombres, etiquetas y plantillas de notas (plantillas/) y paneles Bases (estaticos/)
 │   └── platform/              # config, logging, métricas
 ├── db/
 │   ├── migrations/            # golang-migrate (*.up.sql / *.down.sql)
 │   ├── queries/               # SQL para sqlc
 │   └── seed/                  # compañías, ramos, etiquetas
 ├── api/openapi.yaml           # Contrato API
-├── templates/                 # *.md.tmpl de notas y *.base de paneles
 ├── testdata/eiac/             # Ficheros EIAC sintéticos (anonimizados)
 ├── deploy/                    # docker-compose dev/prod, Caddyfile, scripts de backup
 ├── docs/                      # ADRs y diagramas
@@ -283,25 +367,30 @@ flowchart TB
         CADDY["Caddy<br/>TLS"]
         BE["correducloud<br/>serve + worker"]
         PG[("PostgreSQL 16")]
-        SFTP["Buzón SFTP<br/>opcional"]
+        CAPT["correducloud capture<br/>captador CIMA (planificado)"]
+        INBOX[("Volumen EIAC_INBOX<br/>/data/inbox")]
+        SFTP["Buzón SFTP<br/>alternativa"]
         VAULT[("Volumen del vault<br/>/data/vault")]
         CADDY --> BE
         BE --> PG
         BE -->|"escribe notas"| VAULT
-        SFTP --> BE
+        CAPT -->|".tmp + renombrado"| INBOX
+        SFTP --> INBOX
+        INBOX -->|"ingest -vigilar"| BE
     end
 
     PUESTOS["Puestos con Obsidian"]
     BCK[("Backup externo S3<br/>restic cifrado")]
 
     ADMIN -->|"HTTPS 443 + lista blanca IP"| CADDY
-    CIMA -.->|"ficheros EIAC"| SFTP
+    CAPT -->|"HTTPS saliente + certificado<br/>pendientes · descarga · acuse"| CIMA
+    CIMA -.->|"ficheros EIAC (alternativa)"| SFTP
     VAULT -.->|"distribución fuera de alcance"| PUESTOS
     PG -->|"pg_dump + restic"| BCK
     VAULT -->|"restic diario"| BCK
 ```
 
-- **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
+- **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`; el captador CIMA se añadirá como servicio `capture` que comparte con `backend` el volumen `EIAC_INBOX`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 - **CI/CD (GitHub Actions):**
   1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL) y un vault en un directorio temporal.
@@ -321,6 +410,7 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 - **Secretos:** solo por variables de entorno o *Docker secrets*, nunca en el repositorio. `gitleaks` se ejecuta en CI.
 - **Cifrado en reposo:** volúmenes cifrados (LUKS) y backups cifrados con restic.
 - **Entrada no confiable:** el XML EIAC se procesa con `encoding/xml` (no resuelve entidades externas, lo que evita XXE), con tamaño máximo de fichero y validación XSD previa. Los nombres de carpeta y de nota se sanean para impedir *path traversal* (`../`) y caracteres que rompan los wikilinks, y toda ruta se comprueba dentro del vault antes de escribir.
+- **Conexión con CIMA (captador):** solo tráfico saliente HTTPS hacia los *hosts* de CIMA del entorno configurado (homologación o producción). El certificado digital y las credenciales de entidad se montan como *Docker secrets*, nunca van en el log ni en la URL, y su caducidad se vigila (alerta antes de que venza). La URL temporal firmada de descarga es un secreto de portador: se enmascara en logs y errores igual que las credenciales. Un 401/403 no se reintenta en bucle (riesgo de bloqueo de la cuenta) y la falta de credenciales impide arrancar el captador. Los `.zip` se descomprimen con defensas. Un lote con alguna entrada inválida se rechaza entero, **sin acuse**, y genera una alerta. Son entradas inválidas: rutas, `..`, enlaces simbólicos, nombres vacíos o repetidos, o extensiones fuera de la lista admitida (`.xml` y los tipos de adjunto previstos). También se limitan el número de entradas y el tamaño total descomprimido (*zip bomb*), además de `EIAC_MAX_MB` por fichero.
 - **SQL:** solo consultas parametrizadas (`sqlc`/`pgx`).
 - **Auditoría y RGPD:** tabla `auditoria` con autor y fecha de cada cambio. Registro de actividades de tratamiento. Se puede exportar y suprimir los datos de un cliente (derechos ARSOPOL).
 - **Dependencias:** `govulncheck` y Dependabot en CI. Imágenes *distroless* sin shell.
@@ -818,6 +908,137 @@ Escenario: Póliza anulada
   Entonces deja de aparecer en el panel "Vencimientos"
 ```
 *Prioridad:* Should · *Estimación:* 5 SP.
+
+**Historia de Usuario 4: Captura automática de ficheros EIAC desde CIMA**
+
+> **Como** administrador de la correduría,
+> **quiero** que el sistema recoja solo los ficheros EIAC que las compañías dejan en CIMA,
+> **para** no tener que descargarlos a mano del portal y que la cartera se actualice cada día sin intervención.
+
+*Criterios de aceptación:*
+```gherkin
+Escenario: Fichero pendiente en CIMA
+  Dado que CIMA tiene pendiente para nuestra clave DGSFP el fichero "id_fichero" 81234 de MAPFRE (EIAC V06, pólizas)
+  Cuando se ejecuta un ciclo del captador (correducloud capture)
+  Entonces el fichero aparece en EIAC_INBOX con extensión .xml, completo
+  Y después se envía a CIMA el acuse del id_fichero 81234
+  Y en el siguiente ciclo CIMA ya no lo ofrece
+
+Escenario: Sin ficheros pendientes
+  Dado que CIMA no tiene ficheros pendientes
+  Cuando se ejecuta un ciclo del captador
+  Entonces no se escribe nada en EIAC_INBOX ni se envía ningún acuse
+
+Escenario: Filtros de la consulta
+  Dado el captador configurado con la compañía C0058 y los tipos de movimiento "recibos" y "siniestros"
+  Cuando consulta los pendientes
+  Entonces solo descarga los ficheros de MAPFRE de recibos y siniestros
+
+Escenario: Lote comprimido con mensajes y adjuntos
+  Dado un .zip con un mensaje V07.1 de siniestro y su adjunto "parte_amistoso.pdf"
+  Cuando el captador lo descarga
+  Entonces deja en EIAC_INBOX primero el adjunto y después el XML
+  Y la ingesta enlaza el adjunto en la nota del siniestro (no aparece ADJUNTO_NO_ENCONTRADO)
+```
+*Notas:* el captador solo escribe en `EIAC_INBOX` y no conoce la base de datos ni el vault. El intervalo es configurable (`capture -intervalo`, por defecto 15 min) y existe `-una-vez` para lanzarlo desde *cron*. *Prioridad:* Must · *Estimación:* 8 SP · *Dependencias:* adhesión a CIMA y contratos del WS de descarga de `homologacioncima.tirea.es`, buzón (`app.Buzon`).
+
+**Historia de Usuario 5: Descarga fiable, sin pérdidas ni duplicados**
+
+> **Como** administrador de la correduría,
+> **quiero** que un corte de red, una caída de CIMA o un reinicio del servidor no hagan perder ni duplicar ficheros,
+> **para** confiar en que la información del repositorio está completa.
+
+*Criterios de aceptación:*
+```gherkin
+Escenario: Descarga interrumpida
+  Dado una descarga que se corta a mitad
+  Entonces en EIAC_INBOX solo queda un temporal oculto ".cima-<id_fichero>-….tmp", que el buzón ignora
+  Y no se envía el acuse, de modo que CIMA vuelve a ofrecer el fichero en el siguiente ciclo
+  Y el captador borra sus propios temporales de más de 1 hora, nunca los .tmp de otros canales (SFTP)
+
+Escenario: Falla el acuse
+  Dado un fichero ya escrito en EIAC_INBOX cuyo acuse devuelve error
+  Cuando en el siguiente ciclo CIMA lo vuelve a ofrecer y el captador lo descarga otra vez
+  Entonces el captador ve que ese id_fichero ya está registrado con los mismos SHA-256, no lo vuelve a escribir en el buzón y envía el acuse
+  Y si aun así llega al buzón, la ingesta lo detecta como duplicado por SHA-256, no modifica ningún dato y lo archiva en "rechazados/" (comportamiento actual del buzón)
+
+Escenario: CIMA no disponible o credenciales rechazadas
+  Dado que el WS de CIMA responde con error 5xx, un timeout, un 401 o un certificado caducado
+  Cuando se ejecuta un ciclo del captador
+  Entonces el ciclo termina sin acuses y se registra el error, sin credenciales ni URLs firmadas en el log
+  Y los errores 5xx y los timeouts se reintentan con espera creciente, con tope y variación aleatoria
+  Y un 401/403 o un certificado caducado no se reintenta hasta corregir la configuración, y se emite una alerta
+  Y la ingesta y el publicador siguen funcionando con los ficheros ya recibidos
+
+Escenario: Adjunto con un nombre que ya está en el buzón
+  Dado un lote cuyo adjunto "parte_amistoso.pdf" coincide con un fichero que ya espera en EIAC_INBOX
+  Entonces el captador no lo renombra, porque el XML lo busca por su nombre exacto
+  Y aplaza ese lote sin acuse hasta que el buzón archive el fichero existente, y avisa si el conflicto persiste
+```
+*Notas:*
+- No se acusa nada que no esté en disco: `fsync` del fichero, renombrado y `fsync` del directorio, para todos los ficheros del lote.
+- Los XML con un nombre ya presente se pueden renombrar con ` (1)`, ` (2)`… (la ingesta los identifica por contenido). Los **adjuntos no**: la ingesta los busca por el nombre exacto que cita el XML (`copiarAdjunto`). Un buzón compartido entre lotes con adjuntos del mismo nombre es un riesgo abierto, que se mitiga aplazando el lote.
+- Un único captador por buzón (bloqueo de fichero); `-una-vez` desde *cron* no debe solaparse.
+
+*Prioridad:* Must · *Estimación:* 5 SP · *Dependencias:* HU 4.
+
+**Historia de Usuario 6: Integración de la captura con la ingesta, el repositorio y el vault**
+
+> **Como** técnico de cartera,
+> **quiero** que lo que llega de CIMA aparezca en Obsidian igual que lo que se deja a mano en el buzón, y saber de qué descarga viene cada dato,
+> **para** trabajar siempre con la misma información y poder reclamar a CIMA o a la compañía un fichero concreto.
+
+*Criterios de aceptación:*
+```gherkin
+Escenario: De CIMA al vault sin pasos manuales
+  Dado un fichero de recibos descargado de CIMA en EIAC_INBOX
+  Cuando pasan el buzón (ingest -vigilar) y el publicador (worker)
+  Entonces el fichero queda en "procesados/AAAA-MM/" y en fichero_eiac con estado PROCESADO o CON_AVISOS
+  Y las notas de los recibos y de su póliza se actualizan en el vault
+  Y se genera el informe "_EIAC/Informes/<fecha> <fichero> (<sha8>).md"
+
+Escenario: Origen CIMA en el informe de ingesta
+  Dado un fichero capturado de CIMA
+  Cuando se publica su informe de ingesta
+  Entonces el informe muestra el origen "CIMA", el id_fichero y la fecha de puesta a disposición
+  Y un fichero dejado a mano en el buzón muestra el origen "buzón"
+
+Escenario: Trazabilidad de un dato
+  Dado una póliza actualizada por un fichero capturado de CIMA
+  Cuando consulto su histórico de movimientos (movimiento_poliza) y la auditoría
+  Entonces puedo llegar al fichero_eiac y de él al id_fichero de CIMA que lo trajo
+```
+*Notas:* el captador registra cada descarga (`id_fichero`) y el SHA-256 de **cada fichero extraído**, no el del `.zip`. La relación es 1:N: un `id_fichero` puede traer varios XML y adjuntos, y cada XML es un `fichero_eiac`. La ingesta enlaza `fichero_eiac` con su descarga por ese SHA-256 sin cambiar su contrato con el buzón (migración y consulta nuevas). Si un `id_fichero` repite el contenido de otro anterior, se registra la nueva descarga contra el mismo `fichero_eiac`. *Prioridad:* Should · *Estimación:* 5 SP · *Dependencias:* HU 4, publicador (CC-21), informe de ingesta.
+
+**Historia de Usuario 7: Seguimiento de las capturas y de los ficheros no procesados**
+
+> **Como** gerente de la correduría,
+> **quiero** ver cuándo fue la última captura de CIMA, qué se descargó y qué ficheros fallaron,
+> **para** detectar a tiempo que una compañía no está enviando datos o que un fichero necesita reclamarse.
+
+*Criterios de aceptación:*
+```gherkin
+Escenario: Estado de las capturas
+  Dado que el captador lleva varios ciclos ejecutándose
+  Cuando abro el panel "Informes de ingesta" en Obsidian
+  Entonces veo los ficheros recibidos por compañía, con su origen, estado e incidencias, los más recientes primero
+  Y las métricas /metrics (cuando exista el servidor, PENDIENTES 3.9) exponen la última captura correcta, los ficheros descargados y los errores por tipo
+
+Escenario: Captura detenida
+  Dado que no hay una captura correcta en las últimas 24 horas
+  Entonces se emite una alerta "captura CIMA detenida"
+
+Escenario: Fichero rechazado en la ingesta
+  Dado un fichero descargado de CIMA que la ingesta rechaza (XSD_INVALIDO)
+  Entonces su informe lo indica con el id_fichero de CIMA
+  Y queda identificado por su id_fichero para consultarlo o notificarlo en el flujo de "ficheros no procesados" de CIMA (operación por confirmar en el contrato de homologación)
+
+Escenario: Homologación y producción
+  Dado CIMA_ENTORNO=homologacion
+  Cuando se ejecuta el captador
+  Entonces usa la URL y el certificado de homologacioncima.tirea.es y nunca los de producción
+```
+*Prioridad:* Could · *Estimación:* 3 SP · *Dependencias:* HU 4, HU 6, servidor con `/metrics` y alertas (PENDIENTES 3.9), contrato de "ficheros no procesados" de CIMA.
 
 ---
 

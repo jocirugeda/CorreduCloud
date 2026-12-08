@@ -48,6 +48,7 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 3.9 | **API REST** y `api/openapi.yaml` (vacío; el contrato está en la sección 4 del README). Antes, decidir cómo se emiten y guardan los tokens con *scopes* (README 2.5): tabla, alta y revocación. | — | Media |
 | 3.10 | ✅ **Límite de tamaño de fichero**: `EIAC_MAX_MB` (100 MB por defecto); un fichero mayor se registra como RECHAZADO con `FICHERO_DEMASIADO_GRANDE` sin leerlo. | — | Media |
 | 3.11 | **Exportación y supresión de datos de un cliente** (RGPD). Antes, confirmar con el DPD qué se suprime y qué se conserva por obligación legal (pólizas y recibos vigentes, plazos de la normativa de distribución de seguros) y si se borra o se anonimiza. | — | Media |
+| 3.12 | **Captador CIMA** (README 1.1, historias de usuario 4 a 7): *polling* del WS de descarga de CIMA (pendientes, descarga, escritura `.tmp` + `fsync` + renombrado en `EIAC_INBOX`, acuse `DESCARGADO`), subcomando `capture`, registro de descargas con `id_fichero` y trazabilidad con `fichero_eiac`. **Bloqueado por un requisito externo** hasta tener la adhesión a CIMA y los contratos (WSDL/OpenAPI, códigos de retorno, certificados) de `homologacioncima.tirea.es`. Mientras tanto los ficheros se dejan en el buzón a mano o por SFTP. | — | Alta |
 
 ## 4. Infraestructura, CI y calidad
 

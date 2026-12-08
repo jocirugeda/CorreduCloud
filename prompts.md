@@ -195,7 +195,24 @@ Confirmado el comportamiento propuesto
 
 ### 5. Historias de Usuario
 
-**Prompt 1:**
+**Prompt 1** (captura de ficheros EIAC desde CIMA e historias de usuario 4 a 7, Claude Code):
+
+```
+Incorpora en la descripcion del proyecto en el README.md  el contenido del fichero xsd/integraci_n_y_polling_de_ficheros_en_cima.md  , revisa los diagramas de arquitectura y los modulos de codigo  relacionados con la ingesta de los ficheros, crea las historias de usuario correspondientes a el pooling y captura de ficheros EIAC , y la integracion con el resto de los modulos ya existentes  ( incorpora el prompt en el fichero de los promts )
+```
+
+*Resultado:* solo documentación, porque los contratos del WS de CIMA solo se obtienen en homologación y el captador queda diseñado y pendiente (PENDIENTES 3.12).
+- **README 1.1:** captura de ficheros desde CIMA, con el ciclo de *polling* en 3 fases en un diagrama de secuencia, las familias de API y los requisitos de adhesión y homologación.
+- **README 1.2:** F1 incluye la captura y el fuera de alcance añade la bidireccionalidad de recibos y la Póliza Digital.
+- **README 2.1:** diagrama de arquitectura con el captador y el buzón, sin la arista rota del antiguo vault de salud, y un diagrama de secuencia nuevo del fichero de CIMA al vault con los módulos de código.
+- **README 2.2 a 2.5:**
+  - componente Captador CIMA;
+  - Ingestor corregido: sondeo de `EIAC_INBOX`, no `fsnotify`;
+  - estructura de ficheros con los casos de uso y puertos reales;
+  - infraestructura con la conexión saliente a CIMA;
+  - seguridad del certificado y de la descompresión.
+- **Historias de usuario 4 a 7:** captura automática, descarga fiable sin pérdidas ni duplicados, integración con ingesta, repositorio y vault, y seguimiento de capturas y ficheros no procesados.
+- **Otros documentos:** `docs/ingesta.md` (origen CIMA y contrato con el buzón) y ADR 0002.
 
 **Prompt 2:**
 

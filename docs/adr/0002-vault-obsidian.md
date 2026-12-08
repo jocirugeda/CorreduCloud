@@ -56,7 +56,7 @@ El diseño detallado del vault (estructura, nombres, propiedades, paneles) está
 
 ### Ingesta
 
-Los ficheros EIAC **no entran al vault**: llegan a `EIAC_INBOX` (directorio local, buzón SFTP o subida por API) y se mueven a `procesados/AAAA-MM/` o `rechazados/`. En el vault solo se publica el informe de cada fichero, en `_EIAC/Informes/`.
+Los ficheros EIAC **no entran al vault**: llegan a `EIAC_INBOX` (captura del WS de descarga de CIMA, directorio local, buzón SFTP o subida por API) y se mueven a `procesados/AAAA-MM/` o `rechazados/`. En el vault solo se publica el informe de cada fichero, en `_EIAC/Informes/`.
 
 ### Datos de salud
 

@@ -1,6 +1,6 @@
 # Ingesta de ficheros EIAC
 
-Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault (3.7) aún no está implementada.
+Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault la hace después el publicador ([publicador.md](publicador.md)).
 
 ## Uso
 
@@ -36,6 +36,15 @@ EIAC_INBOX/
 - Solo los `.xml` se procesan como EIAC. Los demás son **posibles adjuntos** de mensajes de siniestro: esperan en la raíz hasta que un XML los usa (entonces se archivan con él en `procesados/AAAA-MM/`) o hasta que pasan 7 días sin que ninguno lo haga (entonces van a `rechazados/`). Los adjuntos deben llegar **antes** que su XML (o en la misma subida, dejando el XML para el final): si el XML se procesa primero, el adjunto queda como `ADJUNTO_NO_ENCONTRADO`.
 - Al mover un fichero no se pisa otro con el mismo nombre: se añade ` (1)`, ` (2)`…
 - Si falla la infraestructura (base de datos, disco, `xmllint`), el fichero se queda en el buzón y se reintenta en la siguiente pasada.
+
+## Origen: captura desde CIMA (planificado)
+
+Los ficheros se descargarán del WS de descarga de CIMA con un captador (`correducloud capture`, README 1.1 e historias de usuario 4 a 7, PENDIENTES 3.12), aún sin implementar porque los contratos del servicio solo se obtienen en homologación. El captador no toca la base de datos ni el vault: su único contrato con la ingesta es el buzón.
+
+- Descomprime el lote y escribe cada fichero como temporal oculto propio (`.cima-<id_fichero>-<nombre>.tmp`, que el buzón ignora). Después hace `fsync`, lo renombra a su nombre definitivo con `os.Chtimes` a la hora actual y hace `fsync` del directorio. Lo que protege de leer un fichero a medio escribir es el renombrado, no la espera de 10 s: el renombrado conserva la fecha del temporal y, sin `Chtimes`, el fichero pasaría el filtro al instante.
+- Los adjuntos de un mensaje V07.1 se dejan **antes** que su XML, y el XML es el último fichero del lote. Los adjuntos conservan el nombre exacto que cita el XML: si ya hay un fichero con ese nombre en el buzón, el lote se aplaza en vez de renombrarlo.
+- Solo acusa en CIMA (`DESCARGADO`) cuando todo el lote está en disco. Si el acuse falla y CIMA vuelve a ofrecer el fichero, el captador lo reconoce por su `id_fichero` y su SHA-256 y no lo reescribe. Si aun así llega al buzón, la ingesta lo trata como **duplicado** por SHA-256: no toca datos y el buzón lo archiva en `rechazados/`.
+- Para la trazabilidad, el captador registra el `id_fichero` y el SHA-256 de cada fichero extraído (relación 1:N con `fichero_eiac`), y el informe de ingesta mostrará el origen.
 
 ## Caso de uso `IngestFile` (`internal/app/ingesta.go`)
 
