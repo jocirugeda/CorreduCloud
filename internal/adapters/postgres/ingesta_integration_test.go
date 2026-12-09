@@ -284,8 +284,8 @@ func TestIngestaV071(t *testing.T) {
 	}
 
 	auditoria := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`)
-	// Los informes de ingesta (FICHERO) se encolan siempre, uno por fichero.
-	outbox := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado <> 'FICHERO'`)
+	clientes := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'CLIENTE'`)
+	polizas := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'POLIZA'`)
 	v6 := ingerir(t, ctx, in, copia(t, "polizas_autos.xml"))
 	if v6.Estado != ports.FicheroProcesado {
 		t.Fatalf("V06: %+v", v6)
@@ -293,8 +293,17 @@ func TestIngestaV071(t *testing.T) {
 	if n := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`); n != auditoria {
 		t.Errorf("el mismo contenido en V06 deja %d filas de auditoría", n-auditoria)
 	}
-	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado <> 'FICHERO'`); n != outbox {
-		t.Errorf("el mismo contenido en V06 encola %d eventos", n-outbox)
+	// Los datos son los mismos, pero el objeto EIAC no (CodigoEntidad y el
+	// teléfono cambian de forma entre versiones): solo se republican las
+	// notas de las pólizas, que lo vuelcan, y no las fichas de los clientes.
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'CLIENTE'`); n != clientes {
+		t.Errorf("el mismo contenido en V06 encola %d fichas de cliente", n-clientes)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'POLIZA'`); n != polizas+2 {
+		t.Errorf("el objeto V06 encola %d pólizas, se esperaban 2", n-polizas)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM objeto_eiac WHERE agregado = 'POLIZA'`); n != 4 {
+		t.Errorf("objetos EIAC de póliza = %d, se esperaban 4 (V07.1 y V06 de cada una)", n)
 	}
 }
 
@@ -446,7 +455,8 @@ func TestIngestaRecibos(t *testing.T) {
 		t.Errorf("eventos de recibo = %d, want 6", n)
 	}
 
-	// Los mismos recibos en V07.1: nada cambia.
+	// Los mismos recibos en V07.1: los datos no cambian, pero el objeto EIAC
+	// sí (CodigoEntidad cambia de forma), así que las notas se republican.
 	auditoria := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`)
 	if r := ingerir(t, ctx, in, copiaDe(t, filepath.Join(dirTestdata, "..", "v071"), "recibos.xml")); r.RegistrosOK != 6 {
 		t.Fatalf("V07.1: %+v", r)
@@ -454,9 +464,17 @@ func TestIngestaRecibos(t *testing.T) {
 	if n := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`); n != auditoria {
 		t.Errorf("la reingesta deja %d filas de auditoría", n-auditoria)
 	}
-	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'RECIBO'`); n != 6 {
-		t.Errorf("la reingesta encola %d eventos", n-6)
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'RECIBO'`); n != 12 {
+		t.Errorf("la reingesta V07.1 encola %d eventos, se esperaban 6", n-6)
 	}
+	// Otra vez V07.1 con otro SHA-256: el objeto es idéntico al último.
+	if r := ingerir(t, ctx, in, copiaDe(t, filepath.Join(dirTestdata, "..", "v071"), "recibos.xml", "SINTÉTICO", "SINTÉTICO (copia)")); r.RegistrosOK != 6 {
+		t.Fatalf("V07.1 copia: %+v", r)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'RECIBO'`); n != 12 {
+		t.Errorf("el mismo objeto encola %d eventos", n-12)
+	}
+	auditoria = contar(t, ctx, tx, `SELECT max(id) FROM auditoria`)
 
 	// R-0004 (DEVUELTO) llega retenido: sigue DEVUELTO. R-0002 llega CO: sigue liquidado.
 	cambiado := copia(t, "recibos.xml",
@@ -472,8 +490,29 @@ func TestIngestaRecibos(t *testing.T) {
 	if f := leer("R-0002"); f.estado != "COBRADO" || !f.liquidado || f.fechaLiquidacion == nil {
 		t.Errorf("R-0002 (LI y luego CO) = %+v", f)
 	}
-	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'RECIBO'`); n != 7 {
-		t.Errorf("eventos tras el cambio = %d, want 7 (solo R-0004 cambia)", n)
+	// En el modelo solo cambia R-0004; las notas, todas, porque vuelven a
+	// llegar los objetos en V06 (el último era V07.1).
+	if n := contar(t, ctx, tx, `SELECT count(DISTINCT a.registro_id) FROM auditoria a
+		JOIN recibo r ON r.id::text = a.registro_id
+		WHERE a.tabla = 'recibo' AND a.id > $1 AND r.numero_recibo <> 'R-0004'`, auditoria); n != 0 {
+		t.Errorf("el cambio modifica %d recibos además de R-0004", n)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'RECIBO'`); n != 18 {
+		t.Errorf("eventos tras el cambio = %d, want 18", n)
+	}
+	// El último objeto de R-0002 es el que llega CO; el de R-0001, el V06 del
+	// principio, que vuelve a ser el último sin duplicarse.
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM objeto_eiac o JOIN recibo r ON r.id = o.agregado_id
+		WHERE r.numero_recibo = 'R-0001'`); n != 2 {
+		t.Errorf("objetos de R-0001 = %d, want 2 (V06 y V07.1)", n)
+	}
+	var situacion string
+	if err := tx.QueryRow(ctx, `SELECT o.datos::text FROM objeto_eiac o JOIN recibo r ON r.id = o.agregado_id
+		WHERE r.numero_recibo = 'R-0002' ORDER BY o.recibido_en DESC, o.id DESC LIMIT 1`).Scan(&situacion); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(situacion, `{"n": "SituacionRecibo", "v": "CO"}`) {
+		t.Errorf("último objeto de R-0002 = %s", situacion)
 	}
 }
 
@@ -524,7 +563,8 @@ func TestIngestaSiniestros(t *testing.T) {
 		t.Errorf("eventos de siniestro = %d, want 4", n)
 	}
 
-	// Los mismos siniestros en V07.1: nada cambia.
+	// Los mismos siniestros en V07.1: los datos no cambian; la nota sí, porque
+	// vuelca también el objeto V07.1.
 	auditoria := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`)
 	if r := ingerir(t, ctx, in, copiaDe(t, dirV071, "siniestros.xml")); r.RegistrosOK != 4 {
 		t.Fatalf("V07.1: %+v", r)
@@ -532,8 +572,12 @@ func TestIngestaSiniestros(t *testing.T) {
 	if n := contar(t, ctx, tx, `SELECT count(*) FROM auditoria`); n != auditoria {
 		t.Errorf("la reingesta deja %d filas de auditoría", n-auditoria)
 	}
-	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'SINIESTRO'`); n != 4 {
-		t.Errorf("la reingesta encola %d eventos", n-4)
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM outbox WHERE agregado = 'SINIESTRO'`); n != 8 {
+		t.Errorf("la reingesta V07.1 encola %d eventos, se esperaban 4", n-4)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM objeto_eiac o JOIN siniestro s ON s.id = o.agregado_id
+		WHERE o.agregado = 'SINIESTRO' AND s.numero_siniestro = 'S-AUT-0001-02'`); n != 2 {
+		t.Errorf("objetos de S-AUT-0001-02 = %d, want 2 (V06 y V07.1)", n)
 	}
 
 	// Los mensajes de S-AUT-0001-01 ya encuentran su siniestro.
@@ -544,5 +588,10 @@ func TestIngestaSiniestros(t *testing.T) {
 	if n := contar(t, ctx, tx, `SELECT count(*) FROM nota_siniestro n JOIN siniestro s ON s.id = n.siniestro_id
 		WHERE s.numero_siniestro = 'S-AUT-0001-01'`); n != 3 {
 		t.Errorf("notas = %d, want 3", n)
+	}
+	// Los mensajes se vuelcan con el siniestro: sus objetos van al siniestro.
+	if n := contar(t, ctx, tx, `SELECT count(*) FROM objeto_eiac o JOIN siniestro s ON s.id = o.agregado_id
+		WHERE o.elemento = 'Mensaje' AND s.numero_siniestro = 'S-AUT-0001-01'`); n != 3 {
+		t.Errorf("objetos <Mensaje> de S-AUT-0001-01 = %d, want 3", n)
 	}
 }

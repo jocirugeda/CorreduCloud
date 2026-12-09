@@ -107,6 +107,19 @@ Tomador: [[12345678Z - GARCÍA LÓPEZ, MARÍA]]
 
 Fechas en ISO (`AAAA-MM-DD`) e importes como número, para que Bases pueda filtrar y ordenar. `bootstrap-vault` declara sus tipos en `.obsidian/types.json` (fecha, número, casilla).
 
+### 2.1 Datos EIAC
+
+Las notas de póliza, recibo y siniestro terminan con la sección **`## Datos EIAC`**, que vuelca el objeto EIAC completo tal como lo envió la compañía: **todos** sus bloques y campos, también los que el modelo unificado no interpreta (vehículo, coberturas, capitales, beneficiarios, forma de pago, datos de la colectiva…). Así no queda nada del fichero sin publicar.
+
+- La ingesta guarda el árbol de elementos de cada `<Poliza>`, `<Recibo>`, `<Siniestro>` y `<Mensaje>` en `objeto_eiac` (`eiac.DecodificarObjeto` lee cada objeto una sola vez y lo devuelve decodificado y como árbol).
+- La estructura sigue la del esquema, con los nombres de sus elementos. Los campos (elementos hoja) de cada bloque van en una tabla *Campo | Valor*; cada bloque hijo es un encabezado un nivel por debajo de su padre (`### DatosPoliza`, `#### DatosRamo`…), y los que se repiten llevan su posición (`#### Riesgo 1`, `#### Riesgo 2`). Los encabezados se pueden plegar en Obsidian.
+- Markdown no tiene encabezados por debajo del nivel 6: a partir de ahí el bloque se vuelca en una sola tabla con la ruta de cada campo (`Conductor 1 › DatosConductor › Nombre`).
+- Los valores se muestran tal cual llegan (claves EIAC sin traducir, fechas `AAAA-MM-DDThh:mm:ss`), con los caracteres que Obsidian interpretaría (enlaces, etiquetas, HTML, tablas, fórmulas) escapados y los saltos de línea como `<br>`.
+- **Póliza y recibo** muestran el **último objeto recibido**, que es una foto completa. **Siniestro** muestra **todos** los objetos que han llegado (el `<Siniestro>` de cada fichero distinto y sus `<Mensaje>` V07.1), numerados por orden de llegada, porque cada uno puede traer movimientos y pagos distintos.
+- Encima de cada objeto se indica el fichero en que llegó y cuándo. Un objeto idéntico al último no cambia la nota; uno distinto, aunque los datos del modelo no cambien (por ejemplo, el mismo contenido en V06 y en V07.1, que dan forma distinta a `CodigoEntidad`), sí la republica.
+- Las pólizas y recibos ingeridos antes de la migración `000013` no tienen objeto guardado: la sección aparece cuando vuelve a llegar el objeto (renovación, cartera, reingesta del fichero con otro nombre).
+- La sección incluye datos personales y bancarios (IBAN, documentos de asegurados y beneficiarios) y, en los ramos con `datos_salud`, lo que la compañía envíe de salud: aplican las decisiones 6.1 a 6.3 sobre distribución y acceso al vault.
+
 ## 3. Etiquetas
 
 Formato de Obsidian: anidadas con `/`, sin espacios ni `:`. Están en la tabla `etiqueta` (semilla `db/seed/03_etiquetas.sql`; `compania.etiqueta` y `ramo.etiqueta` para las de catálogo).

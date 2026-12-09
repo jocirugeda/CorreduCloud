@@ -455,6 +455,7 @@ erDiagram
     COMPANIA |o--o{ FICHERO_EIAC : envia
     FICHERO_EIAC ||--o{ INCIDENCIA_INGESTA : produce
     FICHERO_EIAC ||--o{ MOVIMIENTO_POLIZA : origina
+    FICHERO_EIAC ||--o{ OBJETO_EIAC : origina
     FICHERO_EIAC |o--o{ RECIBO : origina
     FICHERO_EIAC |o--o{ CONTACTO_CLIENTE : origina
 
@@ -526,6 +527,16 @@ erDiagram
         varchar tipo "NUEVA_PRODUCCION / SUPLEMENTO / ANULACION / CARTERA / REHABILITACION"
         date fecha_movimiento "NOT NULL"
         jsonb datos_origen "fragmento EIAC normalizado"
+    }
+    OBJETO_EIAC {
+        bigint id PK
+        varchar agregado "POLIZA / RECIBO / SINIESTRO"
+        uuid agregado_id "NOT NULL (sin FK)"
+        varchar elemento "Poliza / Recibo / Siniestro / Mensaje"
+        uuid fichero_id FK "NOT NULL"
+        char huella "SHA-256 de datos"
+        jsonb datos "árbol completo del objeto EIAC"
+        timestamptz recibido_en "última recepción"
     }
     RECIBO {
         uuid id PK
@@ -663,6 +674,8 @@ erDiagram
 **POLIZA_INTERVINIENTE**: tabla N:M entre `POLIZA` y `CLIENTE` con `rol`. PK compuesta (`poliza_id`, `cliente_id`, `rol`). Gracias a ella, un cliente que es asegurado (no tomador) en otra póliza también la ve en su ficha.
 
 **MOVIMIENTO_POLIZA**: histórico inmutable de cada operación EIAC sobre una póliza (nueva producción, suplemento, anulación, cartera). `datos_origen` (JSONB) guarda el fragmento normalizado para auditoría. FK a `FICHERO_EIAC`.
+
+**OBJETO_EIAC**: cada objeto EIAC (`<Poliza>`, `<Recibo>`, `<Siniestro>`, `<Mensaje>`) completo, con todos sus bloques y campos, tal como llegó. Las notas de póliza, recibo y siniestro lo vuelcan en su sección *Datos EIAC* ([obsidian-vault.md § 2.1](docs/obsidian-vault.md#21-datos-eiac)). `agregado`/`agregado_id` apuntan a la póliza, el recibo o el siniestro (los mensajes, a su siniestro); `huella` evita guardar dos veces un objeto idéntico. FK a `FICHERO_EIAC`.
 
 **RECIBO**: recibos de prima. `UNIQUE (poliza_id, numero_recibo)`. `estado` (`PENDIENTE`, `COBRADO`, `DEVUELTO`, `ANULADO`) alimenta el panel "Recibos pendientes". Incluye importes desglosados y comisión. `CHECK (prima_total >= 0 OR tipo = 'EXTORNO')`. `tipo` es la clase de recibo EIAC (11 valores). `liquidado_cia` y `fecha_liquidacion` registran la liquidación con la compañía (situación EIAC `LI`, que es COBRADO para el cliente) y `retenido_cia` la retención o incidencia en la compañía (situación `RE`).
 

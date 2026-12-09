@@ -36,6 +36,8 @@ type Siniestro struct {
 	Descripcion     string          `json:"descripcion,omitempty"`
 	ImporteReserva  *Importe        `json:"importeReserva,omitempty"`
 	ImportePagado   *Importe        `json:"importePagado,omitempty"`
+	// Objeto es el <Siniestro> completo tal como llegó, para volcarlo en la nota.
+	Objeto *NodoEIAC `json:"-"`
 }
 
 // Validate comprueba las reglas que el repositorio exige a un siniestro.

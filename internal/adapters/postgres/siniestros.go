@@ -46,7 +46,11 @@ func (l *lote) guardarSiniestro(ctx context.Context, q *pgdb.Queries, s domain.S
 		return nil, fmt.Errorf("guardar siniestro: %w", err)
 	}
 
-	if fila.Insertado || !existe || !fila.ActualizadoEn.Time.Equal(anterior.ActualizadoEn.Time) {
+	objetoCambia, err := l.guardarObjeto(ctx, q, agregadoSiniestro, fila.ID, s.Objeto, false)
+	if err != nil {
+		return nil, err
+	}
+	if objetoCambia || fila.Insertado || !existe || !fila.ActualizadoEn.Time.Equal(anterior.ActualizadoEn.Time) {
 		if err := l.encolar(ctx, q, agregadoSiniestro, fila.ID); err != nil {
 			return nil, err
 		}

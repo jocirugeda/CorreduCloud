@@ -112,6 +112,17 @@ type ReciboVault struct {
 	FechaLiquidacion *time.Time
 	Retenido         bool
 	Actualizado      time.Time
+	// Objeto es el último <Recibo> recibido, completo. Solo se carga para la
+	// nota del propio recibo; nil si no consta.
+	Objeto *ObjetoEIACVault
+}
+
+// ObjetoEIACVault es un objeto EIAC completo, tal como llegó, que se vuelca
+// en la sección "Datos EIAC" de la nota de su agregado.
+type ObjetoEIACVault struct {
+	Fichero  string    // nombre original del fichero en que llegó por última vez
+	Recibido time.Time // cuándo llegó por última vez
+	Objeto   domain.NodoEIAC
 }
 
 // AdjuntoVault es un fichero adjunto a un mensaje, ya copiado al vault.
@@ -146,6 +157,9 @@ type SiniestroVault struct {
 	VaultCarpeta    string
 	Actualizado     time.Time
 	Mensajes        []MensajeVault // por fecha
+	// Objetos son los <Siniestro> y <Mensaje> recibidos, completos y por orden
+	// de llegada. Solo se cargan para la nota del propio siniestro.
+	Objetos []ObjetoEIACVault
 }
 
 // NotaPolizaVault es el contenido de la nota de una póliza.
@@ -153,6 +167,8 @@ type NotaPolizaVault struct {
 	Poliza     PolizaVault
 	Recibos    []ReciboVault    // por fecha de efecto, más recientes primero
 	Siniestros []SiniestroVault // por fecha de ocurrencia, más recientes primero
+	// Objeto es la última <Poliza> recibida, completa; nil si no consta.
+	Objeto *ObjetoEIACVault
 }
 
 // PolizaClienteVault es una póliza en la que participa un cliente.

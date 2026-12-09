@@ -50,3 +50,9 @@ retenido_cia: {{$r.Retenido}}
 | Comisión | {{importe $r.Comision}} € |
 {{- end}}
 | Liquidado con la compañía | {{if $r.Liquidado}}sí{{with $r.FechaLiquidacion}} ({{fecha .}}){{end}}{{else}}no{{end}} |
+{{- with $r.Objeto}}
+
+## Datos EIAC
+
+{{datosEIAC . 3}}
+{{- end}}

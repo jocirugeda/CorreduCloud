@@ -57,3 +57,8 @@ importe_pagado: {{importe $s.Pagado}}
 {{else}}
 Sin mensajes.
 {{end -}}
+{{- with $s.Objetos}}
+## Datos EIAC
+
+{{objetosEIAC . 3}}
+{{end -}}

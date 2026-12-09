@@ -76,13 +76,16 @@ func (rd Reader) Read(ctx context.Context, r io.Reader, emit func(ports.EIACReco
 		}
 
 		var x xmlPoliza
-		if err := dec.DecodeElement(&x, start); err != nil {
+		objeto, err := eiac.DecodificarObjeto(dec, start, &x)
+		if err != nil {
 			return fmt.Errorf("decodificar %s: %w", rec.XPath, err)
 		}
-		var err error
 		rec.Poliza, rec.Incidencias, err = mapPoliza(&x, eiac.XPath(rec.XPath))
 		if err != nil {
 			return fmt.Errorf("mapear %s: %w", rec.XPath, err)
+		}
+		if rec.Poliza != nil {
+			rec.Poliza.Objeto = objeto
 		}
 		return nil
 	}, emit)

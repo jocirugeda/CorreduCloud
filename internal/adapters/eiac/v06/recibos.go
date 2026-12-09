@@ -74,10 +74,14 @@ func (lr LectorRecibos) Read(ctx context.Context, r io.Reader, emit func(ports.E
 		}
 
 		var x xmlRecibo
-		if err := dec.DecodeElement(&x, start); err != nil {
+		objeto, err := eiac.DecodificarObjeto(dec, start, &x)
+		if err != nil {
 			return fmt.Errorf("decodificar %s: %w", rec.XPath, err)
 		}
 		rec.Recibo, rec.Incidencias = mapRecibo(&x, eiac.XPath(rec.XPath))
+		if rec.Recibo != nil {
+			rec.Recibo.Objeto = objeto
+		}
 		return nil
 	}, emit)
 }

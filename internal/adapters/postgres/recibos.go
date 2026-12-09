@@ -54,7 +54,11 @@ func (l *lote) guardarRecibo(ctx context.Context, q *pgdb.Queries, r domain.Reci
 		return nil, fmt.Errorf("guardar recibo: %w", err)
 	}
 
-	if fila.Insertado || !existe || !fila.ActualizadoEn.Time.Equal(anterior.ActualizadoEn.Time) {
+	objetoCambia, err := l.guardarObjeto(ctx, q, agregadoRecibo, fila.ID, r.Objeto, true)
+	if err != nil {
+		return nil, err
+	}
+	if objetoCambia || fila.Insertado || !existe || !fila.ActualizadoEn.Time.Equal(anterior.ActualizadoEn.Time) {
 		if err := l.encolar(ctx, q, agregadoRecibo, fila.ID); err != nil {
 			return nil, err
 		}

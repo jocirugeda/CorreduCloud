@@ -62,6 +62,8 @@ type Recibo struct {
 	Liquidado        bool         `json:"liquidado,omitempty"`
 	FechaLiquidacion *time.Time   `json:"fechaLiquidacion,omitempty"`
 	Retenido         bool         `json:"retenido,omitempty"`
+	// Objeto es el <Recibo> completo tal como llegó, para volcarlo en la nota.
+	Objeto *NodoEIAC `json:"-"`
 }
 
 // Validate comprueba las reglas que el repositorio exige a un recibo.

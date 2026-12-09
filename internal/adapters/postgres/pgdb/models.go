@@ -141,6 +141,17 @@ type NotaSiniestro struct {
 	OrigenFicheroID uuid.NullUUID
 }
 
+type ObjetoEiac struct {
+	ID         int64
+	Agregado   string
+	AgregadoID uuid.UUID
+	Elemento   string
+	FicheroID  uuid.UUID
+	Huella     string
+	Datos      []byte
+	RecibidoEn pgtype.Timestamptz
+}
+
 type Outbox struct {
 	ID                 int64
 	Agregado           string

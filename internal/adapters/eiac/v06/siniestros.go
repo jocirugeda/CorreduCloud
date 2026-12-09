@@ -79,10 +79,14 @@ func (ls LectorSiniestros) Read(ctx context.Context, r io.Reader, emit func(port
 		}
 
 		var x xmlSiniestro
-		if err := dec.DecodeElement(&x, start); err != nil {
+		objeto, err := eiac.DecodificarObjeto(dec, start, &x)
+		if err != nil {
 			return fmt.Errorf("decodificar %s: %w", rec.XPath, err)
 		}
 		rec.Siniestro, rec.Incidencias = mapSiniestro(&x, eiac.XPath(rec.XPath))
+		if rec.Siniestro != nil {
+			rec.Siniestro.Objeto = objeto
+		}
 		return nil
 	}, emit)
 }

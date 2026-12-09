@@ -318,6 +318,18 @@ func (l *lote) guardarPoliza(ctx context.Context, q *pgdb.Queries, p ports.EIACP
 	}
 	polizaCambia = polizaCambia || intervinientesCambian
 
+	// El objeto EIAC completo solo se ve en la nota de la póliza, no en las
+	// fichas de sus intervinientes.
+	objetoCambia, err := l.guardarObjeto(ctx, q, agregadoPoliza, fila.ID, p.Objeto, true)
+	if err != nil {
+		return nil, err
+	}
+	if objetoCambia && !polizaCambia {
+		if err := l.encolar(ctx, q, agregadoPoliza, fila.ID); err != nil {
+			return nil, err
+		}
+	}
+
 	// Eventos de outbox de lo que cambia. Si cambia la póliza, cambian
 	// también las fichas de todos sus intervinientes, que la listan.
 	if polizaCambia {

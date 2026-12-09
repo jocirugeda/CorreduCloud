@@ -57,6 +57,9 @@ type Querier interface {
 	GetReciboByNumero(ctx context.Context, arg GetReciboByNumeroParams) (Recibo, error)
 	GetSiniestro(ctx context.Context, id uuid.UUID) (Siniestro, error)
 	GetSiniestroByNumero(ctx context.Context, arg GetSiniestroByNumeroParams) (Siniestro, error)
+	// Objetos EIAC completos de pólizas, recibos y siniestros (000013).
+	// Último objeto recibido de un agregado: el que publican póliza y recibo.
+	GetUltimoObjetoEIAC(ctx context.Context, arg GetUltimoObjetoEIACParams) (GetUltimoObjetoEIACRow, error)
 	InsertComunicacion(ctx context.Context, arg InsertComunicacionParams) (Comunicacion, error)
 	InsertEtiquetaSiFalta(ctx context.Context, arg InsertEtiquetaSiFaltaParams) error
 	// Registra un fichero recibido. Si el SHA-256 ya existe no devuelve filas
@@ -65,6 +68,8 @@ type Querier interface {
 	InsertIncidenciaIngesta(ctx context.Context, arg InsertIncidenciaIngestaParams) error
 	InsertMovimientoPoliza(ctx context.Context, arg InsertMovimientoPolizaParams) (MovimientoPoliza, error)
 	InsertNotaSiniestro(ctx context.Context, arg InsertNotaSiniestroParams) (NotaSiniestro, error)
+	// Añade un objeto si el agregado no tenía ya uno idéntico (0 filas si lo tenía).
+	InsertObjetoEIAC(ctx context.Context, arg InsertObjetoEIACParams) (int64, error)
 	// Adjuntos de los mensajes de un siniestro (copiados por la ingesta).
 	ListAdjuntosSiniestro(ctx context.Context, siniestroID uuid.NullUUID) ([]Documento, error)
 	// Rastro de un cliente para el derecho de acceso (RGPD).
@@ -87,6 +92,8 @@ type Querier interface {
 	// el ramo, para los listados de producción. Con solo_primer_anio = true se
 	// limitan a las que siguen en su primer año (nueva_produccion).
 	ListNuevaProduccion(ctx context.Context, arg ListNuevaProduccionParams) ([]ListNuevaProduccionRow, error)
+	// Todos los objetos de un agregado por orden de llegada: los del siniestro.
+	ListObjetosEIAC(ctx context.Context, arg ListObjetosEIACParams) ([]ListObjetosEIACRow, error)
 	// Pólizas de un cliente con cualquier rol, para la ficha 360º.
 	ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) ([]ListPolizasClienteRow, error)
 	ListRamos(ctx context.Context) ([]Ramo, error)
@@ -154,6 +161,9 @@ type Querier interface {
 	// Nota de un mensaje EIAC V07.1. Solo devuelve fila si se inserta o cambia
 	// algún dato (pgx.ErrNoRows si llega igual que estaba).
 	UpsertNotaMensaje(ctx context.Context, arg UpsertNotaMensajeParams) (int64, error)
+	// Guarda un objeto como el último recibido del agregado: si ya tenía uno
+	// idéntico, lo marca como recibido ahora en este fichero.
+	UpsertObjetoEIAC(ctx context.Context, arg UpsertObjetoEIACParams) error
 	// Alta o actualización idempotente por (compania_id, numero_poliza, certificado).
 	// certificado es '' en las pólizas individuales.
 	// actualizado_en solo cambia si algún dato es distinto (trigger).
