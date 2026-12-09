@@ -31,7 +31,7 @@ func TestDatosEIAC(t *testing.T) {
 		),
 	}
 	got := DatosEIAC(o, 3)
-	want := "Objeto `<Poliza>` recibido en polizas\\_autos.xml el 2026-12-09 19:30.\n" +
+	want := "Objeto \\<Poliza\\> recibido en polizas\\_autos.xml el 2026-12-09 19:30.\n" +
 		"\n" +
 		"| Campo | Valor |\n|---|---|\n" +
 		"| SituacionPoliza | EV |\n" +
@@ -89,6 +89,20 @@ func TestObjetosEIAC(t *testing.T) {
 	} {
 		if !strings.Contains(got, s) {
 			t.Errorf("falta %q en\n%s", s, got)
+		}
+	}
+}
+
+func TestLiteral(t *testing.T) {
+	for in, want := range map[string]string{
+		"a\u2028b\u0085c\vd":      "a b c d",
+		"ver https://x.example y": "ver https\\://x.example y",
+		"www.example.com":         "www\\.example.com",
+		"<Poliza>":                "\\<Poliza\\>",
+		"línea 1\r\nlínea 2":      "línea 1<br>línea 2",
+	} {
+		if got := literal(in); got != want {
+			t.Errorf("literal(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

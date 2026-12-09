@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/jocirugeda/CorreduCloud/internal/domain"
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
@@ -43,7 +44,7 @@ func ObjetosEIAC(objetos []ports.ObjetoEIACVault, nivel int) string {
 	var b strings.Builder
 	for i := range objetos {
 		o := &objetos[i]
-		fmt.Fprintf(&b, "%s %d. %s\n\n", strings.Repeat("#", nivel), i+1, o.Objeto.Nombre)
+		fmt.Fprintf(&b, "%s %d. %s\n\n", strings.Repeat("#", nivel), i+1, literal(o.Objeto.Nombre))
 		origen(&b, o)
 		bloque(&b, o.Objeto, nivel+1)
 	}
@@ -51,8 +52,8 @@ func ObjetosEIAC(objetos []ports.ObjetoEIACVault, nivel int) string {
 }
 
 func origen(b *strings.Builder, o *ports.ObjetoEIACVault) {
-	fmt.Fprintf(b, "Objeto `<%s>` recibido en %s el %s.\n\n",
-		o.Objeto.Nombre, literal(o.Fichero), o.Recibido.In(Madrid).Format("2006-01-02 15:04"))
+	fmt.Fprintf(b, "Objeto %s recibido en %s el %s.\n\n",
+		literal("<"+o.Objeto.Nombre+">"), literal(o.Fichero), o.Recibido.In(Madrid).Format("2006-01-02 15:04"))
 }
 
 // bloque escribe los campos de n y, después, sus bloques hijos con
@@ -128,7 +129,8 @@ func tabla(b *strings.Builder, filas [][2]string) {
 // literal deja un texto de la compañía apto para una celda de tabla o un
 // encabezado, mostrado tal cual: escapa los caracteres con significado en
 // Markdown u Obsidian (enlaces, etiquetas, HTML, énfasis, tablas, fórmulas,
-// comentarios) y convierte los saltos de línea en <br>.
+// comentarios, autoenlaces) y convierte los saltos de línea en <br>; el resto
+// de caracteres de control y separadores de línea Unicode, en espacios.
 func literal(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	var b strings.Builder
@@ -136,8 +138,10 @@ func literal(s string) string {
 		switch {
 		case r == '\n':
 			b.WriteString("<br>")
-		case r == '\t' || r == '\r':
+		case unicode.IsControl(r), r == '\u2028', r == '\u2029':
 			b.WriteRune(' ')
+		case r == ':' && strings.HasSuffix(b.String(), "http"), r == ':' && strings.HasSuffix(b.String(), "https"):
+			b.WriteString(`\:`) // sin autoenlace http://…
 		case strings.ContainsRune("\\`*_[]<>#|~=$%^!{}&", r):
 			b.WriteRune('\\')
 			b.WriteRune(r)
@@ -145,5 +149,6 @@ func literal(s string) string {
 			b.WriteRune(r)
 		}
 	}
-	return strings.TrimSpace(b.String())
+	out := strings.TrimSpace(b.String())
+	return strings.ReplaceAll(out, "www.", `www\.`) // sin autoenlace www.…
 }

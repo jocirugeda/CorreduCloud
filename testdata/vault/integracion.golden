@@ -264,7 +264,7 @@ Turismo 1234-ABC
 
 ## Datos EIAC
 
-Objeto `<Poliza>` recibido en polizas\_autos.xml el <hora>.
+Objeto \<Poliza\> recibido en polizas\_autos.xml el <hora>.
 
 | Campo | Valor |
 |---|---|
@@ -502,7 +502,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -642,7 +642,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -782,7 +782,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -920,7 +920,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -1059,7 +1059,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -1199,7 +1199,7 @@ tags:
 
 ## Datos EIAC
 
-Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+Objeto \<Recibo\> recibido en recibos.xml el <hora>.
 
 ### DatosPoliza
 
@@ -1358,7 +1358,7 @@ Ninguno.
 
 ## Datos EIAC
 
-Objeto `<Poliza>` recibido en polizas\_vida.xml el <hora>.
+Objeto \<Poliza\> recibido en polizas\_vida.xml el <hora>.
 
 | Campo | Valor |
 |---|---|
@@ -1584,7 +1584,7 @@ Colisión por alcance en semáforo
 
 ### 1. Siniestro
 
-Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+Objeto \<Siniestro\> recibido en siniestros.xml el <hora>.
 
 #### DatosPoliza
 
@@ -1645,7 +1645,7 @@ Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
 
 ### 2. Mensaje
 
-Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+Objeto \<Mensaje\> recibido en mensajes.xml el <hora>.
 
 #### DatosMensaje
 
@@ -1686,7 +1686,7 @@ Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
 
 ### 3. Mensaje
 
-Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+Objeto \<Mensaje\> recibido en mensajes.xml el <hora>.
 
 #### DatosMensaje
 
@@ -1709,7 +1709,7 @@ Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
 
 ### 4. Mensaje
 
-Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+Objeto \<Mensaje\> recibido en mensajes.xml el <hora>.
 
 #### DatosMensaje
 
@@ -1796,7 +1796,7 @@ Sin mensajes.
 
 ### 1. Siniestro
 
-Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+Objeto \<Siniestro\> recibido en siniestros.xml el <hora>.
 
 #### DatosPoliza
 
@@ -2093,7 +2093,7 @@ Ninguno.
 
 ## Datos EIAC
 
-Objeto `<Poliza>` recibido en polizas\_autos.xml el <hora>.
+Objeto \<Poliza\> recibido en polizas\_autos.xml el <hora>.
 
 | Campo | Valor |
 |---|---|
@@ -2272,7 +2272,7 @@ Sin mensajes.
 
 ### 1. Siniestro
 
-Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+Objeto \<Siniestro\> recibido en siniestros.xml el <hora>.
 
 #### DatosPoliza
 
@@ -2395,7 +2395,7 @@ Sin mensajes.
 
 ### 1. Siniestro
 
-Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+Objeto \<Siniestro\> recibido en siniestros.xml el <hora>.
 
 #### DatosPoliza
 
@@ -2530,7 +2530,7 @@ Ninguno.
 
 ## Datos EIAC
 
-Objeto `<Poliza>` recibido en polizas\_hogar.xml el <hora>.
+Objeto \<Poliza\> recibido en polizas\_hogar.xml el <hora>.
 
 | Campo | Valor |
 |---|---|

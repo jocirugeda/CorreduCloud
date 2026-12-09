@@ -10,6 +10,11 @@ import (
 	"github.com/jocirugeda/CorreduCloud/internal/domain"
 )
 
+// MaxProfundidadObjeto limita el anidamiento de un objeto. El XSD de EIAC no
+// pasa de unos 12 niveles y la ingesta valida antes de leer; el tope protege el
+// árbol (y la publicación, que lo decodifica de JSON) de un fichero hostil.
+const MaxProfundidadObjeto = 64
+
 // DecodificarObjeto lee el objeto que abre start (una <Poliza>, un <Recibo>…)
 // y lo devuelve dos veces: decodificado en v, como haría dec.DecodeElement, y
 // como árbol completo de elementos, sin perder ningún bloque ni campo aunque
@@ -27,6 +32,9 @@ func DecodificarObjeto(dec *xml.Decoder, start *xml.StartElement, v any) (*domai
 		switch tok.(type) {
 		case xml.StartElement:
 			prof++
+			if prof > MaxProfundidadObjeto {
+				return nil, fmt.Errorf("<%s> anida más de %d niveles", start.Name.Local, MaxProfundidadObjeto)
+			}
 		case xml.EndElement:
 			prof--
 		}

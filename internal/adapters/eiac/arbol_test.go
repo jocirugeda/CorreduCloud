@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac"
@@ -53,7 +54,8 @@ func TestDecodificarObjeto(t *testing.T) {
 }
 
 // TestDecodificarObjetoCompleto comprueba con los ficheros de prueba que el
-// árbol de cada objeto tiene todos sus elementos, en el orden del documento.
+// árbol de cada objeto tiene todos sus elementos y valores, en el orden del
+// documento.
 func TestDecodificarObjetoCompleto(t *testing.T) {
 	ficheros, err := filepath.Glob("../../../testdata/eiac/v0*/*.xml")
 	if err != nil || len(ficheros) == 0 {
@@ -85,7 +87,7 @@ func TestDecodificarObjetoCompleto(t *testing.T) {
 				}
 				prof--
 				if got := recorrer(*arbol, nil); !reflect.DeepEqual(got, nombres) {
-					t.Errorf("%s, objeto %d: el árbol tiene %d elementos, el documento %d", filepath.Base(f), objetos+1, len(got), len(nombres))
+					t.Errorf("%s, objeto %d: el árbol no coincide con el documento:\n%v\n%v", filepath.Base(f), objetos+1, got, nombres)
 				}
 				objetos++
 			case xml.EndElement:
@@ -98,18 +100,27 @@ func TestDecodificarObjetoCompleto(t *testing.T) {
 	}
 }
 
-// nombresElementos devuelve, en orden, los nombres de todos los elementos del
-// n-ésimo objeto (desde 0) de <Objetos>, leídos aparte con el decodificador.
+// nombresElementos devuelve, en orden, los elementos del n-ésimo objeto
+// (desde 0) de <Objetos>, leídos aparte con el decodificador: el nombre de
+// cada bloque y "nombre=valor" de cada campo, con el valor sin los espacios
+// de los extremos.
 func nombresElementos(t *testing.T, src []byte, n int) []string {
 	t.Helper()
 	dec := eiac.NewDecoder(bytes.NewReader(src))
+	type abierto struct {
+		pos   int
+		hijos bool
+		texto strings.Builder
+	}
 	var nombres []string
+	var pila []*abierto
 	objeto, prof := -1, 0
 	for {
 		tok, err := dec.Token()
 		if err != nil {
 			return nombres
 		}
+		dentro := objeto == n && prof >= 3
 		switch e := tok.(type) {
 		case xml.StartElement:
 			prof++
@@ -117,15 +128,33 @@ func nombresElementos(t *testing.T, src []byte, n int) []string {
 				objeto++
 			}
 			if prof >= 3 && objeto == n {
+				if len(pila) > 0 {
+					pila[len(pila)-1].hijos = true
+				}
 				nombres = append(nombres, e.Name.Local)
+				pila = append(pila, &abierto{pos: len(nombres) - 1})
+			}
+		case xml.CharData:
+			if dentro && len(pila) > 0 {
+				pila[len(pila)-1].texto.Write(e)
 			}
 		case xml.EndElement:
+			if dentro && len(pila) > 0 {
+				a := pila[len(pila)-1]
+				pila = pila[:len(pila)-1]
+				if !a.hijos {
+					nombres[a.pos] += "=" + strings.TrimSpace(a.texto.String())
+				}
+			}
 			prof--
 		}
 	}
 }
 
 func recorrer(n domain.NodoEIAC, acc []string) []string {
+	if n.EsHoja() {
+		return append(acc, n.Nombre+"="+n.Valor)
+	}
 	acc = append(acc, n.Nombre)
 	for _, h := range n.Hijos {
 		acc = recorrer(h, acc)
