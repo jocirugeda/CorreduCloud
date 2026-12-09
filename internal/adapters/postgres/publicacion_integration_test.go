@@ -27,8 +27,10 @@ var updateVault = flag.Bool("update", false, "regenera testdata/vault/integracio
 var (
 	reUUID        = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 	reActualizado = regexp.MustCompile(`(?m)^actualizado: .*$`)
-	reInforme     = regexp.MustCompile(`_EIAC/Informes/\d{4}-\d{2}-\d{2} `)
-	reEnlace      = regexp.MustCompile(`\[\[([^\]|#]+)`)
+	// Hora a la que llegó cada objeto EIAC (sección "Datos EIAC").
+	reRecibidoEIAC = regexp.MustCompile(`( recibido en .* el )\d{4}-\d{2}-\d{2} \d{2}:\d{2}\.`)
+	reInforme      = regexp.MustCompile(`_EIAC/Informes/\d{4}-\d{2}-\d{2} `)
+	reEnlace       = regexp.MustCompile(`\[\[([^\]|#]+)`)
 )
 
 // enlacesRotos devuelve los wikilinks de las notas del vault que no
@@ -91,6 +93,7 @@ func volcarVault(t *testing.T, dir string) string {
 		}
 		s := reUUID.ReplaceAllString(string(b), "<uuid>")
 		s = reActualizado.ReplaceAllString(s, "actualizado: <hora>")
+		s = reRecibidoEIAC.ReplaceAllString(s, "${1}<hora>.")
 		notas = append(notas, "==> "+rel+" <==\n"+s)
 		return nil
 	})

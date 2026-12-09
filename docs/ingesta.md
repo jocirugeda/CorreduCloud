@@ -65,6 +65,7 @@ Por cada póliza, dentro de su punto de guardado:
 | Catálogos | Compañía por código DGS y ramo por código; si no están, ERROR `COMPANIA_DESCONOCIDA` o `RAMO_DESCONOCIDO` y el registro se descarta. |
 | Póliza | `UpsertPoliza` por (compañía, número, certificado). |
 | Movimiento | Uno por póliza y fichero, con el fragmento EIAC en `datos_origen`. |
+| Objeto EIAC | La `<Poliza>` completa en `objeto_eiac`, si no es idéntica a la última guardada; si cambia, se encola `POLIZA` (no las fichas de los clientes, que no la muestran). Recibos, siniestros y mensajes guardan también el suyo ([obsidian-vault.md § 2.1](obsidian-vault.md#21-datos-eiac)). |
 | Clientes | `UpsertCliente` por documento. Si el nombre es muy distinto del guardado (`domain.NombreMuyDistinto`), se conserva el guardado con el aviso `NOMBRE_DISCREPANTE`. |
 | Contactos | Antes de uno principal, `ClearContactoPrincipal`. `origen_fichero_id` es el fichero en que llegó por primera vez. |
 | Intervinientes | Se dejan exactamente los que trae la póliza, borrando e insertando solo los que cambian. |

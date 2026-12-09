@@ -354,6 +354,14 @@ vuelve a ejecutar el vault y genera un vault de ejemplo con los nuevos paneles
 
 *Resultado:* juego de ficheros EIAC V06 sintéticos (20 pólizas y 81 recibos de 6 compañías, 7 ramos, 8 comunidades autónomas, personas físicas y jurídicas, una colectiva de accidentes con 5 certificados, altas de 2025 y cartera anterior, una anulación con extorno), ingerido con la CLI junto con los ficheros de prueba de siniestros y mensajes en una BD limpia, y publicado con `bootstrap-vault` y `worker -una-vez` en `/home/javier/LIDR_WORK/PROYECTO_INIT/vault-ejemplo` (fuera del repositorio): 153 eventos publicados sin fallos, sin enlaces rotos y con todas las propiedades de los paneles DGSFP rellenas.
 
+**Prompt 14** (volcado completo de los objetos EIAC en las notas, Claude Code):
+
+```
+quiero que en las notas correspondientes a las entidades EIAC , que se vuelquen TODOS los bloques de campos  de forma estructurada segun los bloques que tenga el esquema , de forma que no quede nada pendiente de volcar
+```
+
+*Resultado:* las notas de póliza, recibo y siniestro terminan con la sección `## Datos EIAC`, que vuelca el objeto EIAC completo con la estructura del esquema: campos de cada bloque en tablas *Campo | Valor*, bloques hijos como encabezados (numerados si se repiten) y, por debajo del nivel 6, tablas con la ruta de cada campo. La ingesta captura el árbol completo de cada `<Poliza>`, `<Recibo>`, `<Siniestro>` y `<Mensaje>` (`eiac.DecodificarObjeto`) y lo guarda en la nueva tabla `objeto_eiac` (migración `000013`), sin repetir objetos idénticos; póliza y recibo publican el último objeto recibido y el siniestro, todos los suyos y los de sus mensajes. Tests unitarios del árbol (todos los elementos de los ficheros de prueba) y del renderizado, tests de integración ajustados y golden del vault regenerado; documentado en `docs/obsidian-vault.md` § 2.1, `docs/base-de-datos.md`, `docs/ingesta.md` y el modelo de datos del README.
+
 ---
 
 ### 7. Pull Requests

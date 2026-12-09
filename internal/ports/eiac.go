@@ -65,6 +65,8 @@ type EIACPoliza struct {
 	Poliza         domain.Poliza           `json:"poliza"`
 	Intervinientes []domain.Interviniente  `json:"intervinientes"`
 	Movimiento     domain.MovimientoPoliza `json:"movimiento"`
+	// Objeto es la <Poliza> completa tal como llegó, para volcarla en la nota.
+	Objeto *domain.NodoEIAC `json:"-"`
 }
 
 // EIACMensaje es un mensaje de tramitación de un siniestro (V07.1): se
@@ -80,6 +82,9 @@ type EIACMensaje struct {
 	Titulo          string        `json:"titulo"`        // claves_mensajetitulo (RC-01…)
 	TituloEntidad   string        `json:"tituloEntidad"` // literal de la compañía
 	Adjuntos        []EIACAdjunto `json:"adjuntos,omitempty"`
+	// Objeto es el <Mensaje> completo tal como llegó, para volcarlo en la
+	// nota de su siniestro.
+	Objeto *domain.NodoEIAC `json:"-"`
 }
 
 // EIACAdjunto es la referencia a un fichero adjunto de un mensaje. El fichero

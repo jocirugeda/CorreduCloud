@@ -80,3 +80,9 @@ Ninguno.
 {{else}}
 Ninguno.
 {{end -}}
+{{- with .V.Objeto}}
+
+## Datos EIAC
+
+{{datosEIAC . 3}}
+{{end -}}

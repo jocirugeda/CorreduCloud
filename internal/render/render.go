@@ -40,6 +40,8 @@ var plantillas = template.Must(template.New("").Funcs(template.FuncMap{
 	"grupoRamo":       GrupoRamo,
 	"ccaa":            CCAA,
 	"reciboNP":        ReciboNuevaProduccion,
+	"datosEIAC":       DatosEIAC,
+	"objetosEIAC":     ObjetosEIAC,
 }).ParseFS(fsPlantillas, "plantillas/*.md.tmpl"))
 
 // Nota es una nota generada.
@@ -123,12 +125,18 @@ func Poliza(n ports.NotaPolizaVault) (Nota, error) {
 	for _, s := range n.Siniestros {
 		ts = append(ts, s.Actualizado)
 	}
+	if n.Objeto != nil {
+		ts = append(ts, n.Objeto.Recibido)
+	}
 	return ejecutar("poliza.md.tmpl", NombrePoliza(n.Poliza), EtiquetasPoliza(n.Poliza), ultima(ts...), n)
 }
 
 // Recibo genera la nota de un recibo.
 func Recibo(r ports.ReciboVault) (Nota, error) {
 	t := ultima(r.Actualizado, r.Poliza.Actualizado, r.Poliza.Tomador.Actualizado)
+	if r.Objeto != nil {
+		t = ultima(t, r.Objeto.Recibido)
+	}
 	return ejecutar("recibo.md.tmpl", NombreRecibo(r), EtiquetasRecibo(r), t, r)
 }
 
@@ -137,6 +145,9 @@ func Siniestro(s ports.SiniestroVault) (Nota, error) {
 	ts := []time.Time{s.Actualizado, s.Poliza.Actualizado, s.Poliza.Tomador.Actualizado}
 	for _, m := range s.Mensajes {
 		ts = append(ts, m.Fecha)
+	}
+	for _, o := range s.Objetos {
+		ts = append(ts, o.Recibido)
 	}
 	return ejecutar("siniestro.md.tmpl", NombreSiniestro(s), EtiquetasSiniestro(s), ultima(ts...), s)
 }

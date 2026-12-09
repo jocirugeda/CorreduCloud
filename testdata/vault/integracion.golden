@@ -262,6 +262,192 @@ Turismo 1234-ABC
 | [[S-AUT-0001-01 MAPFRE-AUT-0001]] | Abierto | 2026-11-15 |  |
 | [[S-AUT-0001-02 MAPFRE-AUT-0001]] | Cerrado | 2026-04-02 | 2026-06-30 |
 
+## Datos EIAC
+
+Objeto `<Poliza>` recibido en polizas\_autos.xml el <hora>.
+
+| Campo | Valor |
+|---|---|
+| SituacionPoliza | EV |
+| ClasePoliza | NP |
+| DuracionPoliza | RE |
+| FraccionPago | ME |
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-03-01T00:00:00 |
+| FechaEfectoInicial | 2026-03-01T00:00:00 |
+| FechaEfectoActual | 2026-03-01T00:00:00 |
+| FechaVencimiento | 2027-03-01T00:00:00 |
+| FechaEmision | 2026-03-01T00:00:00 |
+
+### DatosRiesgos
+
+#### Riesgo
+
+| Campo | Valor |
+|---|---|
+| DescripcionRiesgo | Turismo 1234-ABC |
+| FechaInicio | 2026-03-01T00:00:00 |
+
+##### RiesgoAutos
+
+###### Vehiculo
+
+| Campo | Valor |
+|---|---|
+| Matricula | 1234ABC |
+| ClaseVehiculo | AU |
+| Marca | Marca |
+| Modelo | Modelo |
+
+###### Conductores
+
+| Campo | Valor |
+|---|---|
+| Conductor 1 › DatosConductor › TipoIdentificacion | NI |
+| Conductor 1 › DatosConductor › IdPersona | 87654321-x |
+| Conductor 1 › DatosConductor › Nombre | Pedro |
+| Conductor 1 › DatosConductor › Apellido1 | Ruiz |
+| Conductor 1 › DatosConductor › Sexo | HO |
+| Conductor 1 › DatosConductor › FechaNacimiento | 1990-05-20T00:00:00 |
+| Conductor 1 › ClaseConductor | OC |
+| Conductor 1 › FechaPermiso | 2010-06-01T00:00:00 |
+| Conductor 2 › DatosConductor › TipoIdentificacion | NI |
+| Conductor 2 › DatosConductor › IdPersona | 12345678Z |
+| Conductor 2 › DatosConductor › Nombre | María |
+| Conductor 2 › DatosConductor › Apellido1 | García |
+| Conductor 2 › DatosConductor › Apellido2 | López |
+| Conductor 2 › DatosConductor › Sexo | MU |
+| Conductor 2 › ClaseConductor | HA |
+| Conductor 2 › FechaPermiso | 2005-01-10T00:00:00 |
+
+##### DatosCoberturas
+
+###### Cobertura
+
+| Campo | Valor |
+|---|---|
+| IdCobertura | COB01 |
+| DescripcionCobertura | Cobertura básica |
+| ModalidadValoracion | PR |
+| DatosImportes › PrimaTotal | 450.30 |
+
+### DatosImportes
+
+#### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 450.30 |
+| PrimaNeta | 400 |
+
+### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosFormaPago
+
+| Campo | Valor |
+|---|---|
+| ClaseFormaPago | CC |
+
+##### DatosCuentaCorriente
+
+| Campo | Valor |
+|---|---|
+| IBAN | ES0000000000000000000000 |
+
+### Tomador
+
+#### PersonaFisica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | NI |
+| IdPersona | 12345678-z |
+| Nombre | María |
+| Apellido1 | García |
+| Apellido2 | López |
+| Sexo | MU |
+| FechaNacimiento | 1980-04-15T00:00:00 |
+
+##### Domicilio
+
+| Campo | Valor |
+|---|---|
+| NombreVia | Mayor |
+| CodigoPostal | 28001 |
+| Poblacion | Madrid |
+| Provincia | 28 |
+| ClaseVia | Calle |
+| OtrosDatosVia | Número 1, 2º B |
+| Pais | ESP |
+
+##### DatosContacto
+
+###### Telefonos
+
+| Campo | Valor |
+|---|---|
+| Telefono 1 › Número | +34600000001 |
+| Telefono 1 › Clase | MV |
+| Telefono 2 › Número | +34910000001 |
+| Telefono 2 › Clase | CS |
+
+###### Emails
+
+| Campo | Valor |
+|---|---|
+| Email › Direccion | Maria.Garcia@Example.com |
+
+### Asegurado
+
+#### PersonaFisica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | NI |
+| IdPersona | 12345678Z |
+| Nombre | María |
+| Apellido1 | García |
+| Apellido2 | López |
+| Sexo | MU |
+
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-03 MAPFRE-AUT-0001 R-0001.md <==
 ---
 tipo: recibo
@@ -313,6 +499,94 @@ tags:
 | Prima total | 412.50 € |
 | Comisión | 41.25 € |
 | Liquidado con la compañía | no |
+
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0001 |
+| SituacionRecibo | CO |
+| ClaseRecibo | NP |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-03-05T00:00:00 |
+| FechaEfectoInicial | 2026-03-01T00:00:00 |
+| FechaEfectoActual | 2026-03-01T00:00:00 |
+| FechaVencimiento | 2027-03-01T00:00:00 |
+| FechaEmision | 2026-03-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 412.50 |
+| PrimaNeta | 375.00 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | 41.25 |
+| ComisionLiquida | 41.25 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-03-01T00:00:00 |
 
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-03 MAPFRE-AUT-0001 R-0002.md <==
 ---
@@ -366,6 +640,94 @@ tags:
 | Comisión | 10.31 € |
 | Liquidado con la compañía | sí (2026-04-30) |
 
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0002 |
+| SituacionRecibo | LI |
+| ClaseRecibo | CA |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-04-30T00:00:00 |
+| FechaEfectoInicial | 2026-03-01T00:00:00 |
+| FechaEfectoActual | 2026-03-01T00:00:00 |
+| FechaVencimiento | 2026-06-01T00:00:00 |
+| FechaEmision | 2026-03-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 103.13 |
+| PrimaNeta | 93.75 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | 10.31 |
+| ComisionLiquida | 10.31 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-03-01T00:00:00 |
+
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-06 MAPFRE-AUT-0001 R-0003.md <==
 ---
 tipo: recibo
@@ -418,6 +780,94 @@ tags:
 | Comisión | 10.31 € |
 | Liquidado con la compañía | no |
 
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0003 |
+| SituacionRecibo | RE |
+| ClaseRecibo | SU |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-06-10T00:00:00 |
+| FechaEfectoInicial | 2026-06-01T00:00:00 |
+| FechaEfectoActual | 2026-06-01T00:00:00 |
+| FechaVencimiento | 2026-09-01T00:00:00 |
+| FechaEmision | 2026-06-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 103.13 |
+| PrimaNeta | 93.75 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | 10.31 |
+| ComisionLiquida | 10.31 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-06-01T00:00:00 |
+
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-06 MAPFRE-AUT-0001 R-0004.md <==
 ---
 tipo: recibo
@@ -467,6 +917,93 @@ tags:
 | Prima total | 50.00 € |
 | Comisión | 5.00 € |
 | Liquidado con la compañía | no |
+
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0004 |
+| SituacionRecibo | DE |
+| ClaseRecibo | MO |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-06-15T00:00:00 |
+| FechaEfectoInicial | 2026-06-01T00:00:00 |
+| FechaEfectoActual | 2026-06-01T00:00:00 |
+| FechaVencimiento | 2026-09-01T00:00:00 |
+| FechaEmision | 2026-06-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 50.00 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | 5.00 |
+| ComisionLiquida | 5.00 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-06-01T00:00:00 |
 
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-07 MAPFRE-AUT-0001 R-0005.md <==
 ---
@@ -520,6 +1057,94 @@ tags:
 | Comisión | -6.00 € |
 | Liquidado con la compañía | no |
 
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0005 |
+| SituacionRecibo | PE |
+| ClaseRecibo | EX |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-07-01T00:00:00 |
+| FechaEfectoInicial | 2026-07-01T00:00:00 |
+| FechaEfectoActual | 2026-07-01T00:00:00 |
+| FechaVencimiento | 2027-03-01T00:00:00 |
+| FechaEmision | 2026-07-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | -60.00 |
+| PrimaNeta | -55.00 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | -6.00 |
+| ComisionLiquida | -6.00 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-07-01T00:00:00 |
+
 ==> Clientes/12345678Z - García López, María/Pólizas/MAPFRE-AUT-0001 (vehiculos_ferroviarios)/Recibos/2026-08 MAPFRE-AUT-0001 R-0006.md <==
 ---
 tipo: recibo
@@ -571,6 +1196,94 @@ tags:
 | Prima total | 200.00 € |
 | Comisión | 0.00 € |
 | Liquidado con la compañía | no |
+
+## Datos EIAC
+
+Objeto `<Recibo>` recibido en recibos.xml el <hora>.
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### DatosRecibo
+
+| Campo | Valor |
+|---|---|
+| IdRecibo | R-0006 |
+| SituacionRecibo | AN |
+| ClaseRecibo | AE |
+
+#### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-08-02T00:00:00 |
+| FechaEfectoInicial | 2026-08-01T00:00:00 |
+| FechaEfectoActual | 2026-08-01T00:00:00 |
+| FechaVencimiento | 2027-03-01T00:00:00 |
+| FechaEmision | 2026-08-01T00:00:00 |
+
+#### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosImportes
+
+##### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 200.00 |
+| PrimaNeta | 190.00 |
+
+#### DatosComisiones
+
+##### Comision
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseComision | ME |
+| ComisionBruta | 0 |
+| ComisionLiquida | 0 |
+
+#### MovimientosRecibo
+
+##### Movimiento
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| ClaseMovimiento | EM |
+| FechaMovimiento | 2026-08-01T00:00:00 |
 
 ==> Clientes/12345678Z - García López, María/Pólizas/MUTUA_MADRILEÑA-VID-0001 (accidentes)/MUTUA_MADRILEÑA-VID-0001 (accidentes).md <==
 ---
@@ -643,6 +1356,175 @@ Ninguno.
 
 Ninguno.
 
+## Datos EIAC
+
+Objeto `<Poliza>` recibido en polizas\_vida.xml el <hora>.
+
+| Campo | Valor |
+|---|---|
+| SituacionPoliza | EV |
+| ClasePoliza | NP |
+| DuracionPoliza | RE |
+| FraccionPago | SE |
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | VID-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | M0083 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 211 |
+| RamoEntidad | R211 |
+| DescripcionRamo | Vida |
+
+### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-09-01T00:00:00 |
+| FechaEfectoInicial | 2026-09-01T00:00:00 |
+| FechaEfectoActual | 2026-09-01T00:00:00 |
+| FechaVencimiento | 9999-12-31T00:00:00 |
+| FechaEmision | 2026-09-01T00:00:00 |
+
+### DatosRiesgos
+
+#### Riesgo
+
+| Campo | Valor |
+|---|---|
+| DescripcionRiesgo | Vida riesgo |
+| FechaInicio | 2026-09-01T00:00:00 |
+
+##### RiesgoVida
+
+###### Persona
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | NI |
+| IdPersona | 00000000T |
+| Nombre | Lucía |
+| Apellido1 | Pérez |
+| Apellido2 | Sanz |
+| Sexo | MU |
+| FechaNacimiento | 1975-12-01T00:00:00 |
+
+##### DatosCoberturas
+
+###### Cobertura
+
+| Campo | Valor |
+|---|---|
+| IdCobertura | COB01 |
+| DescripcionCobertura | Cobertura básica |
+| ModalidadValoracion | PR |
+| DatosImportes › PrimaTotal | 89.99 |
+
+##### Beneficiarios
+
+###### Beneficiario 1
+
+| Campo | Valor |
+|---|---|
+| Persona › PersonaFisica › TipoIdentificacion | NI |
+| Persona › PersonaFisica › IdPersona | 87654321X |
+| Persona › PersonaFisica › Nombre | Pedro |
+| Persona › PersonaFisica › Apellido1 | Ruiz |
+| Persona › PersonaFisica › Sexo | HO |
+| Orden | 1 |
+
+###### Beneficiario 2
+
+| Campo | Valor |
+|---|---|
+| Orden | 2 |
+| DescripcionBeneficiario | Herederos legales |
+
+### DatosImportes
+
+#### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 89.99 |
+| PrimaNeta | 85.1 |
+
+### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosFormaPago
+
+| Campo | Valor |
+|---|---|
+| ClaseFormaPago | CC |
+
+##### DatosCuentaCorriente
+
+| Campo | Valor |
+|---|---|
+| IBAN | ES0000000000000000000000 |
+
+### Tomador
+
+#### PersonaFisica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | NI |
+| IdPersona | 12345678Z |
+| Nombre | María |
+| Apellido1 | García |
+| Apellido2 | López |
+| Sexo | MU |
+
+##### Domicilio
+
+| Campo | Valor |
+|---|---|
+| NombreVia | Mayor |
+| CodigoPostal | 28001 |
+| Poblacion | Madrid |
+| Provincia | 28 |
+| ClaseVia | Calle |
+| OtrosDatosVia | Número 1, 2º B |
+| Pais | ESP |
+
+### Asegurado
+
+#### PersonaFisica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | PS |
+| IdPersona | ab-123456 |
+| Nombre | Anna |
+| Apellido1 | Müller |
+| Sexo | MU |
+
 ==> Clientes/12345678Z - García López, María/Siniestros/S-AUT-0001-01 MAPFRE-AUT-0001/S-AUT-0001-01 MAPFRE-AUT-0001.md <==
 ---
 tipo: siniestro
@@ -698,6 +1580,171 @@ Colisión por alcance en semáforo
 > [!note] 2026-11-19 14:00 · M-0004 · Nota del tramitador
 > Documentación con nombres no admitidos.
 
+## Datos EIAC
+
+### 1. Siniestro
+
+Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+
+#### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+##### DatosMediador
+
+###### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+##### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+##### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+#### DatosSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0001-01 |
+| FechaDeclaracion | 2026-11-16T00:00:00 |
+| FechaOcurrencia | 2026-11-15T00:00:00 |
+| PosicionSiniestro | RE |
+| DescripcionSiniestro | Colisión por alcance en semáforo |
+| TipologiaSiniestro | 1301 |
+| ImporteReserva | 1500.00 |
+
+##### SituacionesSiniestro
+
+###### Situacion
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | AP |
+| FechaSituacion | 2026-11-16T00:00:00 |
+
+##### Asegurado
+
+| Campo | Valor |
+|---|---|
+| IdRiesgo | R01 |
+
+### 2. Mensaje
+
+Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+
+#### DatosMensaje
+
+| Campo | Valor |
+|---|---|
+| Fecha | 2026-11-18T09:30:00 |
+| IdMensaje | M-0001 |
+| Sistema | false |
+| Contenido | Reclamación iniciada de acuerdo con el parte amistoso firmado por ambos conductores. |
+| ExisteAdjunto | true |
+
+##### Adjuntos
+
+###### Adjunto 1
+
+| Campo | Valor |
+|---|---|
+| ClaseDocumento | SIN-03 |
+| Descripcion | Parte amistoso |
+| Nombre | parte\_amistoso.pdf |
+
+###### Adjunto 2
+
+| Campo | Valor |
+|---|---|
+| ClaseDocumento | SIN-08 |
+| Descripcion | Fotografías de los daños |
+| Nombre | fotos\_danos.zip |
+
+#### MensajeSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0001-01 |
+| Ambito | RC |
+| Titulo | RC-01 |
+| TituloEntidad | Reclamación iniciada |
+
+### 3. Mensaje
+
+Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+
+#### DatosMensaje
+
+| Campo | Valor |
+|---|---|
+| Fecha | 2026-11-19T12:00:00 |
+| IdMensaje | M-0002 |
+| Sistema | true |
+| Contenido | Perito asignado al expediente. |
+| ExisteAdjunto | false |
+
+#### MensajeSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0001-01 |
+| Ambito | VA |
+| Titulo | VA-01 |
+| TituloEntidad | Asignación de perito |
+
+### 4. Mensaje
+
+Objeto `<Mensaje>` recibido en mensajes.xml el <hora>.
+
+#### DatosMensaje
+
+| Campo | Valor |
+|---|---|
+| Fecha | 2026-11-19T14:00:00 |
+| IdMensaje | M-0004 |
+| Sistema | false |
+| Contenido | Documentación con nombres no admitidos. |
+| ExisteAdjunto | true |
+
+##### Adjuntos
+
+###### Adjunto 1
+
+| Campo | Valor |
+|---|---|
+| Descripcion | Ruta relativa |
+| Nombre | ../fuera.pdf |
+
+###### Adjunto 2
+
+| Campo | Valor |
+|---|---|
+| Descripcion | Sin nombre de fichero |
+
+#### MensajeSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0001-01 |
+| Ambito | TI |
+| Titulo | TI-11 |
+| TituloEntidad | Nota del tramitador |
+
 ==> Clientes/12345678Z - García López, María/Siniestros/S-AUT-0001-02 MAPFRE-AUT-0001/S-AUT-0001-02 MAPFRE-AUT-0001.md <==
 ---
 tipo: siniestro
@@ -744,6 +1791,96 @@ Rotura de luna
 ## Tramitación
 
 Sin mensajes.
+
+## Datos EIAC
+
+### 1. Siniestro
+
+Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+
+#### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0001 |
+
+##### DatosMediador
+
+###### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+##### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+##### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+#### DatosSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0001-02 |
+| FechaDeclaracion | 2026-04-03T00:00:00 |
+| FechaOcurrencia | 2026-04-02T00:00:00 |
+| PosicionSiniestro | RE |
+| DescripcionSiniestro | Rotura de luna |
+| TipologiaSiniestro | 1301 |
+| ImporteReserva | 0.00 |
+
+##### SituacionesSiniestro
+
+###### Situacion 1
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | AP |
+| FechaSituacion | 2026-04-03T00:00:00 |
+
+###### Situacion 2
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | CE |
+| FechaSituacion | 2026-06-30T00:00:00 |
+
+##### Asegurado
+
+| Campo | Valor |
+|---|---|
+| IdRiesgo | R01 |
+
+##### PagosSiniestro
+
+###### PagoSiniestro 1
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 1 |
+| FechaPago | 2026-05-10T00:00:00 |
+| FechaLiquidacion | 2026-05-10T00:00:00 |
+| ImportePago | 250.00 |
+
+###### PagoSiniestro 2
+
+| Campo | Valor |
+|---|---|
+| NumeroOrden | 2 |
+| FechaPago | 2026-06-20T00:00:00 |
+| FechaLiquidacion | 2026-06-20T00:00:00 |
+| ImportePago | 120.50 |
 
 ==> Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md <==
 ---
@@ -954,6 +2091,137 @@ Ninguno.
 | [[S-AUT-0002-02 MAPFRE-AUT-0002]] | Rechazado | 2026-08-10 | 2026-09-01 |
 | [[S-AUT-0002-01 MAPFRE-AUT-0002]] | Abierto | 2026-05-01 |  |
 
+## Datos EIAC
+
+Objeto `<Poliza>` recibido en polizas\_autos.xml el <hora>.
+
+| Campo | Valor |
+|---|---|
+| SituacionPoliza | EV |
+| ClasePoliza | CA |
+| DuracionPoliza | RE |
+| FraccionPago | EX |
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0002 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-10-01T00:00:00 |
+| FechaEfectoInicial | 2023-11-01T00:00:00 |
+| FechaEfectoActual | 2026-11-01T00:00:00 |
+| FechaVencimiento | 2027-11-01T00:00:00 |
+| FechaEmision | 2026-10-01T00:00:00 |
+
+### DatosRiesgos
+
+#### Riesgo
+
+| Campo | Valor |
+|---|---|
+| DescripcionRiesgo | Furgoneta 5678-DEF |
+| FechaInicio | 2024-11-01T00:00:00 |
+
+##### RiesgoAutos
+
+###### Vehiculo
+
+| Campo | Valor |
+|---|---|
+| Matricula | 5678DEF |
+| ClaseVehiculo | FU |
+| Marca | Marca |
+| Modelo | Modelo |
+
+##### DatosCoberturas
+
+###### Cobertura
+
+| Campo | Valor |
+|---|---|
+| IdCobertura | COB01 |
+| DescripcionCobertura | Cobertura básica |
+| ModalidadValoracion | PR |
+| DatosImportes › PrimaTotal | 1200 |
+
+### DatosImportes
+
+#### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 1200 |
+| PrimaNeta | 1050.5 |
+
+### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosFormaPago
+
+| Campo | Valor |
+|---|---|
+| ClaseFormaPago | CC |
+
+##### DatosCuentaCorriente
+
+| Campo | Valor |
+|---|---|
+| IBAN | ES0000000000000000000000 |
+
+### Tomador
+
+#### PersonaJuridica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | NI |
+| IdPersona | B12345674 |
+| RazonSocial | Transportes Ejemplo, S.L. |
+
+##### Domicilio
+
+| Campo | Valor |
+|---|---|
+| NombreVia | Polígono Sur |
+| CodigoPostal | 41001 |
+| Poblacion | Sevilla |
+| Provincia | 41 |
+| ClaseVia | Calle |
+| OtrosDatosVia | Nave 3 |
+| Pais | ESP |
+
 ==> Clientes/B12345674 - Transportes Ejemplo, S.L/Siniestros/S-AUT-0002-01 MAPFRE-AUT-0002/S-AUT-0002-01 MAPFRE-AUT-0002.md <==
 ---
 tipo: siniestro
@@ -1000,6 +2268,84 @@ Daños por granizo, reabierto por nuevos daños
 
 Sin mensajes.
 
+## Datos EIAC
+
+### 1. Siniestro
+
+Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+
+#### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0002 |
+
+##### DatosMediador
+
+###### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+##### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+##### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+#### DatosSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0002-01 |
+| FechaDeclaracion | 2026-05-02T00:00:00 |
+| FechaOcurrencia | 2026-05-01T00:00:00 |
+| PosicionSiniestro | RE |
+| DescripcionSiniestro | Daños por granizo, reabierto por nuevos daños |
+| TipologiaSiniestro | 1301 |
+| ImporteReserva | 800.00 |
+| TotalPagos | 300.00 |
+
+##### SituacionesSiniestro
+
+###### Situacion 1
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | RA |
+| FechaSituacion | 2026-10-01T00:00:00 |
+
+###### Situacion 2
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | AP |
+| FechaSituacion | 2026-05-02T00:00:00 |
+
+###### Situacion 3
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | CE |
+| FechaSituacion | 2026-07-15T00:00:00 |
+
+##### Asegurado
+
+| Campo | Valor |
+|---|---|
+| IdRiesgo | R01 |
+
 ==> Clientes/B12345674 - Transportes Ejemplo, S.L/Siniestros/S-AUT-0002-02 MAPFRE-AUT-0002/S-AUT-0002-02 MAPFRE-AUT-0002.md <==
 ---
 tipo: siniestro
@@ -1044,6 +2390,75 @@ Siniestro sin cobertura
 ## Tramitación
 
 Sin mensajes.
+
+## Datos EIAC
+
+### 1. Siniestro
+
+Objeto `<Siniestro>` recibido en siniestros.xml el <hora>.
+
+#### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | AUT-0002 |
+
+##### DatosMediador
+
+###### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+##### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0058 |
+
+##### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 241 |
+| RamoEntidad | R241 |
+| DescripcionRamo | Automóviles |
+
+#### DatosSiniestro
+
+| Campo | Valor |
+|---|---|
+| IdSiniestroEntidad | S-AUT-0002-02 |
+| FechaDeclaracion | 2026-08-11T00:00:00 |
+| FechaOcurrencia | 2026-08-10T00:00:00 |
+| PosicionSiniestro | RE |
+| DescripcionSiniestro | Siniestro sin cobertura |
+| TipologiaSiniestro | 1301 |
+
+##### SituacionesSiniestro
+
+###### Situacion 1
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | AP |
+| FechaSituacion | 2026-08-11T00:00:00 |
+
+###### Situacion 2
+
+| Campo | Valor |
+|---|---|
+| SituacionSiniestro | RC |
+| FechaSituacion | 2026-09-01T00:00:00 |
+
+##### Asegurado
+
+| Campo | Valor |
+|---|---|
+| IdRiesgo | R01 |
 
 ==> Clientes/X1234567L - Smith, John/Pólizas/ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)/ALLIANZ-HOG-0001 (otros_danos_a_los_bienes).md <==
 ---
@@ -1112,6 +2527,170 @@ Ninguno.
 ## Siniestros
 
 Ninguno.
+
+## Datos EIAC
+
+Objeto `<Poliza>` recibido en polizas\_hogar.xml el <hora>.
+
+| Campo | Valor |
+|---|---|
+| SituacionPoliza | AN |
+| ClasePoliza | AN |
+| DuracionPoliza | RE |
+| FraccionPago | AN |
+
+### DatosPoliza
+
+| Campo | Valor |
+|---|---|
+| IdPoliza | HOG-0001 |
+
+#### DatosMediador
+
+##### IdMediador
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | ME01 |
+| CodigoDGS | J9999 |
+
+#### CodigoEntidad
+
+| Campo | Valor |
+|---|---|
+| CodigoInterno | EA01 |
+| CodigoDGS | C0109 |
+
+#### DatosRamo
+
+| Campo | Valor |
+|---|---|
+| RamoDGS | 291 |
+| RamoEntidad | R291 |
+| DescripcionRamo | Multirriesgo hogar |
+
+### DatosAnulacion
+
+| Campo | Valor |
+|---|---|
+| FechaAnulacion | 2026-10-15T00:00:00 |
+| MotivoAnulacion | AC |
+
+### Fechas
+
+| Campo | Valor |
+|---|---|
+| FechaSituacion | 2026-10-20T00:00:00 |
+| FechaEfectoInicial | 2026-06-15T00:00:00 |
+| FechaEfectoActual | 2026-06-15T00:00:00 |
+| FechaVencimiento | 2027-06-15T00:00:00 |
+| FechaEmision | 2026-10-20T00:00:00 |
+
+### DatosRiesgos
+
+#### Riesgo
+
+| Campo | Valor |
+|---|---|
+| DescripcionRiesgo | Vivienda habitual |
+| FechaInicio | 2025-06-15T00:00:00 |
+
+##### RiesgoHogar
+
+| Campo | Valor |
+|---|---|
+| ClaseInmueble | CA |
+| UsoInmueble | HA |
+
+###### SituacionRiesgo
+
+| Campo | Valor |
+|---|---|
+| NombreVia | del Mar |
+| CodigoPostal | 46001 |
+| Poblacion | Valencia |
+| Provincia | 46 |
+| ClaseVia | Calle |
+| OtrosDatosVia | Número 7 |
+| Pais | ESP |
+
+###### Capitales
+
+| Campo | Valor |
+|---|---|
+| Capital › Bien | CONTINENTE |
+| Capital › ModalidadValoracion | PR |
+| Capital › Importe | 150000 |
+
+##### DatosCoberturas
+
+###### Cobertura
+
+| Campo | Valor |
+|---|---|
+| IdCobertura | COB01 |
+| DescripcionCobertura | Cobertura básica |
+| ModalidadValoracion | PR |
+| DatosImportes › PrimaTotal | 320.75 |
+
+### DatosImportes
+
+#### Importes
+
+| Campo | Valor |
+|---|---|
+| PrimaTotal | 320.75 |
+| PrimaNeta | 290 |
+
+### GestionCobro
+
+| Campo | Valor |
+|---|---|
+| ClaseGestion | CO |
+
+#### DatosFormaPago
+
+| Campo | Valor |
+|---|---|
+| ClaseFormaPago | CC |
+
+##### DatosCuentaCorriente
+
+| Campo | Valor |
+|---|---|
+| IBAN | ES0000000000000000000000 |
+
+### Tomador
+
+#### PersonaFisica
+
+| Campo | Valor |
+|---|---|
+| TipoIdentificacion | EX |
+| IdPersona | x1234567l |
+| Nombre | John |
+| Apellido1 | Smith |
+| Sexo | HO |
+
+##### Domicilio
+
+| Campo | Valor |
+|---|---|
+| NombreVia | del Mar |
+| CodigoPostal | 46001 |
+| Poblacion | Valencia |
+| Provincia | 46 |
+| ClaseVia | Calle |
+| OtrosDatosVia | Número 7 |
+| Pais | ESP |
+
+##### DatosContacto
+
+###### Emails
+
+| Campo | Valor |
+|---|---|
+| Email › Direccion | john.smith@example.com |
 
 ==> Clientes/X1234567L - Smith, John/X1234567L - Smith, John.md <==
 ---

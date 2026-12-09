@@ -133,6 +133,9 @@ func (r *Repository) Poliza(ctx context.Context, id uuid.UUID) (ports.NotaPoliza
 	for _, s := range siniestros {
 		n.Siniestros = append(n.Siniestros, siniestroVault(s, p))
 	}
+	if n.Objeto, err = ultimoObjetoVault(ctx, q, ports.AgregadoPoliza, id); err != nil {
+		return ports.NotaPolizaVault{}, err
+	}
 	return n, nil
 }
 
@@ -147,7 +150,11 @@ func (r *Repository) Recibo(ctx context.Context, id uuid.UUID) (ports.ReciboVaul
 	if err != nil {
 		return ports.ReciboVault{}, err
 	}
-	return reciboVault(rec, p), nil
+	rv := reciboVault(rec, p)
+	if rv.Objeto, err = ultimoObjetoVault(ctx, q, ports.AgregadoRecibo, id); err != nil {
+		return ports.ReciboVault{}, err
+	}
+	return rv, nil
 }
 
 // Siniestro implementa ports.PublicacionRepo.
@@ -186,6 +193,9 @@ func (r *Repository) Siniestro(ctx context.Context, id uuid.UUID) (ports.Siniest
 			Origen:        n.Origen,
 			Adjuntos:      porNota[n.ID],
 		})
+	}
+	if sv.Objetos, err = objetosVault(ctx, q, ports.AgregadoSiniestro, id); err != nil {
+		return ports.SiniestroVault{}, err
 	}
 	return sv, nil
 }

@@ -95,7 +95,11 @@ func (l *lote) guardarMensaje(ctx context.Context, q *pgdb.Queries, m ports.EIAC
 		}
 	}
 
-	if cambia {
+	objetoCambia, err := l.guardarObjeto(ctx, q, agregadoSiniestro, sin.ID, m.Objeto, false)
+	if err != nil {
+		return nil, err
+	}
+	if cambia || objetoCambia {
 		if err := l.encolar(ctx, q, agregadoSiniestro, sin.ID); err != nil {
 			return nil, err
 		}
