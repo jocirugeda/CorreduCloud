@@ -1,0 +1,322 @@
+package render
+
+import (
+	"bytes"
+	"fmt"
+	"net/url"
+	"path"
+	"regexp"
+	"strings"
+)
+
+// Versión en Markdown puro del vault (ADR 0004): las mismas notas sin la
+// sintaxis propia de Obsidian, para lectores Markdown genéricos como la app
+// Markdown Wiki de Nextcloud.
+//
+//   - Sin propiedades YAML (front matter) ni etiquetas: los datos de la nota
+//     ya están en su cuerpo.
+//   - Los [[wikilinks]] y los ![[embebidos]] pasan a enlaces Markdown con la
+//     ruta relativa a la carpeta de la nota ([Nota](../Otra/Nota.md)),
+//     codificada por segmentos.
+//   - Los callouts ("> [!warning] Texto") pasan a citas con el tipo en negrita.
+//   - El código (bloques ``` y `en línea`) no se toca.
+
+// ResolverNota devuelve la ruta, relativa a la raíz del vault, de la nota o
+// el fichero que nombra un wikilink (sin alias ni encabezado); ok es false si
+// no existe o no se publica en la versión Markdown (p. ej. paneles .base).
+type ResolverNota func(nombre, desde string) (ruta string, ok bool)
+
+// ResumenMarkdownPuro cuenta lo convertido en una nota.
+type ResumenMarkdownPuro struct {
+	Enlaces     int // wikilinks y embebidos convertidos en enlaces
+	SinResolver int // wikilinks que quedan como texto
+}
+
+var (
+	reWikilink = regexp.MustCompile(`(!?)\[\[([^\[\]\n]+?)\]\]`)
+	reCallout  = regexp.MustCompile(`^((?:\s*>)+\s*)\[!([A-Za-z-]+)\][+-]?[ \t]*(.*)$`)
+	// Tamaño de una imagen embebida (![[foto.png|200]], |200x100): no es texto.
+	reTamano = regexp.MustCompile(`^\d+(x\d+)?$`)
+	// Comentarios de Obsidian (%%…%%) en una línea.
+	reComentario = regexp.MustCompile(`%%.*?%%`)
+	// Caracteres que el texto de un enlace o un nombre suelto no puede llevar
+	// sin escapar: abrirían énfasis, enlaces, HTML o columnas de tabla.
+	escapeTexto = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, `|`, `\|`,
+		`*`, `\*`, `_`, `\_`, `<`, `\<`, `>`, `\>`, "`", "\\`")
+)
+
+// etiquetasCallout traduce los tipos de callout que usan las notas.
+var etiquetasCallout = map[string]string{
+	"note": "Nota", "info": "Información", "warning": "Aviso", "caution": "Aviso",
+	"tip": "Consejo", "important": "Importante", "danger": "Peligro", "error": "Error",
+	"example": "Ejemplo", "quote": "Cita", "abstract": "Resumen", "summary": "Resumen",
+	"todo": "Pendiente", "success": "Hecho", "question": "Pregunta", "failure": "Fallo", "bug": "Error",
+}
+
+var extImagen = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true,
+	".svg": true, ".webp": true, ".bmp": true, ".avif": true}
+
+// MarkdownPuro convierte una nota del vault (ruta relativa a la raíz) a
+// Markdown puro.
+func MarkdownPuro(ruta string, contenido []byte, resolver ResolverNota) ([]byte, ResumenMarkdownPuro) {
+	var res ResumenMarkdownPuro
+	texto := strings.ReplaceAll(string(contenido), "\r\n", "\n")
+	texto = sinFrontMatter(texto)
+
+	var out strings.Builder
+	valla := "" // valla (``` o ~~~, con su longitud) del bloque de código abierto
+	comentario := false
+	lineas := strings.Split(texto, "\n")
+	escritas := 0
+	for _, linea := range lineas {
+		recortada := strings.TrimLeft(linea, " ")
+		switch {
+		case valla != "":
+			// CommonMark: cierra una valla del mismo carácter, al menos igual
+			// de larga y sin texto detrás.
+			if v := vallaDe(recortada); v != "" && v[0] == valla[0] && len(v) >= len(valla) &&
+				strings.TrimSpace(recortada[len(v):]) == "" {
+				valla = ""
+			}
+		case comentario:
+			if i := strings.Index(linea, "%%"); i >= 0 {
+				comentario = false
+				linea = convertirLinea(linea[i+2:], ruta, resolver, &res)
+				if strings.TrimSpace(linea) == "" {
+					continue
+				}
+			} else {
+				continue
+			}
+		case vallaDe(recortada) != "":
+			valla = vallaDe(recortada)
+		default:
+			linea = reComentario.ReplaceAllString(linea, "")
+			if i := strings.Index(linea, "%%"); i >= 0 { // comentario de varias líneas
+				comentario = true
+				linea = linea[:i]
+				if strings.TrimSpace(linea) == "" {
+					continue
+				}
+			}
+			linea = convertirLinea(linea, ruta, resolver, &res)
+		}
+		if escritas > 0 {
+			out.WriteByte('\n')
+		}
+		out.WriteString(linea)
+		escritas++
+	}
+	return []byte(strings.TrimLeft(out.String(), "\n")), res
+}
+
+// vallaDe devuelve la valla de código con la que empieza la línea (3 o más
+// ` o ~), o "".
+func vallaDe(linea string) string {
+	if len(linea) < 3 || (linea[0] != '`' && linea[0] != '~') {
+		return ""
+	}
+	n := 0
+	for n < len(linea) && linea[n] == linea[0] {
+		n++
+	}
+	if n < 3 {
+		return ""
+	}
+	return linea[:n]
+}
+
+// sinFrontMatter quita el bloque de propiedades inicial (--- … ---).
+func sinFrontMatter(texto string) string {
+	if !strings.HasPrefix(texto, "---\n") {
+		return texto
+	}
+	resto := texto[len("---\n"):]
+	for off := 0; off <= len(resto); {
+		fin := strings.IndexByte(resto[off:], '\n')
+		linea := resto[off:]
+		if fin >= 0 {
+			linea = resto[off : off+fin]
+		}
+		if strings.TrimRight(linea, " \t") == "---" {
+			if fin < 0 {
+				return ""
+			}
+			return resto[off+fin+1:]
+		}
+		if fin < 0 {
+			break
+		}
+		off += fin + 1
+	}
+	return texto // sin cierre: no es front matter
+}
+
+func convertirLinea(linea, ruta string, resolver ResolverNota, res *ResumenMarkdownPuro) string {
+	if m := reCallout.FindStringSubmatch(linea); m != nil {
+		etiqueta := etiquetasCallout[strings.ToLower(m[2])]
+		if etiqueta == "" {
+			etiqueta = strings.ToUpper(m[2][:1]) + strings.ToLower(m[2][1:])
+		}
+		linea = m[1] + "**" + etiqueta + ".**"
+		if m[3] != "" {
+			linea += " " + m[3]
+		}
+	}
+	// Solo fuera del código en línea: los tramos entre comillas invertidas se
+	// copian tal cual.
+	var out strings.Builder
+	for len(linea) > 0 {
+		ini := strings.IndexByte(linea, '`')
+		if ini < 0 {
+			out.WriteString(convertirEnlaces(linea, ruta, resolver, res))
+			break
+		}
+		n := 1
+		for ini+n < len(linea) && linea[ini+n] == '`' {
+			n++
+		}
+		valla := linea[ini : ini+n]
+		fin := strings.Index(linea[ini+n:], valla)
+		if fin < 0 {
+			out.WriteString(convertirEnlaces(linea, ruta, resolver, res))
+			break
+		}
+		out.WriteString(convertirEnlaces(linea[:ini], ruta, resolver, res))
+		out.WriteString(linea[ini : ini+n+fin+n])
+		linea = linea[ini+n+fin+n:]
+	}
+	return out.String()
+}
+
+func convertirEnlaces(s, ruta string, resolver ResolverNota, res *ResumenMarkdownPuro) string {
+	return reWikilink.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reWikilink.FindStringSubmatch(m)
+		embebido := sub[1] == "!"
+		destino, alias := partirWikilink(sub[2])
+		nombre, encabezado, _ := strings.Cut(destino, "#")
+		nombre = strings.TrimSpace(nombre)
+		esImagen := embebido && extImagen[strings.ToLower(path.Ext(nombre))]
+		if esImagen && reTamano.MatchString(alias) {
+			alias = "" // ![[foto.png|200]]: tamaño, no texto alternativo
+		}
+		if strings.HasPrefix(encabezado, "^") {
+			encabezado = "" // ancla de bloque (#^id): no existe fuera de Obsidian
+		}
+		texto := alias
+		if texto == "" {
+			texto = path.Base(nombre)
+			if encabezado != "" && nombre == "" {
+				texto = encabezado
+			}
+		}
+		var href string
+		if nombre == "" { // [[#Encabezado]]: en la misma nota
+			href = "#" + anclaEncabezado(encabezado)
+		} else {
+			destinoRuta, ok := resolver(nombre, ruta)
+			if !ok {
+				res.SinResolver++
+				return escapeTexto.Replace(strings.TrimSuffix(texto, ".md"))
+			}
+			href = RutaRelativa(path.Dir(ruta), destinoRuta)
+			if encabezado != "" {
+				href += "#" + anclaEncabezado(encabezado)
+			}
+			if alias == "" {
+				texto = strings.TrimSuffix(path.Base(destinoRuta), ".md")
+			}
+		}
+		res.Enlaces++
+		enlace := "[" + escapeTexto.Replace(texto) + "](" + href + ")"
+		if esImagen {
+			return "!" + enlace
+		}
+		return enlace
+	})
+}
+
+// partirWikilink separa destino y alias. En las tablas el separador va
+// escapado ("\|") para no romper la columna.
+func partirWikilink(s string) (destino, alias string) {
+	if i := strings.Index(s, `\|`); i >= 0 {
+		return strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+2:])
+	}
+	if i := strings.IndexByte(s, '|'); i >= 0 {
+		return strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+1:])
+	}
+	return strings.TrimSpace(s), ""
+}
+
+// anclaEncabezado da el identificador de un encabezado al estilo de GitHub:
+// minúsculas, espacios a guiones y sin puntuación.
+func anclaEncabezado(h string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(h)) {
+		switch {
+		case r == ' ' || r == '-':
+			b.WriteRune('-')
+		case r == '_' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || r > 127:
+			b.WriteRune(r)
+		}
+	}
+	return url.PathEscape(b.String())
+}
+
+// RutaRelativa es el destino de un enlace Markdown desde la carpeta desde
+// (relativa a la raíz, "." para la raíz) a la ruta hasta, con cada segmento
+// codificado (espacios, paréntesis y letras no ASCII incluidos).
+func RutaRelativa(desde, hasta string) string {
+	d := partes(desde)
+	h := partes(hasta)
+	comun := 0
+	for comun < len(d) && comun < len(h)-1 && d[comun] == h[comun] {
+		comun++
+	}
+	segs := make([]string, 0, len(d)-comun+len(h)-comun)
+	for range d[comun:] {
+		segs = append(segs, "..")
+	}
+	for _, s := range h[comun:] {
+		segs = append(segs, url.PathEscape(s))
+	}
+	r := strings.Join(segs, "/")
+	// "a:b.md" se leería como un esquema de URL ("a:"); "./a:b.md" no.
+	if primero, _, _ := strings.Cut(r, "/"); strings.Contains(primero, ":") {
+		r = "./" + r
+	}
+	return r
+}
+
+func partes(p string) []string {
+	p = strings.Trim(path.Clean("/"+p), "/")
+	if p == "" {
+		return nil
+	}
+	return strings.Split(p, "/")
+}
+
+// InicioMarkdownPuro genera la portada de la versión Markdown: sustituye al
+// Inicio.md del vault, cuyos paneles (Bases) y etiquetas son de Obsidian, por
+// índices de clientes e informes de ingesta con enlaces relativos. Las rutas
+// son relativas a la raíz y se ordenan como llegan.
+func InicioMarkdownPuro(clientes, informes []string) []byte {
+	var b bytes.Buffer
+	b.WriteString("# CorreduCloud\n\n")
+	b.WriteString("> **Información.** Versión en Markdown de la cartera de la correduría, generada por CorreduCloud a partir de la base de datos. Se regenera sola: no la edites. Los paneles de vencimientos, recibos pendientes, siniestros abiertos y la declaración a la DGSFP solo están en el vault de Obsidian.\n\n")
+	fmt.Fprintf(&b, "## Clientes (%d)\n\n", len(clientes))
+	for _, c := range clientes {
+		fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(c), ".md")), RutaRelativa(".", c))
+	}
+	if len(clientes) == 0 {
+		b.WriteString("Sin clientes publicados.\n")
+	}
+	fmt.Fprintf(&b, "\n## Informes de ingesta (%d)\n\n", len(informes))
+	for _, i := range informes {
+		fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(i), ".md")), RutaRelativa(".", i))
+	}
+	if len(informes) == 0 {
+		b.WriteString("Sin informes.\n")
+	}
+	return b.Bytes()
+}

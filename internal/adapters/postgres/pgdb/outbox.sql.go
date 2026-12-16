@@ -12,47 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const claimOutbox = `-- name: ClaimOutbox :many
-SELECT id, agregado, agregado_id, evento, intentos, creado_en, siguiente_intento_en, publicado_en, ultimo_error FROM outbox
-WHERE publicado_en IS NULL
-  AND siguiente_intento_en <= now()
-ORDER BY siguiente_intento_en, id
-LIMIT $1
-FOR UPDATE SKIP LOCKED
-`
-
-// El worker reclama un lote de eventos pendientes dentro de una transacción.
-// SKIP LOCKED permite varios workers en paralelo sin bloquearse.
-func (q *Queries) ClaimOutbox(ctx context.Context, limit int32) ([]Outbox, error) {
-	rows, err := q.db.Query(ctx, claimOutbox, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Outbox{}
-	for rows.Next() {
-		var i Outbox
-		if err := rows.Scan(
-			&i.ID,
-			&i.Agregado,
-			&i.AgregadoID,
-			&i.Evento,
-			&i.Intentos,
-			&i.CreadoEn,
-			&i.SiguienteIntentoEn,
-			&i.PublicadoEn,
-			&i.UltimoError,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const enqueueOutbox = `-- name: EnqueueOutbox :one
 INSERT INTO outbox (agregado, agregado_id, evento)
 VALUES ($1, $2, $3)
@@ -112,4 +71,55 @@ WHERE id = $1
 func (q *Queries) MarkOutboxPublicado(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, markOutboxPublicado, id)
 	return err
+}
+
+const reservarOutbox = `-- name: ReservarOutbox :many
+UPDATE outbox
+SET siguiente_intento_en = now() + make_interval(secs => $1::float8)
+WHERE id IN (
+    SELECT o.id FROM outbox o
+    WHERE o.publicado_en IS NULL
+      AND o.siguiente_intento_en <= now()
+    ORDER BY o.siguiente_intento_en, o.id
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED)
+RETURNING id, agregado, agregado_id, evento, intentos, creado_en, siguiente_intento_en, publicado_en, ultimo_error
+`
+
+type ReservarOutboxParams struct {
+	PlazoSegundos float64
+	Limite        int32
+}
+
+// El worker reserva hasta `limite` eventos pendientes durante `plazo_segundos`
+// (arrendamiento): si se cae sin marcarlos, vuelven a estar disponibles al
+// vencer el plazo. SKIP LOCKED permite varios workers en paralelo.
+func (q *Queries) ReservarOutbox(ctx context.Context, arg ReservarOutboxParams) ([]Outbox, error) {
+	rows, err := q.db.Query(ctx, reservarOutbox, arg.PlazoSegundos, arg.Limite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Outbox{}
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.Agregado,
+			&i.AgregadoID,
+			&i.Evento,
+			&i.Intentos,
+			&i.CreadoEn,
+			&i.SiguienteIntentoEn,
+			&i.PublicadoEn,
+			&i.UltimoError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

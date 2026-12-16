@@ -1,0 +1,20 @@
+filters:
+  and:
+    - tipo == "siniestro"
+    - or:
+        - estado == "ABIERTO"
+        - estado == "EN_TRAMITE"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Abiertos
+    order:
+      - file.name
+      - note.cliente
+      - note.poliza
+      - note.estado
+      - note.fecha_ocurrencia
+      - note.importe_reserva
+    sort:
+      - property: note.fecha_ocurrencia
+        direction: ASC

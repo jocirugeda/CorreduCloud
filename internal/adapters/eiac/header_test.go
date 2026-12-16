@@ -56,6 +56,8 @@ func TestDetectHeader(t *testing.T) {
 		{name: "código 722", version: "6.0", procesos: "<CodigoProceso>722</CodigoProceso>", wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeRecibo, wantCodig: "722"},
 		{name: "código 311", version: "6.0", procesos: "<CodigoProceso>311</CodigoProceso>", wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeSiniestro, wantCodig: "311"},
 		{name: "código 861", version: "6.0", procesos: "<CodigoProceso>861</CodigoProceso>", wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeSiniestro, wantCodig: "861"},
+		{name: "V07.1 mensajes", version: "7.1", procesos: detalle("ClaseMensaje"), wantVer: ports.EIACVersionV071, wantTipo: ports.EIACMensajeMensaje},
+		{name: "código 601", version: "7.1", procesos: "<CodigoProceso>601</CodigoProceso>", wantVer: ports.EIACVersionV071, wantTipo: ports.EIACMensajeMensaje, wantCodig: "601"},
 		{name: "código 500", version: "6.0", procesos: "<CodigoProceso>500</CodigoProceso>", wantVer: ports.EIACVersionV06, wantTipo: ports.EIACMensajeLiquidacion, wantCodig: "500"},
 		{name: "código desconocido", version: "6.0", procesos: "<CodigoProceso>999</CodigoProceso>", wantVer: ports.EIACVersionV06, wantCodig: "999"},
 		{name: "sin proceso", version: "6.0", wantVer: ports.EIACVersionV06},
@@ -164,5 +166,22 @@ func TestXPath(t *testing.T) {
 	want := "/ProcesosEIAC/Objetos/Poliza[2]/DatosRiesgos/Riesgo[1]/RiesgoAutos/Vehiculo"
 	if got.String() != want {
 		t.Errorf("XPath = %q, se esperaba %q", got, want)
+	}
+}
+
+func TestParseFechaHora(t *testing.T) {
+	for in, want := range map[string]string{
+		"2026-11-18T09:30:00":       "2026-11-18T09:30:00+01:00", // invierno
+		"2026-07-01T09:30:00":       "2026-07-01T09:30:00+02:00", // verano
+		"2026-11-18T09:30:00Z":      "2026-11-18T09:30:00Z",
+		"2026-11-18T09:30:00+01:00": "2026-11-18T09:30:00+01:00",
+	} {
+		got, err := ParseFechaHora(in)
+		if err != nil || got.Format(time.RFC3339) != want {
+			t.Errorf("ParseFechaHora(%q) = %v, %v; want %s", in, got.Format(time.RFC3339), err, want)
+		}
+	}
+	if _, err := ParseFechaHora("2026-11-18"); err == nil {
+		t.Error("una fecha sin hora no es un xs:dateTime")
 	}
 }

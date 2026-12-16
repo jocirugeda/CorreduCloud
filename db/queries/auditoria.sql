@@ -1,6 +1,6 @@
 -- name: SetAutorAuditoria :exec
 -- Fija el autor de los cambios de la transacción en curso (trigger auditar).
--- Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<uid de Nextcloud>'.
+-- Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<id del usuario de la API>'.
 SELECT set_config('correducloud.autor', sqlc.arg(autor)::text, true);
 
 -- name: ListAuditoriaRegistro :many

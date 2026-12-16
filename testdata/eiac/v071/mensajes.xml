@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fichero EIAC V07.1 SINTÉTICO de mensajes de siniestro (proceso 601) para tests de CorreduCloud. Datos ficticios.
+     Los siniestros S-AUT-0001-01 son de la póliza AUT-0001 de polizas_autos.xml; el adjunto parte_amistoso.pdf está en mensajes_adjuntos/. -->
+<ProcesosEIAC xmlns="http://www.tirea.es/EIAC/ProcesosEIAC">
+	<Cabecera>
+		<FechaCreacion>2026-11-20T00:00:00</FechaCreacion>
+		<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0058</CodigoDGS></Emisor>
+		<Receptor><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></Receptor>
+		<DatosProcesos><DetalleProcesos><DetalleProceso>
+			<ClaseMensaje>MS</ClaseMensaje><Transaccion>OR</Transaccion><Periodo>DI</Periodo>
+		</DetalleProceso></DetalleProcesos></DatosProcesos>
+		<Version>7.1</Version>
+	</Cabecera>
+	<Objetos>
+		<Mensaje>
+			<DatosMensaje>
+				<Fecha>2026-11-18T09:30:00</Fecha>
+				<IdMensaje>M-0001</IdMensaje>
+				<Sistema>false</Sistema>
+				<Contenido>Reclamación iniciada de acuerdo con el parte amistoso firmado por ambos conductores.</Contenido>
+				<ExisteAdjunto>true</ExisteAdjunto>
+				<Adjuntos>
+					<Adjunto>
+						<ClaseDocumento>SIN-03</ClaseDocumento>
+						<Descripcion>Parte amistoso</Descripcion>
+						<Nombre>parte_amistoso.pdf</Nombre>
+					</Adjunto>
+					<Adjunto>
+						<ClaseDocumento>SIN-08</ClaseDocumento>
+						<Descripcion>Fotografías de los daños</Descripcion>
+						<Nombre>fotos_danos.zip</Nombre>
+					</Adjunto>
+				</Adjuntos>
+			</DatosMensaje>
+			<MensajeSiniestro>
+				<IdSiniestroEntidad>S-AUT-0001-01</IdSiniestroEntidad>
+				<Ambito>RC</Ambito>
+				<Titulo>RC-01</Titulo>
+				<TituloEntidad>Reclamación iniciada</TituloEntidad>
+			</MensajeSiniestro>
+		</Mensaje>
+		<Mensaje>
+			<DatosMensaje>
+				<Fecha>2026-11-19T12:00:00</Fecha>
+				<IdMensaje>M-0002</IdMensaje>
+				<Sistema>true</Sistema>
+				<Contenido>Perito asignado al expediente.</Contenido>
+				<ExisteAdjunto>false</ExisteAdjunto>
+			</DatosMensaje>
+			<MensajeSiniestro>
+				<IdSiniestroEntidad>S-AUT-0001-01</IdSiniestroEntidad>
+				<Ambito>VA</Ambito>
+				<Titulo>VA-01</Titulo>
+				<TituloEntidad>Asignación de perito</TituloEntidad>
+			</MensajeSiniestro>
+		</Mensaje>
+		<Mensaje>
+			<DatosMensaje>
+				<Fecha>2026-11-19T13:00:00</Fecha>
+				<IdMensaje>M-0003</IdMensaje>
+				<Sistema>false</Sistema>
+				<Contenido>Nota sobre un siniestro que no está en la cartera.</Contenido>
+				<ExisteAdjunto>false</ExisteAdjunto>
+			</DatosMensaje>
+			<MensajeSiniestro>
+				<IdSiniestroEntidad>S-DESCONOCIDO</IdSiniestroEntidad>
+				<Ambito>NC</Ambito>
+				<Titulo>NC</Titulo>
+				<TituloEntidad>Nota</TituloEntidad>
+			</MensajeSiniestro>
+		</Mensaje>
+		<Mensaje>
+			<DatosMensaje>
+				<Fecha>2026-11-19T14:00:00</Fecha>
+				<IdMensaje>M-0004</IdMensaje>
+				<Sistema>false</Sistema>
+				<Contenido>Documentación con nombres no admitidos.</Contenido>
+				<ExisteAdjunto>true</ExisteAdjunto>
+				<Adjuntos>
+					<Adjunto>
+						<Descripcion>Ruta relativa</Descripcion>
+						<Nombre>../fuera.pdf</Nombre>
+					</Adjunto>
+					<Adjunto>
+						<Descripcion>Sin nombre de fichero</Descripcion>
+					</Adjunto>
+				</Adjuntos>
+			</DatosMensaje>
+			<MensajeSiniestro>
+				<IdSiniestroEntidad>S-AUT-0001-01</IdSiniestroEntidad>
+				<Ambito>TI</Ambito>
+				<Titulo>TI-11</Titulo>
+				<TituloEntidad>Nota del tramitador</TituloEntidad>
+			</MensajeSiniestro>
+		</Mensaje>
+	</Objetos>
+</ProcesosEIAC>

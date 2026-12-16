@@ -1,0 +1,122 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[1]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0001",
+      "tipo": "NUEVA_PRODUCCION",
+      "estado": "COBRADO",
+      "fechaEfecto": "2026-03-01T00:00:00Z",
+      "fechaVencimiento": "2027-03-01T00:00:00Z",
+      "primaNeta": "375.00",
+      "impuestos": "37.50",
+      "primaTotal": "412.50",
+      "comision": "41.25"
+    }
+  },
+  {
+    "indice": 2,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[2]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0002",
+      "tipo": "CARTERA",
+      "estado": "COBRADO",
+      "fechaEfecto": "2026-03-01T00:00:00Z",
+      "fechaVencimiento": "2026-06-01T00:00:00Z",
+      "primaNeta": "93.75",
+      "impuestos": "9.38",
+      "primaTotal": "103.13",
+      "comision": "10.31",
+      "liquidado": true,
+      "fechaLiquidacion": "2026-04-30T00:00:00Z"
+    }
+  },
+  {
+    "indice": 3,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[3]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0003",
+      "tipo": "SUPLEMENTO",
+      "estado": "PENDIENTE",
+      "fechaEfecto": "2026-06-01T00:00:00Z",
+      "fechaVencimiento": "2026-09-01T00:00:00Z",
+      "primaNeta": "93.75",
+      "impuestos": "9.38",
+      "primaTotal": "103.13",
+      "comision": "10.31",
+      "retenido": true
+    }
+  },
+  {
+    "indice": 4,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[4]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0004",
+      "tipo": "MOVIMIENTOS",
+      "estado": "DEVUELTO",
+      "fechaEfecto": "2026-06-01T00:00:00Z",
+      "fechaVencimiento": "2026-09-01T00:00:00Z",
+      "primaTotal": "50.00",
+      "comision": "5.00"
+    }
+  },
+  {
+    "indice": 5,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[5]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0005",
+      "tipo": "EXTORNO",
+      "estado": "PENDIENTE",
+      "fechaEfecto": "2026-07-01T00:00:00Z",
+      "fechaVencimiento": "2027-03-01T00:00:00Z",
+      "primaNeta": "-55.00",
+      "impuestos": "-5.00",
+      "primaTotal": "-60.00",
+      "comision": "-6.00"
+    }
+  },
+  {
+    "indice": 6,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[6]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-0001",
+      "numeroRecibo": "R-0006",
+      "tipo": "APORTACION_EXTRAORDINARIA",
+      "estado": "ANULADO",
+      "fechaEfecto": "2026-08-01T00:00:00Z",
+      "fechaVencimiento": "2027-03-01T00:00:00Z",
+      "primaNeta": "190.00",
+      "impuestos": "10.00",
+      "primaTotal": "200.00",
+      "comision": "0.00"
+    }
+  },
+  {
+    "indice": 7,
+    "xpath": "/ProcesosEIAC/Objetos/Recibo[7]",
+    "recibo": {
+      "companiaDGS": "C0058",
+      "numeroPoliza": "AUT-9999",
+      "numeroRecibo": "R-0101",
+      "tipo": "CARTERA",
+      "estado": "PENDIENTE",
+      "fechaEfecto": "2026-09-01T00:00:00Z",
+      "fechaVencimiento": "2027-09-01T00:00:00Z",
+      "primaNeta": "280.00",
+      "impuestos": "20.00",
+      "primaTotal": "300.00",
+      "comision": "30.00"
+    }
+  }
+]

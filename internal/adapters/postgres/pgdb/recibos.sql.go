@@ -28,7 +28,7 @@ func (q *Queries) CountRecibosPendientesCliente(ctx context.Context, clienteID u
 }
 
 const getRecibo = `-- name: GetRecibo :one
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, liquidado_cia, fecha_liquidacion, retenido_cia FROM recibo
 WHERE id = $1
 `
 
@@ -47,16 +47,53 @@ func (q *Queries) GetRecibo(ctx context.Context, id uuid.UUID) (Recibo, error) {
 		&i.Impuestos,
 		&i.PrimaTotal,
 		&i.Comision,
-		&i.NcEventoUid,
 		&i.FicheroID,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.LiquidadoCia,
+		&i.FechaLiquidacion,
+		&i.RetenidoCia,
+	)
+	return i, err
+}
+
+const getReciboByNumero = `-- name: GetReciboByNumero :one
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, liquidado_cia, fecha_liquidacion, retenido_cia FROM recibo
+WHERE poliza_id = $1 AND numero_recibo = $2
+`
+
+type GetReciboByNumeroParams struct {
+	PolizaID     uuid.UUID
+	NumeroRecibo string
+}
+
+func (q *Queries) GetReciboByNumero(ctx context.Context, arg GetReciboByNumeroParams) (Recibo, error) {
+	row := q.db.QueryRow(ctx, getReciboByNumero, arg.PolizaID, arg.NumeroRecibo)
+	var i Recibo
+	err := row.Scan(
+		&i.ID,
+		&i.PolizaID,
+		&i.NumeroRecibo,
+		&i.Tipo,
+		&i.Estado,
+		&i.FechaEfecto,
+		&i.FechaVencimiento,
+		&i.PrimaNeta,
+		&i.Impuestos,
+		&i.PrimaTotal,
+		&i.Comision,
+		&i.FicheroID,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+		&i.LiquidadoCia,
+		&i.FechaLiquidacion,
+		&i.RetenidoCia,
 	)
 	return i, err
 }
 
 const listRecibosPendientes = `-- name: ListRecibosPendientes :many
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, liquidado_cia, fecha_liquidacion, retenido_cia FROM recibo
 WHERE estado IN ('PENDIENTE', 'DEVUELTO')
   AND fecha_vencimiento <= $1
 ORDER BY fecha_vencimiento
@@ -83,10 +120,12 @@ func (q *Queries) ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) 
 			&i.Impuestos,
 			&i.PrimaTotal,
 			&i.Comision,
-			&i.NcEventoUid,
 			&i.FicheroID,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
+			&i.LiquidadoCia,
+			&i.FechaLiquidacion,
+			&i.RetenidoCia,
 		); err != nil {
 			return nil, err
 		}
@@ -99,7 +138,7 @@ func (q *Queries) ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) 
 }
 
 const listRecibosPoliza = `-- name: ListRecibosPoliza :many
-SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en FROM recibo
+SELECT id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, liquidado_cia, fecha_liquidacion, retenido_cia FROM recibo
 WHERE poliza_id = $1
 ORDER BY fecha_efecto DESC
 `
@@ -125,10 +164,12 @@ func (q *Queries) ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]
 			&i.Impuestos,
 			&i.PrimaTotal,
 			&i.Comision,
-			&i.NcEventoUid,
 			&i.FicheroID,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
+			&i.LiquidadoCia,
+			&i.FechaLiquidacion,
+			&i.RetenidoCia,
 		); err != nil {
 			return nil, err
 		}
@@ -140,27 +181,12 @@ func (q *Queries) ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]
 	return items, nil
 }
 
-const setReciboNCEvento = `-- name: SetReciboNCEvento :exec
-UPDATE recibo
-SET nc_evento_uid = $2
-WHERE id = $1
-`
-
-type SetReciboNCEventoParams struct {
-	ID          uuid.UUID
-	NcEventoUid pgtype.Text
-}
-
-func (q *Queries) SetReciboNCEvento(ctx context.Context, arg SetReciboNCEventoParams) error {
-	_, err := q.db.Exec(ctx, setReciboNCEvento, arg.ID, arg.NcEventoUid)
-	return err
-}
-
 const upsertRecibo = `-- name: UpsertRecibo :one
 INSERT INTO recibo (
     poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento,
-    prima_neta, impuestos, prima_total, comision, fichero_id
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    prima_neta, impuestos, prima_total, comision, fichero_id,
+    liquidado_cia, fecha_liquidacion, retenido_cia
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (poliza_id, numero_recibo) DO UPDATE
     SET tipo              = EXCLUDED.tipo,
         estado            = EXCLUDED.estado,
@@ -170,8 +196,11 @@ ON CONFLICT (poliza_id, numero_recibo) DO UPDATE
         impuestos         = EXCLUDED.impuestos,
         prima_total       = EXCLUDED.prima_total,
         comision          = EXCLUDED.comision,
-        fichero_id        = EXCLUDED.fichero_id
-RETURNING id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, nc_evento_uid, fichero_id, creado_en, actualizado_en, (xmax = 0)::boolean AS insertado
+        fichero_id        = COALESCE(recibo.fichero_id, EXCLUDED.fichero_id),
+        liquidado_cia     = recibo.liquidado_cia OR EXCLUDED.liquidado_cia,
+        fecha_liquidacion = COALESCE(EXCLUDED.fecha_liquidacion, recibo.fecha_liquidacion),
+        retenido_cia      = EXCLUDED.retenido_cia
+RETURNING id, poliza_id, numero_recibo, tipo, estado, fecha_efecto, fecha_vencimiento, prima_neta, impuestos, prima_total, comision, fichero_id, creado_en, actualizado_en, liquidado_cia, fecha_liquidacion, retenido_cia, (xmax = 0)::boolean AS insertado
 `
 
 type UpsertReciboParams struct {
@@ -186,6 +215,9 @@ type UpsertReciboParams struct {
 	PrimaTotal       pgtype.Numeric
 	Comision         pgtype.Numeric
 	FicheroID        uuid.NullUUID
+	LiquidadoCia     bool
+	FechaLiquidacion pgtype.Date
+	RetenidoCia      bool
 }
 
 type UpsertReciboRow struct {
@@ -200,13 +232,19 @@ type UpsertReciboRow struct {
 	Impuestos        pgtype.Numeric
 	PrimaTotal       pgtype.Numeric
 	Comision         pgtype.Numeric
-	NcEventoUid      pgtype.Text
 	FicheroID        uuid.NullUUID
 	CreadoEn         pgtype.Timestamptz
 	ActualizadoEn    pgtype.Timestamptz
+	LiquidadoCia     bool
+	FechaLiquidacion pgtype.Date
+	RetenidoCia      bool
 	Insertado        bool
 }
 
+// fichero_id es el fichero en que llegó el recibo por primera vez: así una
+// reingesta con los mismos datos no cambia la fila (ni actualizado_en, ni
+// la auditoría). La liquidación con la compañía no se deshace: liquidado_cia
+// se queda a true y fecha_liquidacion conserva la última informada.
 func (q *Queries) UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (UpsertReciboRow, error) {
 	row := q.db.QueryRow(ctx, upsertRecibo,
 		arg.PolizaID,
@@ -220,6 +258,9 @@ func (q *Queries) UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (Ups
 		arg.PrimaTotal,
 		arg.Comision,
 		arg.FicheroID,
+		arg.LiquidadoCia,
+		arg.FechaLiquidacion,
+		arg.RetenidoCia,
 	)
 	var i UpsertReciboRow
 	err := row.Scan(
@@ -234,10 +275,12 @@ func (q *Queries) UpsertRecibo(ctx context.Context, arg UpsertReciboParams) (Ups
 		&i.Impuestos,
 		&i.PrimaTotal,
 		&i.Comision,
-		&i.NcEventoUid,
 		&i.FicheroID,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.LiquidadoCia,
+		&i.FechaLiquidacion,
+		&i.RetenidoCia,
 		&i.Insertado,
 	)
 	return i, err

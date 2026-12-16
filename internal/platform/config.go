@@ -1,0 +1,136 @@
+package platform
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Config es la configuración del back-end, tomada de variables de entorno.
+type Config struct {
+	DBDSN        string // DB_DSN
+	EIACInbox    string // EIAC_INBOX: buzón de entrada de ficheros EIAC
+	EIACXSDDir   string // EIAC_XSD_DIR: XSD oficiales (v06/, v07_1/)
+	EIACMaxBytes int64  // EIAC_MAX_MB: tamaño máximo de un fichero EIAC
+	VaultDir     string // VAULT_DIR: vault de Obsidian (también los datos de salud)
+
+	// Réplica del vault en Nextcloud (ADR 0003). Sin NEXTCLOUD_URL no se replica.
+	NextcloudURL      string // NEXTCLOUD_URL: raíz de Nextcloud, p. ej. https://nube.example.com
+	NextcloudUser     string // NEXTCLOUD_USER: usuario de servicio
+	NextcloudPassword string // NEXTCLOUD_PASSWORD: contraseña de aplicación del usuario
+	NextcloudDir      string // NEXTCLOUD_DIR: carpeta de destino en sus ficheros (por defecto eiac)
+
+	// Versión en Markdown puro del vault (ADR 0004). Sin MARKDOWN_DIR no se
+	// genera ni se replica.
+	MarkdownDir      string // MARKDOWN_DIR: directorio local donde se genera
+	NextcloudMDDir   string // NEXTCLOUD_MD_DIR: carpeta de Nextcloud (por defecto markEiac)
+	NextcloudCanales string // NEXTCLOUD_CANALES: "obsidian", "markdown" o ambos separados por comas
+}
+
+// ReplicaNextcloud indica si está configurada la réplica del vault en Nextcloud.
+func (c Config) ReplicaNextcloud() bool { return c.NextcloudURL != "" }
+
+// Canales de publicación en Nextcloud.
+const (
+	CanalObsidian = "obsidian" // el vault tal cual, en NEXTCLOUD_DIR
+	CanalMarkdown = "markdown" // la versión Markdown puro, en NEXTCLOUD_MD_DIR
+)
+
+// CanalesNextcloud devuelve los canales que se replican: los de
+// NEXTCLOUD_CANALES o, si no se indica, obsidian y, con MARKDOWN_DIR,
+// también markdown.
+func (c Config) CanalesNextcloud() ([]string, error) {
+	if strings.TrimSpace(c.NextcloudCanales) == "" {
+		if c.MarkdownDir != "" {
+			return []string{CanalObsidian, CanalMarkdown}, nil
+		}
+		return []string{CanalObsidian}, nil
+	}
+	var out []string
+	vistos := map[string]bool{}
+	for _, v := range strings.Split(c.NextcloudCanales, ",") {
+		v = strings.ToLower(strings.TrimSpace(v))
+		switch {
+		case v == "":
+			continue
+		case v != CanalObsidian && v != CanalMarkdown:
+			return nil, fmt.Errorf("NEXTCLOUD_CANALES: canal desconocido %q (obsidian, markdown)", v)
+		case vistos[v]:
+			continue
+		}
+		vistos[v] = true
+		out = append(out, v)
+	}
+	if len(out) == 0 {
+		return nil, errors.New("NEXTCLOUD_CANALES: ningún canal")
+	}
+	return out, nil
+}
+
+// ErrConfig indica una variable de entorno obligatoria ausente o inválida.
+var ErrConfig = errors.New("configuración inválida")
+
+// LoadConfig lee la configuración con los valores por defecto documentados en
+// .env.example.
+func LoadConfig() (Config, error) {
+	c := Config{
+		DBDSN:      os.Getenv("DB_DSN"),
+		EIACInbox:  os.Getenv("EIAC_INBOX"),
+		EIACXSDDir: valorOr("EIAC_XSD_DIR", "xsd"),
+		VaultDir:   os.Getenv("VAULT_DIR"),
+
+		NextcloudURL:      os.Getenv("NEXTCLOUD_URL"),
+		NextcloudUser:     os.Getenv("NEXTCLOUD_USER"),
+		NextcloudPassword: os.Getenv("NEXTCLOUD_PASSWORD"),
+		NextcloudDir:      valorOr("NEXTCLOUD_DIR", "eiac"),
+		MarkdownDir:       os.Getenv("MARKDOWN_DIR"),
+		NextcloudMDDir:    valorOr("NEXTCLOUD_MD_DIR", "markEiac"),
+		NextcloudCanales:  os.Getenv("NEXTCLOUD_CANALES"),
+	}
+	mb, err := strconv.ParseInt(valorOr("EIAC_MAX_MB", "100"), 10, 64)
+	if err != nil || mb <= 0 {
+		return c, fmt.Errorf("%w: EIAC_MAX_MB debe ser un entero positivo", ErrConfig)
+	}
+	c.EIACMaxBytes = mb << 20
+	return c, nil
+}
+
+// Requerir comprueba que las variables indicadas tienen valor.
+func (c Config) Requerir(nombres ...string) error {
+	valores := map[string]string{
+		"DB_DSN":       c.DBDSN,
+		"EIAC_INBOX":   c.EIACInbox,
+		"EIAC_XSD_DIR": c.EIACXSDDir,
+		"VAULT_DIR":    c.VaultDir,
+
+		"NEXTCLOUD_URL":      c.NextcloudURL,
+		"NEXTCLOUD_USER":     c.NextcloudUser,
+		"NEXTCLOUD_PASSWORD": c.NextcloudPassword,
+		"NEXTCLOUD_DIR":      c.NextcloudDir,
+		"MARKDOWN_DIR":       c.MarkdownDir,
+		"NEXTCLOUD_MD_DIR":   c.NextcloudMDDir,
+	}
+	var faltan []error
+	for _, n := range nombres {
+		if valores[n] == "" {
+			faltan = append(faltan, fmt.Errorf("%w: falta %s", ErrConfig, n))
+		}
+	}
+	return errors.Join(faltan...)
+}
+
+// NewLogger crea el logger JSON del back-end.
+func NewLogger(w io.Writer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(w, nil))
+}
+
+func valorOr(nombre, porDefecto string) string {
+	if v := os.Getenv(nombre); v != "" {
+		return v
+	}
+	return porDefecto
+}

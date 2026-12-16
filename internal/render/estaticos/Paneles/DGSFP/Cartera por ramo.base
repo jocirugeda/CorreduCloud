@@ -1,0 +1,48 @@
+# DGSFP D_MOD22_23_DISTRIBUCION_CARTERA_RAMOS: primas y comisiones por ramo, PF/PJ.
+# Recibos con efecto en el ejercicio anterior (el de la declaración), sin los
+# anulados. Para otro ejercicio, cambia 'today().year - 1' en el filtro.
+filters:
+  and:
+    - tipo == "recibo"
+    - estado != "ANULADO"
+    - fecha_efecto.year == today().year - 1
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Por ramo · PF
+    filters:
+      and:
+        - 'tipo_persona == "fisica"'
+    groupBy:
+      property: note.ramo
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Por ramo · PJ
+    filters:
+      and:
+        - 'tipo_persona == "juridica"'
+    groupBy:
+      property: note.ramo
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum

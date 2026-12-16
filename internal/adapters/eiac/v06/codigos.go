@@ -72,6 +72,65 @@ const (
 	codClaseDesconocida    = "CLASE_POLIZA_DESCONOCIDA"
 	codFraccionDesconocida = "FRACCION_PAGO_DESCONOCIDA"
 	codPolizaInvalida      = "POLIZA_INVALIDA"
+	codEfectoInicial       = "EFECTO_INICIAL_INCOHERENTE"
+	codPrimerVencimiento   = "PRIMER_VENCIMIENTO_INCOHERENTE"
 	codPersonaVacia        = "PERSONA_VACIA"
 	codObjetoNoSoportado   = "OBJETO_NO_SOPORTADO"
+)
+
+// situacionRecibo traduce claves_situacionrecibo (PENDIENTES 1.8). LI
+// (liquidado con la compañía) es COBRADO para el cliente y marca el recibo
+// como liquidado; RE (retenido o en incidencia en la compañía) es PENDIENTE y
+// marca el recibo como retenido (el repositorio conserva DEVUELTO si ya lo
+// estaba, ver domain.Recibo.EstadoAlGuardar).
+var situacionRecibo = map[string]domain.EstadoRecibo{
+	"PE": domain.ReciboPendiente,
+	"CO": domain.ReciboCobrado,
+	"DE": domain.ReciboDevuelto,
+	"AN": domain.ReciboAnulado,
+	"LI": domain.ReciboCobrado,
+	"RE": domain.ReciboPendiente,
+}
+
+// Claves de situación de recibo con tratamiento propio.
+const (
+	situacionLiquidado = "LI"
+	situacionRetenido  = "RE"
+)
+
+// claseRecibo traduce claves_claserecibo: un tipo por clase.
+var claseRecibo = map[string]domain.TipoRecibo{
+	"NP": domain.ReciboNuevaProduccion,
+	"CA": domain.ReciboCartera,
+	"PC": domain.ReciboPreCartera,
+	"SU": domain.ReciboSuplemento,
+	"MO": domain.ReciboMovimientos,
+	"EX": domain.ReciboExtorno,
+	"PA": domain.ReciboPagoAnticipado,
+	"PB": domain.ReciboParticipacionBeneficios,
+	"AE": domain.ReciboAportacionExtraordinaria,
+	"AP": domain.ReciboAportacionPeriodica,
+	"TR": domain.ReciboTraspaso,
+}
+
+// Códigos de incidencia de los recibos.
+const (
+	codSituacionReciboDesconoc = "SITUACION_RECIBO_DESCONOCIDA"
+	codClaseReciboDesconocida  = "CLASE_RECIBO_DESCONOCIDA"
+	codReciboInvalido          = "RECIBO_INVALIDO"
+)
+
+// situacionSiniestro traduce claves_situacionsiniestro (PENDIENTES 1.9): AP
+// (abierto) y RA (reabierto) son ABIERTO; EIAC no informa EN_TRAMITE.
+var situacionSiniestro = map[string]domain.EstadoSiniestro{
+	"AP": domain.SiniestroAbierto,
+	"RA": domain.SiniestroAbierto,
+	"CE": domain.SiniestroCerrado,
+	"RC": domain.SiniestroRechazado,
+}
+
+// Códigos de incidencia de los siniestros.
+const (
+	codSituacionSiniestroDesc = "SITUACION_SINIESTRO_DESCONOCIDA"
+	codSiniestroInvalido      = "SINIESTRO_INVALIDO"
 )

@@ -8,11 +8,32 @@ package pgdb
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
+const getCompania = `-- name: GetCompania :one
+SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania
+WHERE id = $1
+`
+
+func (q *Queries) GetCompania(ctx context.Context, id uuid.UUID) (Companium, error) {
+	row := q.db.QueryRow(ctx, getCompania, id)
+	var i Companium
+	err := row.Scan(
+		&i.ID,
+		&i.CodigoDgs,
+		&i.Nombre,
+		&i.Cif,
+		&i.Activa,
+		&i.Etiqueta,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+	)
+	return i, err
+}
+
 const getCompaniaByCodigoDGS = `-- name: GetCompaniaByCodigoDGS :one
-SELECT id, codigo_dgs, nombre, cif, activa, etiqueta_nc, creado_en, actualizado_en FROM compania
+SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania
 WHERE codigo_dgs = $1
 `
 
@@ -25,7 +46,7 @@ func (q *Queries) GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) 
 		&i.Nombre,
 		&i.Cif,
 		&i.Activa,
-		&i.EtiquetaNc,
+		&i.Etiqueta,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
 	)
@@ -33,24 +54,19 @@ func (q *Queries) GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) 
 }
 
 const getEtiquetaByNombre = `-- name: GetEtiquetaByNombre :one
-SELECT id, nombre, categoria, nc_tag_id FROM etiqueta
+SELECT id, nombre, categoria FROM etiqueta
 WHERE nombre = $1
 `
 
 func (q *Queries) GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error) {
 	row := q.db.QueryRow(ctx, getEtiquetaByNombre, nombre)
 	var i Etiquetum
-	err := row.Scan(
-		&i.ID,
-		&i.Nombre,
-		&i.Categoria,
-		&i.NcTagID,
-	)
+	err := row.Scan(&i.ID, &i.Nombre, &i.Categoria)
 	return i, err
 }
 
 const getRamoByCodigo = `-- name: GetRamoByCodigo :one
-SELECT id, codigo, nombre, datos_salud, etiqueta_nc FROM ramo
+SELECT id, codigo, nombre, datos_salud, etiqueta FROM ramo
 WHERE codigo = $1
 `
 
@@ -62,13 +78,13 @@ func (q *Queries) GetRamoByCodigo(ctx context.Context, codigo string) (Ramo, err
 		&i.Codigo,
 		&i.Nombre,
 		&i.DatosSalud,
-		&i.EtiquetaNc,
+		&i.Etiqueta,
 	)
 	return i, err
 }
 
 const listCompaniasActivas = `-- name: ListCompaniasActivas :many
-SELECT id, codigo_dgs, nombre, cif, activa, etiqueta_nc, creado_en, actualizado_en FROM compania
+SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania
 WHERE activa
 ORDER BY nombre
 `
@@ -88,7 +104,7 @@ func (q *Queries) ListCompaniasActivas(ctx context.Context) ([]Companium, error)
 			&i.Nombre,
 			&i.Cif,
 			&i.Activa,
-			&i.EtiquetaNc,
+			&i.Etiqueta,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
 		); err != nil {
@@ -103,7 +119,7 @@ func (q *Queries) ListCompaniasActivas(ctx context.Context) ([]Companium, error)
 }
 
 const listEtiquetas = `-- name: ListEtiquetas :many
-SELECT id, nombre, categoria, nc_tag_id FROM etiqueta
+SELECT id, nombre, categoria FROM etiqueta
 ORDER BY categoria, nombre
 `
 
@@ -116,12 +132,7 @@ func (q *Queries) ListEtiquetas(ctx context.Context) ([]Etiquetum, error) {
 	items := []Etiquetum{}
 	for rows.Next() {
 		var i Etiquetum
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nombre,
-			&i.Categoria,
-			&i.NcTagID,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Nombre, &i.Categoria); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -133,7 +144,7 @@ func (q *Queries) ListEtiquetas(ctx context.Context) ([]Etiquetum, error) {
 }
 
 const listRamos = `-- name: ListRamos :many
-SELECT id, codigo, nombre, datos_salud, etiqueta_nc FROM ramo
+SELECT id, codigo, nombre, datos_salud, etiqueta FROM ramo
 ORDER BY codigo
 `
 
@@ -151,7 +162,7 @@ func (q *Queries) ListRamos(ctx context.Context) ([]Ramo, error) {
 			&i.Codigo,
 			&i.Nombre,
 			&i.DatosSalud,
-			&i.EtiquetaNc,
+			&i.Etiqueta,
 		); err != nil {
 			return nil, err
 		}
@@ -163,28 +174,12 @@ func (q *Queries) ListRamos(ctx context.Context) ([]Ramo, error) {
 	return items, nil
 }
 
-const setEtiquetaNCTagID = `-- name: SetEtiquetaNCTagID :exec
-UPDATE etiqueta
-SET nc_tag_id = $2
-WHERE id = $1
-`
-
-type SetEtiquetaNCTagIDParams struct {
-	ID      int32
-	NcTagID pgtype.Int4
-}
-
-func (q *Queries) SetEtiquetaNCTagID(ctx context.Context, arg SetEtiquetaNCTagIDParams) error {
-	_, err := q.db.Exec(ctx, setEtiquetaNCTagID, arg.ID, arg.NcTagID)
-	return err
-}
-
 const upsertEtiqueta = `-- name: UpsertEtiqueta :one
 INSERT INTO etiqueta (nombre, categoria)
 VALUES ($1, $2)
 ON CONFLICT (nombre) DO UPDATE
     SET categoria = EXCLUDED.categoria
-RETURNING id, nombre, categoria, nc_tag_id
+RETURNING id, nombre, categoria
 `
 
 type UpsertEtiquetaParams struct {
@@ -195,11 +190,6 @@ type UpsertEtiquetaParams struct {
 func (q *Queries) UpsertEtiqueta(ctx context.Context, arg UpsertEtiquetaParams) (Etiquetum, error) {
 	row := q.db.QueryRow(ctx, upsertEtiqueta, arg.Nombre, arg.Categoria)
 	var i Etiquetum
-	err := row.Scan(
-		&i.ID,
-		&i.Nombre,
-		&i.Categoria,
-		&i.NcTagID,
-	)
+	err := row.Scan(&i.ID, &i.Nombre, &i.Categoria)
 	return i, err
 }

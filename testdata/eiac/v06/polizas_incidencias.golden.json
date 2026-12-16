@@ -21,6 +21,7 @@
         "numeroPoliza": "INC-0002",
         "estado": "VIGENTE",
         "fechaEfecto": "2026-11-01T00:00:00Z",
+        "fechaEfectoInicial": "2026-11-01T00:00:00Z",
         "fechaVencimiento": "2027-11-01T00:00:00Z",
         "formaPago": "TRIMESTRAL",
         "primaTotal": "300.00",

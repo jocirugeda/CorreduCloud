@@ -3,7 +3,7 @@
 <ProcesosEIAC xmlns="http://www.tirea.es/EIAC/ProcesosEIAC">
 	<Cabecera>
 		<FechaCreacion>2026-11-02T00:00:00</FechaCreacion>
-		<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0010</CodigoDGS></Emisor>
+		<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0109</CodigoDGS></Emisor>
 		<Receptor><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></Receptor>
 		<DatosProcesos><DetalleProcesos><DetalleProceso>
 			<ClasePoliza>AN</ClasePoliza><Transaccion>OR</Transaccion><Periodo>TR</Periodo>
@@ -15,7 +15,7 @@
 			<DatosPoliza>
 				<IdPoliza>HOG-0001</IdPoliza>
 				<DatosMediador><IdMediador><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></IdMediador></DatosMediador>
-				<CodigoEntidad><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0010</CodigoDGS></CodigoEntidad>
+				<CodigoEntidad><CodigoInterno>EA01</CodigoInterno><CodigoDGS>C0109</CodigoDGS></CodigoEntidad>
 				<DatosRamo><RamoDGS>291</RamoDGS><RamoEntidad>R291</RamoEntidad><DescripcionRamo>Multirriesgo hogar</DescripcionRamo></DatosRamo>
 			</DatosPoliza>
 			<SituacionPoliza>AN</SituacionPoliza>

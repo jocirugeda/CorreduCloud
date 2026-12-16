@@ -9,6 +9,7 @@
         "numeroPoliza": "VID-0001",
         "estado": "VIGENTE",
         "fechaEfecto": "2026-09-01T00:00:00Z",
+        "fechaEfectoInicial": "2026-09-01T00:00:00Z",
         "formaPago": "SEMESTRAL",
         "primaTotal": "89.99",
         "producto": "Vida",

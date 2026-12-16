@@ -1,0 +1,90 @@
+[
+  {
+    "indice": 1,
+    "xpath": "/ProcesosEIAC/Objetos/Mensaje[1]",
+    "mensaje": {
+      "companiaDGS": "C0058",
+      "numeroSiniestro": "S-AUT-0001-01",
+      "idMensaje": "M-0001",
+      "fecha": "2026-11-18T09:30:00+01:00",
+      "sistema": false,
+      "contenido": "Reclamación iniciada de acuerdo con el parte amistoso firmado por ambos conductores.",
+      "ambito": "RC",
+      "titulo": "RC-01",
+      "tituloEntidad": "Reclamación iniciada",
+      "adjuntos": [
+        {
+          "nombre": "parte_amistoso.pdf",
+          "descripcion": "Parte amistoso",
+          "claseDocumento": "SIN-03",
+          "xpath": "/ProcesosEIAC/Objetos/Mensaje[1]/DatosMensaje/Adjuntos/Adjunto[1]"
+        },
+        {
+          "nombre": "fotos_danos.zip",
+          "descripcion": "Fotografías de los daños",
+          "claseDocumento": "SIN-08",
+          "xpath": "/ProcesosEIAC/Objetos/Mensaje[1]/DatosMensaje/Adjuntos/Adjunto[2]"
+        }
+      ]
+    }
+  },
+  {
+    "indice": 2,
+    "xpath": "/ProcesosEIAC/Objetos/Mensaje[2]",
+    "mensaje": {
+      "companiaDGS": "C0058",
+      "numeroSiniestro": "S-AUT-0001-01",
+      "idMensaje": "M-0002",
+      "fecha": "2026-11-19T12:00:00+01:00",
+      "sistema": true,
+      "contenido": "Perito asignado al expediente.",
+      "ambito": "VA",
+      "titulo": "VA-01",
+      "tituloEntidad": "Asignación de perito"
+    }
+  },
+  {
+    "indice": 3,
+    "xpath": "/ProcesosEIAC/Objetos/Mensaje[3]",
+    "mensaje": {
+      "companiaDGS": "C0058",
+      "numeroSiniestro": "S-DESCONOCIDO",
+      "idMensaje": "M-0003",
+      "fecha": "2026-11-19T13:00:00+01:00",
+      "sistema": false,
+      "contenido": "Nota sobre un siniestro que no está en la cartera.",
+      "ambito": "NC",
+      "titulo": "NC",
+      "tituloEntidad": "Nota"
+    }
+  },
+  {
+    "indice": 4,
+    "xpath": "/ProcesosEIAC/Objetos/Mensaje[4]",
+    "mensaje": {
+      "companiaDGS": "C0058",
+      "numeroSiniestro": "S-AUT-0001-01",
+      "idMensaje": "M-0004",
+      "fecha": "2026-11-19T14:00:00+01:00",
+      "sistema": false,
+      "contenido": "Documentación con nombres no admitidos.",
+      "ambito": "TI",
+      "titulo": "TI-11",
+      "tituloEntidad": "Nota del tramitador"
+    },
+    "incidencias": [
+      {
+        "severidad": "AVISO",
+        "codigo": "ADJUNTO_NOMBRE_INVALIDO",
+        "mensaje": "nombre de fichero adjunto no admitido \"../fuera.pdf\": se omite",
+        "xpath": "/ProcesosEIAC/Objetos/Mensaje[4]/DatosMensaje/Adjuntos/Adjunto[1]/Nombre"
+      },
+      {
+        "severidad": "AVISO",
+        "codigo": "ADJUNTO_SIN_NOMBRE",
+        "mensaje": "el adjunto \"Sin nombre de fichero\" no indica el nombre del fichero: se omite",
+        "xpath": "/ProcesosEIAC/Objetos/Mensaje[4]/DatosMensaje/Adjuntos/Adjunto[2]"
+      }
+    ]
+  }
+]

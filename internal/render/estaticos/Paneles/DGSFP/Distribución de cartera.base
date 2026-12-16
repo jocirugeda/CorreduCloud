@@ -1,0 +1,48 @@
+# DGSFP D_MOD21_DISTRIBUCION_CARTERA: primas y comisiones de Vida y No Vida, PF/PJ (Vida sin separar riesgo y ahorro).
+# Recibos con efecto en el ejercicio anterior (el de la declaración), sin los
+# anulados. Para otro ejercicio, cambia 'today().year - 1' en el filtro.
+filters:
+  and:
+    - tipo == "recibo"
+    - estado != "ANULADO"
+    - fecha_efecto.year == today().year - 1
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Vida / No Vida · PF
+    filters:
+      and:
+        - 'tipo_persona == "fisica"'
+    groupBy:
+      property: note.grupo_ramo
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Vida / No Vida · PJ
+    filters:
+      and:
+        - 'tipo_persona == "juridica"'
+    groupBy:
+      property: note.grupo_ramo
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum

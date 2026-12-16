@@ -16,12 +16,12 @@ WHERE sha256 = $1;
 
 -- name: UpdateFicheroEIACEstado :exec
 UPDATE fichero_eiac
-SET estado          = $2,
-    registros_total = $3,
-    registros_ok    = $4,
-    procesado_en    = CASE WHEN $2 IN ('PROCESADO', 'CON_AVISOS', 'RECHAZADO')
+SET estado          = sqlc.arg(estado)::text,
+    registros_total = sqlc.arg(registros_total),
+    registros_ok    = sqlc.arg(registros_ok),
+    procesado_en    = CASE WHEN sqlc.arg(estado)::text IN ('PROCESADO', 'CON_AVISOS', 'RECHAZADO')
                            THEN now() ELSE procesado_en END
-WHERE id = $1;
+WHERE id = sqlc.arg(id);
 
 -- name: ListFicherosEIAC :many
 SELECT * FROM fichero_eiac

@@ -1,0 +1,20 @@
+filters:
+  and:
+    - tipo == "recibo"
+    - or:
+        - estado == "PENDIENTE"
+        - estado == "DEVUELTO"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Pendientes y devueltos
+    order:
+      - file.name
+      - note.cliente
+      - note.poliza
+      - note.estado
+      - note.fecha_vencimiento
+      - note.prima_total
+    sort:
+      - property: note.fecha_vencimiento
+        direction: ASC

@@ -1,0 +1,24 @@
+# DGSFP D_MOD21_POLIZAS_COLECTIVAS: por entidad, número de pólizas colectivas
+# (números de póliza distintos) y de asegurados (certificados) vigentes. La
+# media de asegurados por póliza es asegurados / colectivas.
+filters:
+  and:
+    - tipo == "poliza"
+    - colectiva == true
+    - estado == "VIGENTE"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Colectivas por entidad
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.numero_poliza
+      - note.certificado
+      - note.cliente
+      - note.ramo
+    summaries:
+      note.numero_poliza: Unique
+      note.certificado: Filled

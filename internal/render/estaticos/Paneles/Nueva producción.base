@@ -1,0 +1,19 @@
+filters:
+  and:
+    - tipo == "poliza"
+    - nueva_produccion == true
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Primer año
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.estado
+      - note.fecha_efecto_inicial
+      - note.prima_total
+    sort:
+      - property: note.fecha_efecto_inicial
+        direction: DESC

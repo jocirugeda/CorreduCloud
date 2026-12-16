@@ -1,0 +1,88 @@
+# DGSFP D_MOD21_VOL_TOTAL_X_ENTIDAD: primas de volumen total (VT) y de nueva producción (NP) por entidad, PF/PJ, y comisiones.
+# Recibos con efecto en el ejercicio anterior (el de la declaración), sin los
+# anulados. Para otro ejercicio, cambia 'today().year - 1' en el filtro.
+filters:
+  and:
+    - tipo == "recibo"
+    - estado != "ANULADO"
+    - fecha_efecto.year == today().year - 1
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Primas VT · PF
+    filters:
+      and:
+        - 'tipo_persona == "fisica"'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Primas VT · PJ
+    filters:
+      and:
+        - 'tipo_persona == "juridica"'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Primas NP · PF
+    filters:
+      and:
+        - 'tipo_persona == "fisica"'
+        - 'nueva_produccion == true'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Primas NP · PJ
+    filters:
+      and:
+        - 'tipo_persona == "juridica"'
+        - 'nueva_produccion == true'
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum

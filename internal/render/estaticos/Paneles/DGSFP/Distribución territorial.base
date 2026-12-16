@@ -1,0 +1,48 @@
+# DGSFP D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA: primas y comisiones por comunidad autónoma del domicilio del tomador, PF/PJ.
+# Recibos con efecto en el ejercicio anterior (el de la declaración), sin los
+# anulados. Para otro ejercicio, cambia 'today().year - 1' en el filtro.
+filters:
+  and:
+    - tipo == "recibo"
+    - estado != "ANULADO"
+    - fecha_efecto.year == today().year - 1
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Por CCAA · PF
+    filters:
+      and:
+        - 'tipo_persona == "fisica"'
+    groupBy:
+      property: note.ccaa
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum
+  - type: table
+    name: Por CCAA · PJ
+    filters:
+      and:
+        - 'tipo_persona == "juridica"'
+    groupBy:
+      property: note.ccaa
+      direction: ASC
+    order:
+      - file.name
+      - note.cliente
+      - note.compania
+      - note.ramo
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum

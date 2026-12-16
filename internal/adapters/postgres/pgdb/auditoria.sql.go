@@ -109,7 +109,7 @@ SELECT set_config('correducloud.autor', $1::text, true)
 `
 
 // Fija el autor de los cambios de la transacción en curso (trigger auditar).
-// Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<uid de Nextcloud>'.
+// Ejemplos: 'ingesta:<nombre del fichero>', 'usuario:<id del usuario de la API>'.
 func (q *Queries) SetAutorAuditoria(ctx context.Context, autor string) error {
 	_, err := q.db.Exec(ctx, setAutorAuditoria, autor)
 	return err

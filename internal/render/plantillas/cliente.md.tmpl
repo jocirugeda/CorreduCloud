@@ -1,0 +1,66 @@
+{{- $c := .V.Cliente -}}
+---
+tipo: cliente
+id: {{$c.ID}}
+documento: {{q $c.Documento}}
+tipo_documento: {{$c.TipoDocumento}}
+tipo_persona: {{tipoPersona $c}}
+nombre: {{q (nombrePersona $c)}}
+fecha_nacimiento: {{fecha $c.FechaNacimiento}}
+email: {{q $c.Email}}
+telefono: {{q $c.Telefono}}
+direccion: {{q $c.Direccion}}
+polizas:
+{{- range .V.Polizas}}
+  - {{enlace (nombrePoliza .Poliza)}}
+{{- end}}
+{{template "cierre" .}}
+
+# {{nombreCliente $c}}
+
+{{template "aviso"}}
+
+| | |
+|---|---|
+| Documento | {{$c.TipoDocumento}} {{$c.Documento}} |
+| Nombre | {{celda (nombrePersona $c)}} |
+{{- if $c.Email}}
+| Email | {{celda $c.Email}} |
+{{- end}}
+{{- if $c.Telefono}}
+| Teléfono | {{celda $c.Telefono}} |
+{{- end}}
+{{- if $c.Direccion}}
+| Dirección | {{celda $c.Direccion}} |
+{{- end}}
+
+## Pólizas
+{{if .V.Polizas}}
+| Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
+|---|---|---|---|---|---|
+{{- range .V.Polizas}}
+| [[{{nombrePoliza .Poliza}}]] | {{celda .Poliza.CompaniaNombre}} | {{celda .Poliza.RamoNombre}} | {{range $i, $r := .Roles}}{{if $i}}, {{end}}{{titulo $r}}{{end}} | {{titulo .Poliza.Estado}} | {{fecha .Poliza.FechaVencimiento}} |
+{{- end}}
+{{else}}
+Ninguna.
+{{end}}
+## Recibos pendientes
+{{if .V.RecibosPendientes}}
+| Recibo | Estado | Efecto | Vencimiento | Importe |
+|---|---|---|---|---:|
+{{- range .V.RecibosPendientes}}
+| [[{{nombreRecibo .}}]] | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
+{{- end}}
+{{else}}
+Ninguno.
+{{end}}
+## Siniestros abiertos
+{{if .V.SiniestrosAbiertos}}
+| Siniestro | Estado | Ocurrencia | Reserva |
+|---|---|---|---:|
+{{- range .V.SiniestrosAbiertos}}
+| [[{{nombreSiniestro .}}]] | {{titulo .Estado}} | {{fecha .FechaOcurrencia}} | {{importe .Reserva}} |
+{{- end}}
+{{else}}
+Ninguno.
+{{end -}}

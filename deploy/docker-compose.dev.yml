@@ -1,5 +1,5 @@
 # Entorno local de desarrollo. De momento solo el repositorio unificado;
-# Nextcloud, Redis y el back-end se añadirán con sus tickets.
+# el back-end se añadirá con su ticket (escribe el vault en VAULT_DIR).
 name: correducloud-dev
 
 services:

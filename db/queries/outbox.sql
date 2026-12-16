@@ -4,15 +4,20 @@ INSERT INTO outbox (agregado, agregado_id, evento)
 VALUES ($1, $2, $3)
 RETURNING *;
 
--- name: ClaimOutbox :many
--- El worker reclama un lote de eventos pendientes dentro de una transacción.
--- SKIP LOCKED permite varios workers en paralelo sin bloquearse.
-SELECT * FROM outbox
-WHERE publicado_en IS NULL
-  AND siguiente_intento_en <= now()
-ORDER BY siguiente_intento_en, id
-LIMIT $1
-FOR UPDATE SKIP LOCKED;
+-- name: ReservarOutbox :many
+-- El worker reserva hasta `limite` eventos pendientes durante `plazo_segundos`
+-- (arrendamiento): si se cae sin marcarlos, vuelven a estar disponibles al
+-- vencer el plazo. SKIP LOCKED permite varios workers en paralelo.
+UPDATE outbox
+SET siguiente_intento_en = now() + make_interval(secs => sqlc.arg(plazo_segundos)::float8)
+WHERE id IN (
+    SELECT o.id FROM outbox o
+    WHERE o.publicado_en IS NULL
+      AND o.siguiente_intento_en <= now()
+    ORDER BY o.siguiente_intento_en, o.id
+    LIMIT sqlc.arg(limite)
+    FOR UPDATE SKIP LOCKED)
+RETURNING *;
 
 -- name: MarkOutboxPublicado :exec
 UPDATE outbox
