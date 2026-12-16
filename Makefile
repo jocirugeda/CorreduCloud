@@ -14,7 +14,7 @@ LINT    := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(LINT_
 SQLC    := docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/src -w /src sqlc/sqlc:$(SQLC_VERSION)
 
 .PHONY: help db-up db-down migrate-up migrate-down migrate-new seed sqlc sqlc-vet \
-        build run test lint fmt fetch-xsd
+        build run test lint fmt fetch-xsd nc-up nc-down publish-nextcloud export-markdown
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -24,6 +24,18 @@ db-up: ## Arranca PostgreSQL local (docker compose)
 
 db-down: ## Para PostgreSQL local
 	docker compose -f deploy/docker-compose.dev.yml down
+
+nc-up: ## Arranca Nextcloud + Markdown Wiki (deploy/nextcloud/.env)
+	docker compose --project-directory deploy/nextcloud -f deploy/nextcloud/docker-compose.yml up -d
+
+nc-down: ## Para Nextcloud (conserva los datos)
+	docker compose --project-directory deploy/nextcloud -f deploy/nextcloud/docker-compose.yml down
+
+publish-nextcloud: ## Replica el vault y la versión Markdown en Nextcloud (NEXTCLOUD_*)
+	go run ./cmd/correducloud publish-nextcloud
+
+export-markdown: ## Genera la versión Markdown puro del vault (MARKDOWN_DIR)
+	go run ./cmd/correducloud export-markdown
 
 migrate-up: ## Aplica todas las migraciones
 	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_DSN)" up

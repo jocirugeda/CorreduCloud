@@ -14,3 +14,5 @@ Los ficheros EIAC se obtienen desde https://www.cimaseg.es/mundo-eiac/
 - Al cerrar la tarea: usar la skill `/commit`, luego `gh pr create` con una descripción completa de los cambios en el cuerpo del PR.
 - Después de abrir el PR: usar el subagente `adversarial-reviewer` sobre él, antes de darlo por terminado.
 - No repitas ese resumen en el chat: la sesión se va a perder, el PR no. Responde solo con la URL del PR.
+
+- Los prompts que se lancen se deben de recoger en el fichero prompts.md

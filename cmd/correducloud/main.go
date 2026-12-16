@@ -5,16 +5,23 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac/v06"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac/v071"
+	"github.com/jocirugeda/CorreduCloud/internal/adapters/nextcloud"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/postgres"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/xsd"
@@ -32,7 +39,15 @@ subcomandos:
   worker                publica la outbox en el vault de Obsidian (VAULT_DIR)
                         -una-vez: vacía la outbox y termina
                         -intervalo: espera entre pasadas (por defecto 5s)
+                        con MARKDOWN_DIR, genera además la versión Markdown puro
+                        con NEXTCLOUD_URL, replica además en Nextcloud (NEXTCLOUD_CANALES)
   bootstrap-vault       crea la estructura del vault, su configuración y los paneles
+  export-markdown       genera la versión Markdown puro del vault en MARKDOWN_DIR
+  publish-nextcloud     replica en Nextcloud por WebDAV el vault (NEXTCLOUD_DIR) y,
+                        con MARKDOWN_DIR, la versión Markdown puro (NEXTCLOUD_MD_DIR)
+                        -canal: solo obsidian o markdown
+                        -vigilar: repite cada -intervalo (por defecto 5m)
+                        -forzar: aunque borre más de la mitad del destino
   reprocess             reprocesa un fichero EIAC`
 
 func main() {
@@ -57,6 +72,10 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 		return worker(ctx, args[1:], stderr)
 	case "bootstrap-vault":
 		return bootstrapVault(ctx, args[1:], stderr)
+	case "publish-nextcloud":
+		return publishNextcloud(ctx, args[1:], stderr)
+	case "export-markdown":
+		return exportMarkdown(ctx, args[1:], stderr)
 	case "serve", "reprocess":
 		return fmt.Errorf("subcomando %q: pendiente de implementar", args[0])
 	default:
@@ -143,11 +162,22 @@ func worker(ctx context.Context, args []string, stderr io.Writer) error {
 		Vault: vault.Store{Dir: cfg.VaultDir},
 		Log:   log,
 	}
+	var canales []canalPublicacion
+	if cfg.ReplicaNextcloud() || cfg.MarkdownDir != "" {
+		if canales, err = montarCanales(cfg, log, "", cfg.ReplicaNextcloud()); err != nil {
+			return err
+		}
+		pub.TrasPublicar = func(ctx context.Context) error { return publicarCanales(ctx, canales, log) }
+	}
 	if *unaVez {
 		res, err := pub.Vaciar(ctx)
 		log.InfoContext(ctx, "outbox publicada", "vault", cfg.VaultDir,
 			"eventos", res.Eventos, "publicados", res.Publicados, "fallidos", res.Fallidos)
-		return err
+		if len(canales) == 0 {
+			return err
+		}
+		// También con fallos parciales: lo publicado se replica igualmente.
+		return errors.Join(err, publicarCanales(ctx, canales, log))
 	}
 	log.InfoContext(ctx, "publicando la outbox", "vault", cfg.VaultDir, "intervalo", intervalo.String())
 	return pub.Vigilar(ctx, *intervalo)
@@ -177,4 +207,196 @@ func bootstrapVault(ctx context.Context, args []string, stderr io.Writer) error 
 	}
 	log.InfoContext(ctx, "vault preparado", "vault", cfg.VaultDir, "creados", len(escritos))
 	return nil
+}
+
+func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("publish-nextcloud", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	vigilar := fs.Bool("vigilar", false, "replicar periódicamente hasta recibir SIGINT/SIGTERM")
+	intervalo := fs.Duration("intervalo", 5*time.Minute, "intervalo entre réplicas con -vigilar")
+	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino")
+	canal := fs.String("canal", "", "replicar solo este canal: obsidian o markdown (por defecto, NEXTCLOUD_CANALES)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := platform.LoadConfig()
+	if err != nil {
+		return err
+	}
+	log := platform.NewLogger(stderr)
+	if err := cfg.Requerir("NEXTCLOUD_URL"); err != nil {
+		return err
+	}
+	canales, err := montarCanales(cfg, log, *canal, true)
+	if err != nil {
+		return err
+	}
+	for _, c := range canales {
+		if c.rep != nil {
+			c.rep.Forzar = *forzar
+		}
+		if c.exportar != nil {
+			c.exportar.Forzar = *forzar
+		}
+	}
+	if !*vigilar {
+		return publicarCanales(ctx, canales, log)
+	}
+	log.InfoContext(ctx, "replicando en Nextcloud", "canales", len(canales), "intervalo", intervalo.String())
+	for {
+		if err := publicarCanales(ctx, canales, log); err != nil && ctx.Err() == nil {
+			log.ErrorContext(ctx, "réplica del vault con errores", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(*intervalo):
+		}
+	}
+}
+
+// canalPublicacion es un canal de publicación del vault fuera de VAULT_DIR:
+// el vault tal cual (obsidian, ADR 0003) o su versión Markdown puro
+// (markdown, ADR 0004), replicados en Nextcloud.
+type canalPublicacion struct {
+	nombre   string
+	exportar *app.ExportadorMarkdown // canal markdown: genera MARKDOWN_DIR antes de replicar
+	rep      *app.Replicador         // nil: solo se genera (sin NEXTCLOUD_URL)
+}
+
+// montarCanales prepara los canales configurados (o solo, si se indica). Sin
+// conNextcloud solo monta la generación de la versión Markdown.
+//
+// La versión Markdown se genera siempre que haya MARKDOWN_DIR (y no se pida
+// solo el canal obsidian), aunque NEXTCLOUD_CANALES no la replique.
+func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcloud bool) ([]canalPublicacion, error) {
+	var nombres []string
+	if solo != "" {
+		if solo != platform.CanalObsidian && solo != platform.CanalMarkdown {
+			return nil, fmt.Errorf("-canal: %q no es obsidian ni markdown", solo)
+		}
+		nombres = []string{solo}
+	} else if conNextcloud {
+		var err error
+		if nombres, err = cfg.CanalesNextcloud(); err != nil {
+			return nil, err
+		}
+	}
+	replicar := map[string]bool{}
+	for _, n := range nombres {
+		replicar[n] = conNextcloud
+	}
+	if cfg.MarkdownDir != "" && solo == "" && !slices.Contains(nombres, platform.CanalMarkdown) {
+		nombres = append(nombres, platform.CanalMarkdown) // solo se genera
+	}
+	if err := cfg.Requerir("VAULT_DIR"); err != nil {
+		return nil, err
+	}
+	if conNextcloud {
+		if err := cfg.Requerir("NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_PASSWORD"); err != nil {
+			return nil, err
+		}
+		if replicar[platform.CanalObsidian] && replicar[platform.CanalMarkdown] &&
+			carpetasSolapadas(cfg.NextcloudDir, cfg.NextcloudMDDir) {
+			return nil, fmt.Errorf("NEXTCLOUD_DIR (%q) y NEXTCLOUD_MD_DIR (%q) deben ser carpetas distintas y no una dentro de otra: cada réplica borraría lo de la otra",
+				cfg.NextcloudDir, cfg.NextcloudMDDir)
+		}
+	}
+	var canales []canalPublicacion
+	for _, n := range nombres {
+		c := canalPublicacion{nombre: n}
+		dir, carpeta, marca := cfg.VaultDir, cfg.NextcloudDir, ".obsidian"
+		if n == platform.CanalMarkdown {
+			if err := cfg.Requerir("MARKDOWN_DIR"); err != nil {
+				return nil, fmt.Errorf("canal markdown: %w", err)
+			}
+			c.exportar = &app.ExportadorMarkdown{Vault: cfg.VaultDir, Dir: cfg.MarkdownDir, Log: log}
+			dir, carpeta, marca = cfg.MarkdownDir, cfg.NextcloudMDDir, app.MarcaMarkdownPuro
+		}
+		if replicar[n] {
+			destino := &nextcloud.Cliente{
+				URL:      cfg.NextcloudURL,
+				Usuario:  cfg.NextcloudUser,
+				Password: cfg.NextcloudPassword,
+				Carpeta:  carpeta,
+			}
+			if err := destino.Validar(); err != nil {
+				return nil, err
+			}
+			if u, _ := url.Parse(cfg.NextcloudURL); u.Scheme == "http" && !esLocal(u.Hostname()) {
+				log.Warn("NEXTCLOUD_URL usa http: la contraseña viaja sin cifrar; usa https", "destino", destino.Nombre())
+			}
+			c.rep = &app.Replicador{Dir: dir, Destino: destino, Log: log, Marca: marca}
+		}
+		if c.exportar != nil || c.rep != nil {
+			canales = append(canales, c)
+		}
+	}
+	return canales, nil
+}
+
+// carpetasSolapadas indica si dos carpetas de Nextcloud son la misma o una
+// está dentro de la otra. Compara las cadenas tal cual: es fiable porque
+// Cliente.Validar (que se llama después) rechaza segmentos vacíos, "." y "..".
+func carpetasSolapadas(a, b string) bool {
+	a, b = strings.Trim(a, "/")+"/", strings.Trim(b, "/")+"/"
+	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
+}
+
+// publicarCanales genera y replica cada canal; un canal con errores no
+// impide los demás.
+func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.Logger) error {
+	var errs []error
+	for _, c := range canales {
+		if c.exportar != nil {
+			res, err := c.exportar.Exportar(ctx)
+			log.InfoContext(ctx, "versión Markdown generada", "dir", c.exportar.Dir,
+				"notas", res.Notas, "ficheros", res.Ficheros, "escritos", res.Escritos, "iguales", res.Iguales,
+				"borrados", res.Borrados, "enlaces", res.Enlaces, "sin_resolver", res.SinResolver)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))
+				continue // no se replica una versión a medias
+			}
+		}
+		if c.rep != nil {
+			res, err := c.rep.Replicar(ctx)
+			log.InfoContext(ctx, "réplica en Nextcloud", "canal", c.nombre, "destino", c.rep.Destino.Nombre(),
+				"ficheros", res.Ficheros, "subidos", res.Subidos, "iguales", res.Iguales,
+				"carpetas", res.Carpetas, "borrados", res.Borrados, "fallidos", res.Fallidos)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func exportMarkdown(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("export-markdown", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := platform.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if err := cfg.Requerir("VAULT_DIR", "MARKDOWN_DIR"); err != nil {
+		return err
+	}
+	log := platform.NewLogger(stderr)
+	canales, err := montarCanales(cfg, log, platform.CanalMarkdown, false)
+	if err != nil {
+		return err
+	}
+	return publicarCanales(ctx, canales, log)
+}
+
+// esLocal indica si el host es la propia máquina o un contenedor de la misma
+// red de Docker (sin punto en el nombre).
+func esLocal(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return host == "localhost" || !strings.Contains(host, ".")
 }

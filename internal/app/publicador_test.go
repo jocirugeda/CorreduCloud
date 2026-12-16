@@ -374,3 +374,46 @@ func TestBootstrapVault(t *testing.T) {
 		t.Errorf("con .obsidian existente: %v, %v", escritos, err)
 	}
 }
+
+// vigilarDurante ejecuta Vigilar con un intervalo corto durante d y devuelve
+// cuántas veces llamó a TrasPublicar. Todo corre en el goroutine de la prueba,
+// así que tras puede tocar el repositorio falso sin carreras.
+func vigilarDurante(t *testing.T, pub *app.Publicador, d time.Duration, tras func(n int) error) int {
+	t.Helper()
+	n := 0
+	pub.TrasPublicar = func(context.Context) error { n++; return tras(n) }
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	if err := pub.Vigilar(ctx, 5*time.Millisecond); err != nil {
+		t.Fatalf("Vigilar: %v", err)
+	}
+	return n
+}
+
+func TestVigilarReplicaAlArrancarYSoloSiHayCambios(t *testing.T) {
+	repo := nuevoPub()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: t.TempDir()}}
+	if n := vigilarDurante(t, pub, 150*time.Millisecond, func(int) error { return nil }); n != 1 {
+		t.Errorf("sin eventos: TrasPublicar llamado %d veces, quiero 1 (al arrancar)", n)
+	}
+}
+
+func TestVigilarReplicaTrasPublicarYEspaciaLosReintentos(t *testing.T) {
+	repo := nuevoPub()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: t.TempDir()}}
+	n := vigilarDurante(t, pub, 200*time.Millisecond, func(n int) error {
+		if n == 1 {
+			repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID) // la siguiente pasada publica
+			return nil
+		}
+		return errors.New("nextcloud caído")
+	})
+	// 1: al arrancar; 2: tras publicar el recibo (falla); el reintento espera
+	// ReintentoReplica, mucho más que la duración de la prueba.
+	if n != 2 {
+		t.Errorf("TrasPublicar llamado %d veces, quiero 2", n)
+	}
+	if len(repo.guardadas) == 0 {
+		t.Error("el recibo encolado no se publicó")
+	}
+}

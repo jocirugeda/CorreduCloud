@@ -3,6 +3,7 @@
 - **Estado:** aceptada e implementada ([publicador.md](../publicador.md)); queda la prueba de concepto con Obsidian abierto (ver "Puntos abiertos")
 - **Fecha:** 2026-12-06
 - **Sustituye a:** [ADR 0001](0001-almacenamiento-gcs-externo.md) (buckets de GCS montados en Nextcloud)
+- **Matizada por:** [ADR 0003](0003-publicacion-nextcloud.md): Nextcloud vuelve como réplica de solo lectura del vault, por WebDAV
 - **Afecta a:** publicador (CC-21, PENDIENTES 3.7), ingestor, modelo de datos (migraciones `000008` y `000011`), infraestructura (README 2.4), seguridad (README 2.5)
 
 ## Contexto
