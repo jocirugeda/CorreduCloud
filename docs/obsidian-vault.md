@@ -24,7 +24,10 @@ $VAULT_DIR/
 │       ├── Distribución de cartera.base
 │       ├── Pólizas colectivas.base
 │       ├── Cartera por ramo.base
-│       └── Distribución territorial.base
+│       ├── Distribución territorial.base
+│       └── 2025/                                ← un juego por ejercicio con recibos (§ 4.1)
+│           ├── DGSFP 2025.md                    ← índice del ejercicio
+│           └── Volumen por entidad 2025.base …  ← los seis paneles, con el año fijo
 ├── Clientes/
 │   └── 12345678Z - GARCÍA LÓPEZ, MARÍA/
 │       ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md   ← ficha 360º (nota de carpeta)
@@ -185,6 +188,19 @@ views:
 | Distribución territorial | `D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA`: `NCODCCAA`, `NVALPRIMAS_PF/PJ`, `NVALCOMISION` | Recibos agrupados por `ccaa`, que sale de la provincia del domicilio principal del tomador (o de las dos primeras cifras del código postal). La parte UE y terceros países (`_UE`, `_3P`) queda en el grupo `Extranjero` |
 
 Los porcentajes (`NRAT…`) se calculan a partir de estos totales. **No se pueden obtener de EIAC**: los datos del mediador y su sociedad (`D_MOD00`, administradores, socios, vinculaciones con aseguradoras y redes, IBAN), los medios personales, sedes y sucursales (`D_MOD1`), la actividad externalizada (`D_MOD12`), el detalle de venta vinculada o combinada (`D_MOD21_DETALLE_VENTA`), el canal de distribución (`NCODDISTRIBUCION`, red propia o auxiliares, con o sin cobertura), los fondos de pensiones (`D_MOD25`) y la cuenta de resultados (`D_MOD3`).
+
+**Paneles por ejercicio.** El publicador escribe además los mismos seis paneles con el año fijo en `Paneles/DGSFP/<año>/`, para cada año en que haya recibos (por su fecha de efecto). Funciona así:
+
+- **Cuándo:** al publicar el primer recibo de ese año (`render.PanelesDGSFPAnio`).
+- **Nombres:** el año en el nombre (`Volumen por entidad 2025.base`), porque los nombres de nota son únicos en el vault.
+- **Índice:** una nota por ejercicio, `DGSFP <año>.md`, que enlaza los seis paneles.
+- **Filtros:** `today().year - 1` pasa a ser el año. "Pólizas colectivas" cuenta las colectivas en vigor en el ejercicio con el criterio de las VT de "Pólizas por entidad": alta hasta su fin y vigentes hoy o con vencimiento posterior.
+- **Escritura:** como los demás paneles, solo se escriben si no existen. Un panel editado se conserva y uno borrado vuelve con el siguiente recibo de ese año.
+- **Vaults ya publicados:** reciben los paneles de un año cuando se publica algún recibo de ese año.
+- **Fallos y erratas:** son un extra y nunca bloquean la publicación.
+  - Si no se pueden escribir, se registra un aviso y el recibo, su póliza y las fichas se publican igual; se reintenta con el siguiente recibo de ese año.
+  - Un año fuera de 1990…(año actual + 1), que sería una errata en la fecha de efecto, no crea carpetas.
+- **Markdown puro:** la exportación los convierte como el resto de paneles (`Paneles/DGSFP/<año>/*.md`).
 
 Las propiedades `ccaa`, `tipo_persona` y `grupo_ramo` de un recibo se calculan al publicarlo: si cambia el domicilio del tomador, el recibo se actualiza la próxima vez que se publique.
 

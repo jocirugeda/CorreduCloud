@@ -57,6 +57,14 @@ Inicio.md
 Paneles
 Paneles/Clientes.base
 Paneles/DGSFP
+Paneles/DGSFP/2026
+Paneles/DGSFP/2026/Cartera por ramo 2026.base
+Paneles/DGSFP/2026/DGSFP 2026.md
+Paneles/DGSFP/2026/Distribución de cartera 2026.base
+Paneles/DGSFP/2026/Distribución territorial 2026.base
+Paneles/DGSFP/2026/Pólizas colectivas 2026.base
+Paneles/DGSFP/2026/Pólizas por entidad 2026.base
+Paneles/DGSFP/2026/Volumen por entidad 2026.base
 Paneles/DGSFP/Cartera por ramo.base
 Paneles/DGSFP/Distribución de cartera.base
 Paneles/DGSFP/Distribución territorial.base
@@ -2763,6 +2771,20 @@ Paneles con los datos de cartera que piden los módulos de la declaración anual
 - [[Cartera por ramo.base|Cartera por ramo]] (D_MOD22_23_DISTRIBUCION_CARTERA_RAMOS): primas y comisiones por ramo.
 - [[Distribución territorial.base|Distribución territorial]] (D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA): por comunidad autónoma del tomador.
 
+Por ejercicio: para cada año con recibos, la carpeta `Paneles/DGSFP/<año>/` tiene los mismos paneles con ese año fijo y una nota índice ("DGSFP 2025", "DGSFP 2024"…).
+
 ## Etiquetas
 
 Las notas llevan etiquetas anidadas: `#compania/…`, `#ramo/…`, `#estado/…`, `#anio/…` y `#tipo_doc/…`. Búscalas en el panel de etiquetas.
+
+==> Paneles/DGSFP/2026/DGSFP 2026.md <==
+# Declaración a la DGSFP 2026
+
+> [!info] Paneles de la declaración anual de mediadores con los datos del ejercicio 2026: recibos con efecto en 2026 (sin anular) y pólizas en vigor o de nueva producción en 2026. Cada panel tiene vistas para personas físicas (PF) y jurídicas (PJ), agrupadas y con totales. Las pólizas en vigor son una aproximación (alta hasta el fin del ejercicio y vigentes hoy o con vencimiento posterior): la nota no guarda la fecha de anulación.
+
+- [[Cartera por ramo 2026.base|Cartera por ramo]]
+- [[Distribución de cartera 2026.base|Distribución de cartera]]
+- [[Distribución territorial 2026.base|Distribución territorial]]
+- [[Pólizas colectivas 2026.base|Pólizas colectivas]]
+- [[Pólizas por entidad 2026.base|Pólizas por entidad]]
+- [[Volumen por entidad 2026.base|Volumen por entidad]]

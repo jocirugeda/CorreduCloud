@@ -22,6 +22,8 @@ Paneles con los datos de cartera que piden los módulos de la declaración anual
 - [[Cartera por ramo.base|Cartera por ramo]] (D_MOD22_23_DISTRIBUCION_CARTERA_RAMOS): primas y comisiones por ramo.
 - [[Distribución territorial.base|Distribución territorial]] (D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA): por comunidad autónoma del tomador.
 
+Por ejercicio: para cada año con recibos, la carpeta `Paneles/DGSFP/<año>/` tiene los mismos paneles con ese año fijo y una nota índice ("DGSFP 2025", "DGSFP 2024"…).
+
 ## Etiquetas
 
 Las notas llevan etiquetas anidadas: `#compania/…`, `#ramo/…`, `#estado/…`, `#anio/…` y `#tipo_doc/…`. Búscalas en el panel de etiquetas.

@@ -20,6 +20,7 @@ import (
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
 	"github.com/jocirugeda/CorreduCloud/internal/app"
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
+	"github.com/jocirugeda/CorreduCloud/internal/render"
 )
 
 var updateVault = flag.Bool("update", false, "regenera testdata/vault/integracion.golden")
@@ -137,6 +138,9 @@ func republicarTodo(t *testing.T, ctx context.Context, tx pgx.Tx) {
 // (regenerar: TEST_DB_DSN=… go test ./internal/adapters/postgres -run TestPublicacionVault -update).
 // Después comprueba que republicar sin cambios no toca nada y el renombrado
 // de un cliente.
+// reIndiceDGSFP: la nota índice de los paneles DGSFP de un ejercicio.
+var reIndiceDGSFP = regexp.MustCompile(`^` + render.CarpetaDGSFP + `/(\d{4})/DGSFP (\d{4})\.md$`)
+
 func TestPublicacionVault(t *testing.T) {
 	ctx, tx := beginTx(t)
 	in := ingesta(t, tx)
@@ -201,7 +205,9 @@ func TestPublicacionVault(t *testing.T) {
 	arbol, _, _ := strings.Cut(got, "\n\n")
 	md := 0
 	for _, l := range strings.Split(arbol, "\n") {
-		if strings.HasSuffix(l, ".md") && l != "Inicio.md" {
+		// Inicio y los índices de los paneles DGSFP por ejercicio son fijos,
+		// no notas de un agregado.
+		if strings.HasSuffix(l, ".md") && l != "Inicio.md" && !reIndiceDGSFP.MatchString(l) {
 			md++
 		}
 	}

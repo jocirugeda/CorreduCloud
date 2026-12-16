@@ -421,6 +421,14 @@ quiero que en el volcado a nextcloud adaptes todos los paneles a markdown puro y
 ```
 
 *Resultado:* `render.PanelMarkdown` evalúa cada panel `.base` (filtros, vistas, orden, agrupación, resúmenes y fórmulas, con un evaluador propio de expresiones de Bases) sobre las propiedades de las notas y lo publica en la versión Markdown como `Paneles/<Panel>.md`, con tablas y enlaces relativos. La portada enlaza los paneles. Con el vault de ejemplo salen 12 paneles, 21 vistas y 1439 enlaces, ninguno sin resolver; las cifras de "Vencimientos" y "Volumen por entidad" cuadran con un cálculo independiente sobre las notas.
+
+**Prompt 21** (datos de prueba de varios ejercicios y paneles DGSFP por año, Claude Code):
+
+```
+quiero que generes mayor cantidad de ficheros de prueba con polizas que tengan recibos en multiples años 20024.20025 y 2026   , y quiero que por cada año del que se disponga de recibos generes un panel DGSFP por año , en el que se  recoja la informacion desglosada de cada año manteniendo la estructura
+```
+
+*Resultado:* generador `scripts/gen_eiac_ejemplo.py` (`make ejemplo-eiac`) y juego `testdata/eiac/ejemplo`, validado con el XSD V06. Contiene 67 pólizas de 6 compañías, 24 clientes y 345 recibos (71 de 2024, 130 de 2025 y 144 de 2026), con nueva producción, anulaciones con extorno, un recibo anulado y devueltos en cada ejercicio, más pendientes y un retenido en 2026. El publicador escribe, para cada año con recibos, los seis paneles DGSFP con el año fijo en `Paneles/DGSFP/<año>/`, con la nota índice `DGSFP <año>.md` (`render.PanelesDGSFPAnio`). La versión Markdown puro los convierte en tablas. Vault de ejemplo regenerado: 497 eventos sin fallos y paneles de 2024, 2025 y 2026. Los totales de primas y comisiones por ejercicio y tipo de persona cuadran con la base de datos.
 ---
 
 ### 7. Pull Requests
