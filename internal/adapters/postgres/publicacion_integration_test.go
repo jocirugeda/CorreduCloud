@@ -20,6 +20,7 @@ import (
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
 	"github.com/jocirugeda/CorreduCloud/internal/app"
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
+	"github.com/jocirugeda/CorreduCloud/internal/render"
 )
 
 var updateVault = flag.Bool("update", false, "regenera testdata/vault/integracion.golden")
@@ -201,7 +202,9 @@ func TestPublicacionVault(t *testing.T) {
 	arbol, _, _ := strings.Cut(got, "\n\n")
 	md := 0
 	for _, l := range strings.Split(arbol, "\n") {
-		if strings.HasSuffix(l, ".md") && l != "Inicio.md" {
+		// Inicio y los índices de los paneles DGSFP por ejercicio son fijos,
+		// no notas de un agregado.
+		if strings.HasSuffix(l, ".md") && l != "Inicio.md" && !strings.HasPrefix(l, render.CarpetaPaneles+"/") {
 			md++
 		}
 	}

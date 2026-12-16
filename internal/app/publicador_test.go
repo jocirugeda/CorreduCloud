@@ -255,11 +255,33 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 		t.Errorf("notas guardadas: %d", len(repo.guardadas))
 	}
 
+	// Paneles DGSFP del ejercicio del recibo (2026), con su índice; no se
+	// registran como notas publicadas y no se sobrescriben si se editan.
+	for _, rel := range []string{
+		"Paneles/DGSFP/2026/DGSFP 2026.md",
+		"Paneles/DGSFP/2026/Volumen por entidad 2026.base",
+		"Paneles/DGSFP/2026/Pólizas colectivas 2026.base",
+	} {
+		if !existe(t, dir, rel) {
+			t.Errorf("falta %s", rel)
+		}
+	}
+	if existe(t, dir, "Paneles/DGSFP/2025") {
+		t.Error("sin recibos de 2025 no hay paneles de 2025")
+	}
+	editado := filepath.Join(dir, "Paneles/DGSFP/2026/Volumen por entidad 2026.base")
+	if err := os.WriteFile(editado, []byte("editado"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	// Republicar sin cambios no escribe ni registra nada.
 	repo.guardadas = nil
 	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
 	if _, err := pub.Vaciar(ctx); err != nil || len(repo.guardadas) != 0 {
 		t.Errorf("republicar: %d notas guardadas, %v", len(repo.guardadas), err)
+	}
+	if b, err := os.ReadFile(editado); err != nil || string(b) != "editado" {
+		t.Errorf("el panel editado se conserva: %q, %v", b, err)
 	}
 }
 

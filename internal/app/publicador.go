@@ -64,7 +64,7 @@ func (p *Publicador) ProcesarUnaVez(ctx context.Context) (ResumenPublicacion, er
 	if err != nil {
 		return res, err
 	}
-	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}}
+	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}, anios: map[int]bool{}}
 	for _, ev := range evs {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -211,6 +211,7 @@ type pasada struct {
 	p       *Publicador
 	hechos  map[clave]bool
 	movidas map[string]string // carpeta anterior → nueva
+	anios   map[int]bool      // ejercicios con los paneles DGSFP ya comprobados
 }
 
 func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
@@ -333,7 +334,33 @@ func (s *pasada) recibo(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	s.hechos[k] = true
+	if err := s.panelesDGSFP(ctx, r.FechaEfecto.Year()); err != nil {
+		return err
+	}
 	return s.poliza(ctx, polizaID) // la póliza y la ficha del tomador listan el recibo
+}
+
+// panelesDGSFP escribe, si no existen, los paneles DGSFP del ejercicio de
+// un recibo (render.PanelesDGSFPAnio): uno por cada año con recibos.
+func (s *pasada) panelesDGSFP(ctx context.Context, anio int) error {
+	if anio <= 0 || s.anios[anio] {
+		return nil
+	}
+	ficheros, err := render.PanelesDGSFPAnio(anio)
+	if err != nil {
+		return err
+	}
+	for _, f := range ficheros {
+		escrito, err := s.p.Vault.EscribirSiNoExiste(ctx, f.Path, f.Contenido)
+		if err != nil {
+			return fmt.Errorf("paneles DGSFP %d: %w", anio, err)
+		}
+		if escrito {
+			s.p.log().InfoContext(ctx, "panel DGSFP del ejercicio creado", "ejercicio", anio, "panel", f.Path)
+		}
+	}
+	s.anios[anio] = true
+	return nil
 }
 
 func (s *pasada) siniestro(ctx context.Context, id uuid.UUID) error {
