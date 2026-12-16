@@ -2780,7 +2780,7 @@ Las notas llevan etiquetas anidadas: `#compania/…`, `#ramo/…`, `#estado/…`
 ==> Paneles/DGSFP/2026/DGSFP 2026.md <==
 # Declaración a la DGSFP 2026
 
-> [!info] Paneles de la declaración anual de mediadores con los datos del ejercicio 2026: recibos con efecto en 2026 (sin anular) y pólizas en vigor o de nueva producción en 2026. Cada panel tiene vistas para personas físicas (PF) y jurídicas (PJ), agrupadas y con totales.
+> [!info] Paneles de la declaración anual de mediadores con los datos del ejercicio 2026: recibos con efecto en 2026 (sin anular) y pólizas en vigor o de nueva producción en 2026. Cada panel tiene vistas para personas físicas (PF) y jurídicas (PJ), agrupadas y con totales. Las pólizas en vigor son una aproximación (alta hasta el fin del ejercicio y vigentes hoy o con vencimiento posterior): la nota no guarda la fecha de anulación.
 
 - [[Cartera por ramo 2026.base|Cartera por ramo]]
 - [[Distribución de cartera 2026.base|Distribución de cartera]]

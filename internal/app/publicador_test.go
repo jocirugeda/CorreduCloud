@@ -439,3 +439,38 @@ func TestVigilarReplicaTrasPublicarYEspaciaLosReintentos(t *testing.T) {
 		t.Error("el recibo encolado no se publicó")
 	}
 }
+
+// vaultSinPaneles falla al escribir los paneles fijos (EscribirSiNoExiste).
+type vaultSinPaneles struct{ vault.Store }
+
+func (vaultSinPaneles) EscribirSiNoExiste(context.Context, string, []byte) (bool, error) {
+	return false, errors.New("disco lleno")
+}
+
+func TestPublicadorPanelesDGSFPNoBloquean(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vaultSinPaneles{vault.Store{Dir: dir}}}
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	res, err := pub.Vaciar(ctx)
+	if err != nil || res.Publicados != 1 || res.Fallidos != 0 {
+		t.Fatalf("un fallo en los paneles no debe impedir publicar el recibo: %+v, %v", res, err)
+	}
+	if !existe(t, dir, carpetaPol+"/MAPFRE-AUT-1 (auto).md") {
+		t.Error("la póliza se regenera aunque fallen los paneles")
+	}
+
+	// Una fecha de efecto fuera de rango (errata) no crea carpetas.
+	repo2 := nuevoPub()
+	repo2.recibos[0].FechaEfecto = dia("2204-03-01")
+	dir2 := t.TempDir()
+	pub2 := &app.Publicador{Repo: repo2, Vault: vault.Store{Dir: dir2}}
+	repo2.encolar(ports.AgregadoRecibo, repo2.recibos[0].ID)
+	if _, err := pub2.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if existe(t, dir2, "Paneles/DGSFP/2204") {
+		t.Error("ejercicio fuera de rango: sin paneles")
+	}
+}

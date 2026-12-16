@@ -197,6 +197,9 @@ Los porcentajes (`NRAT…`) se calculan a partir de estos totales. **No se puede
 - **Filtros:** `today().year - 1` pasa a ser el año. "Pólizas colectivas" cuenta las colectivas en vigor en el ejercicio con el criterio de las VT de "Pólizas por entidad": alta hasta su fin y vigentes hoy o con vencimiento posterior.
 - **Escritura:** como los demás paneles, solo se escriben si no existen. Un panel editado se conserva y uno borrado vuelve con el siguiente recibo de ese año.
 - **Vaults ya publicados:** reciben los paneles de un año cuando se publica algún recibo de ese año.
+- **Fallos y erratas:** son un extra y nunca bloquean la publicación.
+  - Si no se pueden escribir, se registra un aviso y el recibo, su póliza y las fichas se publican igual; se reintenta con el siguiente recibo de ese año.
+  - Un año fuera de 1990…(año actual + 1), que sería una errata en la fecha de efecto, no crea carpetas.
 - **Markdown puro:** la exportación los convierte como el resto de paneles (`Paneles/DGSFP/<año>/*.md`).
 
 Las propiedades `ccaa`, `tipo_persona` y `grupo_ramo` de un recibo se calculan al publicarlo: si cambia el domicilio del tomador, el recibo se actualiza la próxima vez que se publique.

@@ -138,6 +138,9 @@ func republicarTodo(t *testing.T, ctx context.Context, tx pgx.Tx) {
 // (regenerar: TEST_DB_DSN=… go test ./internal/adapters/postgres -run TestPublicacionVault -update).
 // Después comprueba que republicar sin cambios no toca nada y el renombrado
 // de un cliente.
+// reIndiceDGSFP: la nota índice de los paneles DGSFP de un ejercicio.
+var reIndiceDGSFP = regexp.MustCompile(`^` + render.CarpetaDGSFP + `/(\d{4})/DGSFP (\d{4})\.md$`)
+
 func TestPublicacionVault(t *testing.T) {
 	ctx, tx := beginTx(t)
 	in := ingesta(t, tx)
@@ -204,7 +207,7 @@ func TestPublicacionVault(t *testing.T) {
 	for _, l := range strings.Split(arbol, "\n") {
 		// Inicio y los índices de los paneles DGSFP por ejercicio son fijos,
 		// no notas de un agregado.
-		if strings.HasSuffix(l, ".md") && l != "Inicio.md" && !strings.HasPrefix(l, render.CarpetaPaneles+"/") {
+		if strings.HasSuffix(l, ".md") && l != "Inicio.md" && !reIndiceDGSFP.MatchString(l) {
 			md++
 		}
 	}

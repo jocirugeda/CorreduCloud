@@ -38,7 +38,8 @@ export-markdown: ## Genera la versión Markdown puro del vault (MARKDOWN_DIR)
 	go run ./cmd/correducloud export-markdown
 
 ejemplo-eiac: ## Regenera testdata/eiac/ejemplo (cartera sintética 2024-2026)
-	rm -rf testdata/eiac/ejemplo && python3 -I scripts/gen_eiac_ejemplo.py testdata/eiac/ejemplo
+	rm -rf testdata/eiac/.ejemplo.tmp && python3 -I scripts/gen_eiac_ejemplo.py testdata/eiac/.ejemplo.tmp && \
+	rm -rf testdata/eiac/ejemplo && mv testdata/eiac/.ejemplo.tmp testdata/eiac/ejemplo
 
 migrate-up: ## Aplica todas las migraciones
 	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_DSN)" up

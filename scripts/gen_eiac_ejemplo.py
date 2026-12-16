@@ -4,15 +4,22 @@
 Cartera de 6 compañías con pólizas de los 24 ramos del catálogo, personas
 físicas y jurídicas de 15 comunidades autónomas y recibos con efecto en
 2024, 2025 y 2026 (lo que alimenta un juego de paneles DGSFP por
-ejercicio). Por ejercicio hay:
+ejercicio).
 
-- nueva producción;
-- cartera renovada;
-- anulaciones con extorno (2024, 2025 y 2026);
-- recibos anulados, devueltos, retenidos y pendientes.
+- En cada ejercicio hay:
+  - nueva producción;
+  - cartera renovada;
+  - anulaciones con extorno;
+  - un recibo anulado;
+  - recibos devueltos.
+- Situación de cobro:
+  - los recibos de 2024 y 2025 están liquidados (LI);
+  - los de 2026 están cobrados (CO);
+  - los pendientes (PE) son los de efecto posterior al 20/11/2026;
+  - el único retenido (RE) es de 2026.
 
 Hay también una colectiva de accidentes con certificados dados de alta en
-años distintos.
+2024, 2025 y 2026.
 
 Es determinista: la misma versión genera siempre los mismos ficheros.
 
@@ -20,6 +27,7 @@ Uso: scripts/gen_eiac_ejemplo.py <directorio_salida>
 Salida: 1_polizas_<cia>.xml y 2_recibos_<cia>.xml por compañía (los ficheros de
 testdata/eiac/ejemplo se generan así).
 """
+import calendar
 import sys
 from datetime import date
 from pathlib import Path
@@ -54,7 +62,7 @@ def f(d):
 
 def add_months(d, m):
     y, mo = divmod(d.month - 1 + m, 12)
-    return date(d.year + y, mo + 1, min(d.day, 28))
+    return date(d.year + y, mo + 1, min(d.day, calendar.monthrange(d.year + y, mo + 1)[1]))
 
 
 # Clientes ---------------------------------------------------------------

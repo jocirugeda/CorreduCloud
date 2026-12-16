@@ -334,33 +334,43 @@ func (s *pasada) recibo(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	s.hechos[k] = true
-	if err := s.panelesDGSFP(ctx, r.FechaEfecto.Year()); err != nil {
-		return err
-	}
+	s.panelesDGSFP(ctx, r.FechaEfecto.Year())
 	return s.poliza(ctx, polizaID) // la póliza y la ficha del tomador listan el recibo
 }
 
+// Ejercicios con paneles DGSFP propios: de PrimerEjercicioDGSFP al año que
+// viene. Una fecha de efecto fuera (una errata) no crea carpetas.
+const PrimerEjercicioDGSFP = 1990
+
 // panelesDGSFP escribe, si no existen, los paneles DGSFP del ejercicio de
-// un recibo (render.PanelesDGSFPAnio): uno por cada año con recibos.
-func (s *pasada) panelesDGSFP(ctx context.Context, anio int) error {
-	if anio <= 0 || s.anios[anio] {
-		return nil
+// un recibo (render.PanelesDGSFPAnio): uno por cada año con recibos. Son un
+// extra: un fallo se registra y no impide publicar el recibo, su póliza ni
+// las fichas (se reintenta con el siguiente recibo de ese año).
+func (s *pasada) panelesDGSFP(ctx context.Context, anio int) {
+	if s.anios[anio] {
+		return
+	}
+	s.anios[anio] = true // una vez por pasada, también si falla
+	if anio < PrimerEjercicioDGSFP || anio > time.Now().Year()+1 {
+		s.p.log().WarnContext(ctx, "recibo con un ejercicio fuera de rango: sin paneles DGSFP", "ejercicio", anio)
+		return
 	}
 	ficheros, err := render.PanelesDGSFPAnio(anio)
 	if err != nil {
-		return err
+		s.p.log().ErrorContext(ctx, "no se pudieron generar los paneles DGSFP", "ejercicio", anio, "error", err)
+		return
 	}
 	for _, f := range ficheros {
 		escrito, err := s.p.Vault.EscribirSiNoExiste(ctx, f.Path, f.Contenido)
 		if err != nil {
-			return fmt.Errorf("paneles DGSFP %d: %w", anio, err)
+			s.p.log().WarnContext(ctx, "no se pudo escribir un panel DGSFP: se reintentará con el próximo recibo del ejercicio",
+				"ejercicio", anio, "panel", f.Path, "error", err)
+			return
 		}
 		if escrito {
 			s.p.log().InfoContext(ctx, "panel DGSFP del ejercicio creado", "ejercicio", anio, "panel", f.Path)
 		}
 	}
-	s.anios[anio] = true
-	return nil
 }
 
 func (s *pasada) siniestro(ctx context.Context, id uuid.UUID) error {
