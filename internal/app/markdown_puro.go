@@ -128,9 +128,13 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 	}
 	// Paneles: una nota por .base, salvo que ya haya una nota con ese nombre.
 	var paneles []string
+	ocupadas := map[string]bool{"inicio.md": true} // sin distinguir mayúsculas, como Nextcloud
+	for rel := range salida {
+		ocupadas[strings.ToLower(rel)] = true
+	}
 	for _, rel := range bases {
 		destino := render.RutaPanel(rel)
-		if _, ok := salida[destino]; ok || destino == "Inicio.md" {
+		if ocupadas[strings.ToLower(destino)] {
 			e.log().WarnContext(ctx, "versión Markdown: panel sin publicar, ya hay una nota con su nombre",
 				"panel", rel, "nota", destino)
 			continue
@@ -144,6 +148,7 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 		}
 		md, r := render.PanelMarkdown(rel, datos, notas, idx.resolver, ahora)
 		generado[destino], salida[destino] = md, ""
+		ocupadas[strings.ToLower(destino)] = true
 		paneles = append(paneles, destino)
 		res.Notas++
 		res.Paneles++
@@ -432,10 +437,18 @@ type indiceNotas struct {
 
 func nuevoIndiceNotas(ficheros []string) *indiceNotas {
 	idx := &indiceNotas{exacto: map[string][]string{}, minusculas: map[string][]string{}}
+	existentes := map[string]bool{"inicio.md": true}
+	for _, rel := range ficheros {
+		existentes[strings.ToLower(rel)] = true
+	}
 	for _, rel := range ficheros {
 		if strings.EqualFold(path.Ext(rel), ".base") {
-			// [[Panel.base]] lleva a la nota en que se convierte el panel.
+			// [[Panel.base]] lleva a la nota en que se convierte el panel, si
+			// se publica (no la hay ya con ese nombre: ver Exportar).
 			k := path.Base(rel)
+			if existentes[strings.ToLower(render.RutaPanel(rel))] {
+				continue
+			}
 			idx.exacto[k] = append(idx.exacto[k], render.RutaPanel(rel))
 			idx.minusculas[strings.ToLower(k)] = append(idx.minusculas[strings.ToLower(k)], render.RutaPanel(rel))
 			continue

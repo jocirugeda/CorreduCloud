@@ -328,13 +328,14 @@ func PanelMarkdown(ruta string, contenido []byte, notas []NotaPanel, resolver Re
 
 // avisar deja constancia en la nota y en el resumen.
 func (p *panel) avisar(b *bytes.Buffer, msg string) {
+	msg = strings.Join(strings.Fields(msg), " ") // un solo párrafo de la cita
 	fmt.Fprintf(b, "> **Aviso.** %s\n\n", escapeTexto.Replace(msg))
 	p.res.Avisos = append(p.res.Avisos, msg)
 }
 
 func (p *panel) compilar() error {
-	for k, src := range p.def.Formulas {
-		n, err := compilarExpr(src)
+	for _, k := range clavesOrdenadas(p.def.Formulas) {
+		n, err := compilarExpr(p.def.Formulas[k])
 		if err != nil {
 			return fmt.Errorf("fórmula %s: %w", k, err)
 		}
@@ -355,9 +356,7 @@ func (p *panel) compilar() error {
 		if v.GroupBy != nil {
 			props = append(props, v.GroupBy.Property)
 		}
-		for k := range v.Summaries {
-			props = append(props, k)
-		}
+		props = append(props, clavesOrdenadas(v.Summaries)...)
 		for _, prop := range props {
 			if _, ok := p.columnas[prop]; ok || rePropSimple.MatchString(prop) {
 				continue
@@ -391,8 +390,11 @@ func (p *panel) vista(b *bytes.Buffer, v *vistaDef, notas []NotaPanel) {
 		titulo = fmt.Sprintf("Vista %d", p.res.Vistas)
 	}
 	// Filas: las notas que cumplen el filtro del panel y el de la vista.
+	// Una nota cuyo filtro no se puede evaluar (un dato con otro tipo) no
+	// cumple, como en Obsidian, pero queda constancia: no tumba la vista.
 	var filas []*NotaPanel
 	var errEval error
+	excluidas := 0
 	for i := range notas {
 		n := &notas[i]
 		c := p.ctx(n)
@@ -401,18 +403,22 @@ func (p *panel) vista(b *bytes.Buffer, v *vistaDef, notas []NotaPanel) {
 			ok, err = v.Filters.cumple(c)
 		}
 		if err != nil {
-			errEval = fmt.Errorf("%s: %w", n.Ruta, err)
-			break
+			if errEval == nil {
+				errEval = fmt.Errorf("%s: %w", n.Ruta, err)
+			}
+			excluidas++
+			continue
 		}
 		if ok {
 			filas = append(filas, n)
 		}
 	}
-	if errEval != nil {
-		fmt.Fprintf(b, "## %s\n\n", escapeTexto.Replace(titulo))
-		p.avisar(b, fmt.Sprintf("la vista %q no se puede evaluar: %v", titulo, errEval))
-		return
-	}
+	defer func() {
+		if errEval != nil {
+			p.avisar(b, fmt.Sprintf("en la vista %q, %d notas no se pudieron evaluar y no aparecen (la primera, %v)",
+				titulo, excluidas, errEval))
+		}
+	}()
 	if err := p.ordenar(filas, v.Sort); err != nil {
 		fmt.Fprintf(b, "## %s\n\n", escapeTexto.Replace(titulo))
 		p.avisar(b, fmt.Sprintf("la vista %q no se puede ordenar: %v", titulo, err))
@@ -485,9 +491,9 @@ func (p *panel) resumenes(v *vistaDef, columnas []string) []resumenDef {
 	var out []resumenDef
 	usados := map[string]bool{}
 	for _, c := range columnas {
-		for k, fn := range v.Summaries {
+		for _, k := range clavesOrdenadas(v.Summaries) {
 			if !usados[k] && idProp(k) == idProp(c) {
-				out = append(out, resumenDef{c, fn})
+				out = append(out, resumenDef{c, v.Summaries[k]})
 				usados[k] = true
 			}
 		}
@@ -625,6 +631,9 @@ var titulosPropiedad = map[string]string{
 
 // minusculaInicial pone en minúscula la primera letra salvo en siglas.
 func minusculaInicial(s string) string {
+	if s == "" {
+		return s
+	}
 	r, tam := utf8.DecodeRuneInString(s)
 	if r2, _ := utf8.DecodeRuneInString(s[tam:]); unicode.IsUpper(r2) {
 		return s
@@ -703,12 +712,23 @@ func (p *panel) celdaTexto(s string) string {
 	return out.String()
 }
 
-// textoPlano de un valor para un encabezado: los wikilinks, por su nombre.
+// clavesOrdenadas: para que la salida no dependa del orden de los mapas.
+func clavesOrdenadas(m map[string]string) []string {
+	claves := make([]string, 0, len(m))
+	for k := range m {
+		claves = append(claves, k)
+	}
+	sort.Strings(claves)
+	return claves
+}
+
+// textoPlano de un valor para un encabezado (en una línea): los wikilinks,
+// por su nombre.
 func textoPlano(v any) string {
 	if v == nil {
 		return "(sin valor)"
 	}
-	s := formatoValor(v)
+	s := strings.Join(strings.Fields(formatoValor(v)), " ")
 	return reWikilink.ReplaceAllStringFunc(s, func(m string) string {
 		d, alias := partirWikilink(reWikilink.FindStringSubmatch(m)[2])
 		if alias != "" {

@@ -225,3 +225,33 @@ func TestExportadorMarkdownEnlacesYMarcas(t *testing.T) {
 		t.Errorf("marca carpeta en la réplica: %v", err)
 	}
 }
+
+func TestExportadorMarkdownPanelConNombreOcupado(t *testing.T) {
+	ctx := context.Background()
+	vault := t.TempDir()
+	escribir(t, vault, map[string]string{
+		".obsidian/app.json":    "{}",
+		"Paneles/Clientes.md":   "# Mis clientes\n",
+		"Paneles/Clientes.base": "views:\n  - type: table\n",
+		"Paneles/Otro.base":     "views:\n  - type: table\n",
+		"Paneles/otro.md":       "# otro (solo cambia la mayúscula)\n",
+		"Nota.md":               "[[Clientes.base]] y [[Otro.base]]\n",
+	})
+	dir := filepath.Join(t.TempDir(), "md")
+	res, err := (&ExportadorMarkdown{Vault: vault, Dir: dir}).Exportar(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Paneles != 0 {
+		t.Errorf("con el nombre ocupado no se publica el panel: %+v", res)
+	}
+	if got := leer(t, dir, "Paneles/Clientes.md"); got != "# Mis clientes\n" {
+		t.Errorf("la nota gana al panel:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Paneles/Otro.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("colisión sin distinguir mayúsculas: %v", err)
+	}
+	if nota := leer(t, dir, "Nota.md"); strings.Contains(nota, "](") {
+		t.Errorf("[[X.base]] sin panel publicado queda como texto:\n%s", nota)
+	}
+}

@@ -104,7 +104,10 @@ func mustCompilar(t *testing.T, s string) nodo {
 }
 
 func TestFrontMatter(t *testing.T) {
-	for _, tc := range []struct{ in, want string; ok bool }{
+	for _, tc := range []struct {
+		in, want string
+		ok       bool
+	}{
 		{"---\na: 1\n---\n# T", "a: 1\n", true},
 		{"---\na: 1\nb: 2\n---", "a: 1\nb: 2\n", true},
 		{"---\n---\n# T", "", true},

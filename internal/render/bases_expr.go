@@ -137,9 +137,12 @@ type (
 )
 
 type parser struct {
-	toks []token
-	pos  int
+	toks  []token
+	pos   int
+	nivel int // anidamiento, con tope para no agotar la pila
 }
+
+const maxAnidamiento = 200
 
 // compilarExpr analiza una expresión de Bases.
 func compilarExpr(src string) (nodo, error) {
@@ -197,6 +200,11 @@ func (p *parser) binario(min int) (nodo, error) {
 }
 
 func (p *parser) unario() (nodo, error) {
+	p.nivel++
+	defer func() { p.nivel-- }()
+	if p.nivel > maxAnidamiento {
+		return nil, errors.New("expresión demasiado anidada")
+	}
 	if p.es("!") {
 		x, err := p.unario()
 		return nUnario{op: "!", x: x}, err
@@ -397,8 +405,16 @@ func miembro(c *ctxEval, obj any, nombre string) (any, error) {
 			return float64(o.t.Second()), nil
 		}
 	case string:
-		if nombre == "length" {
+		switch nombre {
+		case "length":
 			return float64(len([]rune(o))), nil
+		case "year", "month", "day", "hour", "minute", "second":
+			// Una fecha escrita como texto ("2025-03-01" entre comillas) vale;
+			// otro texto no tiene fecha: valor vacío, no error.
+			if f, ok := leerFecha(o, c.hoy.Location()); ok {
+				return miembro(c, f, nombre)
+			}
+			return nil, nil
 		}
 	case []any:
 		if nombre == "length" {
@@ -462,10 +478,8 @@ func funcionGlobal(c *ctxEval, n nLlamada, args []any) (any, error) {
 			if f, ok := leerFecha(v, c.hoy.Location()); ok {
 				return f, nil
 			}
-		case nil:
-			return nil, nil
 		}
-		return nil, fmt.Errorf("date(): %v no es una fecha", args[0])
+		return nil, nil // no es una fecha: valor vacío, como en Obsidian
 	case "number":
 		if err := aridad(n, 1, 1); err != nil {
 			return nil, err
@@ -814,8 +828,20 @@ func comparar(a, b any) (int, bool) {
 			return strings.Compare(x, y), true
 		}
 	case valorFecha:
-		if y, ok := b.(valorFecha); ok {
+		switch y := b.(type) {
+		case valorFecha:
 			return x.t.Compare(y.t), true
+		case string: // fecha escrita como texto
+			if f, ok := leerFecha(y, x.t.Location()); ok {
+				return x.t.Compare(f.t), true
+			}
+		}
+	}
+	if s, ok := a.(string); ok {
+		if y, ok := b.(valorFecha); ok {
+			if f, ok := leerFecha(s, y.t.Location()); ok {
+				return f.t.Compare(y.t), true
+			}
 		}
 	}
 	return 0, false

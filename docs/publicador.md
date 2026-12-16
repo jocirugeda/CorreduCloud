@@ -147,9 +147,12 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
   - fechas: `today()`, `now()`, `date()`, `.year`/`.month`/`.day`…, fecha ± `"60d"`/`"1 year"`;
   - funciones `if`, `min`, `max` y `number`;
   - métodos `contains`, `startsWith`, `endsWith`, `isEmpty`, `lower`, `upper`, `trim`, `toString` y `length`.
-- Una comparación con una propiedad ausente o de otro tipo no se cumple, como en Obsidian.
+- Una comparación con una propiedad ausente o de otro tipo no se cumple, como en Obsidian. Una fecha escrita como texto (`"2025-03-01"` entre comillas) se compara y se descompone (`.year`) como fecha.
+- Una nota cuyo filtro da error (un dato con otro tipo, p. ej. una lista donde se espera una fecha) no aparece. La vista sigue con las demás y avisa de cuántas notas se excluyeron y por qué, nombrando la primera.
+- `Stddev` es la desviación típica poblacional (entre N). `Average`, `Median` y `Stddev` llevan al menos 2 decimales, y el resto los de los datos. El separador decimal es el punto, como en las notas.
+- La salida es determinista (fórmulas y resúmenes en orden), para no volver a subir paneles que no cambian. Los encabezados de grupo y los avisos van en una sola línea, y las expresiones tienen un tope de anidamiento.
 - Lo que no reconoce (otra función, un filtro distinto de `and`/`or`/`not`, YAML inválido) **no se adivina**: la vista o el panel muestran `> **Aviso.** …`, la exportación lo registra (`AvisosPaneles`) y no se publican datos dudosos.
-- Si ya existe una nota con el nombre del panel, gana la nota y el panel no se publica (aviso en el log).
+- Si ya existe una nota con el nombre del panel, también solo con otras mayúsculas, gana la nota: el panel no se publica (aviso en el log) y `[[Panel.base]]` queda como texto.
 
 ## Código
 

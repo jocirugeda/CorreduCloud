@@ -103,7 +103,7 @@ func TestPanelMarkdownErrores(t *testing.T) {
 		{"yaml roto", "filters: [", "el panel no se puede convertir"},
 		{"filtro desconocido", "filters:\n  xor:\n    - a\n", `filtro "xor" no soportado`},
 		{"expresión mal formada", "filters:\n  and:\n    - 'tipo =='\n", "el panel no se puede convertir"},
-		{"función desconocida", "views:\n  - type: table\n    name: V\n    filters:\n      and:\n        - rara() == 1\n", "la vista \"V\" no se puede evaluar"},
+		{"función desconocida", "views:\n  - type: table\n    name: V\n    filters:\n      and:\n        - rara() == 1\n", "en la vista \"V\", 7 notas no se pudieron evaluar y no aparecen"},
 		{"sin vistas", "filters:\n  and:\n    - tipo == \"recibo\"\n", "El panel no tiene vistas."},
 	} {
 		md, _ := render.PanelMarkdown("P.base", []byte(tc.base), notasPanel(loc), resolverFijo(nil), hoy)
@@ -116,5 +116,54 @@ func TestPanelMarkdownErrores(t *testing.T) {
 		notasPanel(loc), resolverFijo(nil), hoy)
 	if !strings.Contains(string(md), `| Uno \| Dos \*x\* |`) {
 		t.Errorf("celda sin escapar:\n%s", md)
+	}
+}
+
+func TestPanelMarkdownDatosSucios(t *testing.T) {
+	loc := time.UTC
+	hoy := time.Date(2026, 12, 16, 0, 0, 0, 0, loc)
+	nota := func(ruta, fm string) render.NotaPanel {
+		return render.LeerNotaPanel(ruta, []byte("---\n"+fm+"---\n"), loc)
+	}
+	notas := []render.NotaPanel{
+		nota("A.md", "tipo: r\nfecha: 2025-03-01\ngrupo: \"uno\"\n"),
+		nota("B.md", "tipo: r\nfecha: \"2025-04-01\"\ngrupo: \"uno\"\n"), // fecha entre comillas
+		nota("C.md", "tipo: r\nfecha: 2025-3-1\ngrupo: \"uno\"\n"),       // no es ISO: no cumple
+		nota("D.md", "tipo: r\nfecha: [1, 2]\ngrupo: |\n  l1\n  # H\n  l2\n"),
+		nota("E.md", "tipo: r\nfecha: 2026-12-20\ngrupo: \"dos\"\n"),
+	}
+	base := "filters:\n  and:\n    - tipo == \"r\"\nviews:\n" +
+		"  - type: table\n    name: Año\n    filters:\n      and:\n        - fecha.year == today().year - 1\n    order: [file.name]\n" +
+		"  - type: table\n    name: Próximas\n    filters:\n      and:\n        - fecha <= today() + \"7d\"\n        - fecha >= today()\n    order: [file.name]\n" +
+		"  - type: table\n    name: Grupos\n    groupBy:\n      property: grupo\n    order: [file.name]\n"
+	md, res := render.PanelMarkdown("P.base", []byte(base), notas, resolverFijo(nil), hoy)
+	s := string(md)
+	for _, want := range []string{
+		"## Año (2)", "[A](A.md)", "[B](B.md)",
+		"en la vista \"Año\", 1 notas no se pudieron evaluar y no aparecen (la primera, D.md:",
+		"## Próximas (1)", "[E](E.md)",
+		"### l1 # H l2 (1)",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("falta %q en:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "\n# H") || len(res.Avisos) != 1 {
+		t.Errorf("avisos = %q\n%s", res.Avisos, s)
+	}
+	// Determinista: la misma entrada da la misma salida.
+	for range 5 {
+		if otra, _ := render.PanelMarkdown("P.base", []byte(base), notas, resolverFijo(nil), hoy); string(otra) != s {
+			t.Fatal("salida no determinista")
+		}
+	}
+	// Anidamiento excesivo: aviso, no pánico.
+	hondo := "filters:\n  and:\n    - '" + strings.Repeat("(", 5000) + "1" + strings.Repeat(")", 5000) + "'\n"
+	if md, _ := render.PanelMarkdown("P.base", []byte(hondo), notas, resolverFijo(nil), hoy); !strings.Contains(string(md), "demasiado anidada") {
+		t.Errorf("anidamiento:\n%.300s", md)
+	}
+	// Un aviso multilínea queda en una sola cita.
+	if md, _ := render.PanelMarkdown("P.base", []byte("- a\n- b\n"), notas, resolverFijo(nil), hoy); strings.Contains(string(md), "\n  line") {
+		t.Errorf("aviso partido:\n%s", md)
 	}
 }

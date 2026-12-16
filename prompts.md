@@ -405,7 +405,7 @@ quiero una version alternativa de la publicacion en NextxCloud generando oros fi
 **Prompt 19** (volcado a un Nextcloud local, Claude Code):
 
 ```
-quiero que generes un volcado contra una instancia de nextcloud   con URL   user: admin  pwd: admin  y ruta para los ficheros markdown /MarkdownEIAC dentro de Nextcloud
+quiero que generes un volcado contra una instancia de nextcloud   con URL   user: admin  pwd: ***  y ruta para los ficheros markdown /MarkdownEIAC dentro de Nextcloud
 ```
 
 ```
