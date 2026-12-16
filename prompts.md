@@ -362,6 +362,30 @@ quiero que en las notas correspondientes a las entidades EIAC , que se vuelquen 
 
 *Resultado:* las notas de póliza, recibo y siniestro terminan con la sección `## Datos EIAC`, que vuelca el objeto EIAC completo con la estructura del esquema: campos de cada bloque en tablas *Campo | Valor*, bloques hijos como encabezados (numerados si se repiten) y, por debajo del nivel 6, tablas con la ruta de cada campo. La ingesta captura el árbol completo de cada `<Poliza>`, `<Recibo>`, `<Siniestro>` y `<Mensaje>` (`eiac.DecodificarObjeto`) y lo guarda en la nueva tabla `objeto_eiac` (migración `000013`), sin repetir objetos idénticos; póliza y recibo publican el último objeto recibido y el siniestro, todos los suyos y los de sus mensajes. Tests unitarios del árbol (todos los elementos de los ficheros de prueba) y del renderizado, tests de integración ajustados y golden del vault regenerado; documentado en `docs/obsidian-vault.md` § 2.1, `docs/base-de-datos.md`, `docs/ingesta.md` y el modelo de datos del README.
 
+**Prompt 15** (captura del árbol EIAC sin límite de profundidad, Claude Code):
+
+```
+No poner  un tope de profundidad en la captura. del arbol  de los datos EIAC
+```
+
+*Resultado:* se quita `MaxProfundidadObjeto` de `eiac.DecodificarObjeto`: el árbol de cada objeto se captura entero, sea cual sea su profundidad (el tamaño ya lo limitan `EIAC_MAX_MB` y la validación XSD).
+
+**Prompt 16** (vault de ejemplo con todos los niveles de los datos EIAC, Claude Code):
+
+```
+regenera el vault de pruebas con todos los niveles de informacion
+```
+
+*Resultado:* vault de ejemplo regenerado en `/home/javier/LIDR_WORK/PROYECTO_INIT/vault-ejemplo` (fuera del repositorio) con pólizas de los 24 ramos: 237 eventos sin fallos, 185 notas con `## Datos EIAC`, sin enlaces rotos; los 188 objetos volcados coinciden campo a campo con los XML de origen (profundidad máxima 7).
+
+**Prompt 17** (segundo canal de publicación en Nextcloud, Claude Code):
+
+```
+quiero habilitar un segundo canal de publicacion , por medio de API   la idea es publicar  los ficheros del vault  en una instancia de Nextcloud , por los que dentro del repo hay que montar la parte de despliegue del docker de NextCloud , asi como la configuracion para instarle la extension https://github.com/JoaoMSacramento/markdown-wiki dentro del docker  y configurar dicha extension con un dir eiac  donde se descargaran por medio del api los ficheros del Vault
+```
+
+*Resultado:* ADR 0003. `app.Replicador` replica el vault por WebDAV (`internal/adapters/nextcloud`) en la carpeta `eiac` de un usuario de servicio: sube solo lo que cambió (SHA-1 de `OC-Checksum`), crea carpetas y borra lo que sobra. Subcomando `correducloud publish-nextcloud` (`-vigilar`) y réplica desde el worker con `NEXTCLOUD_URL`. Despliegue en `deploy/nextcloud/` (Nextcloud 34, PostgreSQL, Redis, cron) con un *hook* que instala y habilita Markdown Wiki 0.1.2, crea el usuario de servicio, el grupo de lectores y la carpeta, y fija `wiki_root = /eiac`; `nc-setup` la comparte en solo lectura con el grupo. Probado de extremo a extremo con un Nextcloud real: 239 ficheros y 194 carpetas replicados, segunda pasada sin subidas, borrados y API de Markdown Wiki (raíz, listado, lectura, búsqueda) para un lector sin permiso de escritura.
+
 ---
 
 ### 7. Pull Requests

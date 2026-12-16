@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac/v06"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/eiac/v071"
+	"github.com/jocirugeda/CorreduCloud/internal/adapters/nextcloud"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/postgres"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/xsd"
@@ -32,7 +34,10 @@ subcomandos:
   worker                publica la outbox en el vault de Obsidian (VAULT_DIR)
                         -una-vez: vacía la outbox y termina
                         -intervalo: espera entre pasadas (por defecto 5s)
+                        con NEXTCLOUD_URL, replica además el vault en Nextcloud
   bootstrap-vault       crea la estructura del vault, su configuración y los paneles
+  publish-nextcloud     replica el vault (VAULT_DIR) en Nextcloud por WebDAV
+                        -vigilar: repite cada -intervalo (por defecto 5m)
   reprocess             reprocesa un fichero EIAC`
 
 func main() {
@@ -57,6 +62,8 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 		return worker(ctx, args[1:], stderr)
 	case "bootstrap-vault":
 		return bootstrapVault(ctx, args[1:], stderr)
+	case "publish-nextcloud":
+		return publishNextcloud(ctx, args[1:], stderr)
 	case "serve", "reprocess":
 		return fmt.Errorf("subcomando %q: pendiente de implementar", args[0])
 	default:
@@ -143,11 +150,21 @@ func worker(ctx context.Context, args []string, stderr io.Writer) error {
 		Vault: vault.Store{Dir: cfg.VaultDir},
 		Log:   log,
 	}
+	var rep *app.Replicador
+	if cfg.ReplicaNextcloud() {
+		if rep, err = replicadorNextcloud(cfg, log); err != nil {
+			return err
+		}
+		pub.TrasPublicar = func(ctx context.Context) error { return replicar(ctx, rep, log) }
+	}
 	if *unaVez {
 		res, err := pub.Vaciar(ctx)
 		log.InfoContext(ctx, "outbox publicada", "vault", cfg.VaultDir,
 			"eventos", res.Eventos, "publicados", res.Publicados, "fallidos", res.Fallidos)
-		return err
+		if err != nil || rep == nil {
+			return err
+		}
+		return replicar(ctx, rep, log)
 	}
 	log.InfoContext(ctx, "publicando la outbox", "vault", cfg.VaultDir, "intervalo", intervalo.String())
 	return pub.Vigilar(ctx, *intervalo)
@@ -177,4 +194,62 @@ func bootstrapVault(ctx context.Context, args []string, stderr io.Writer) error 
 	}
 	log.InfoContext(ctx, "vault preparado", "vault", cfg.VaultDir, "creados", len(escritos))
 	return nil
+}
+
+func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("publish-nextcloud", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	vigilar := fs.Bool("vigilar", false, "replicar periódicamente hasta recibir SIGINT/SIGTERM")
+	intervalo := fs.Duration("intervalo", 5*time.Minute, "intervalo entre réplicas con -vigilar")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := platform.LoadConfig()
+	if err != nil {
+		return err
+	}
+	log := platform.NewLogger(stderr)
+	rep, err := replicadorNextcloud(cfg, log)
+	if err != nil {
+		return err
+	}
+	if !*vigilar {
+		return replicar(ctx, rep, log)
+	}
+	log.InfoContext(ctx, "replicando el vault en Nextcloud", "destino", rep.Destino.Nombre(), "intervalo", intervalo.String())
+	for {
+		if err := replicar(ctx, rep, log); err != nil && ctx.Err() == nil {
+			log.ErrorContext(ctx, "réplica del vault con errores", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(*intervalo):
+		}
+	}
+}
+
+// replicadorNextcloud monta la réplica del vault en Nextcloud (ADR 0003).
+func replicadorNextcloud(cfg platform.Config, log *slog.Logger) (*app.Replicador, error) {
+	if err := cfg.Requerir("VAULT_DIR", "NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_PASSWORD", "NEXTCLOUD_DIR"); err != nil {
+		return nil, err
+	}
+	return &app.Replicador{
+		Dir: cfg.VaultDir,
+		Destino: &nextcloud.Cliente{
+			URL:      cfg.NextcloudURL,
+			Usuario:  cfg.NextcloudUser,
+			Password: cfg.NextcloudPassword,
+			Carpeta:  cfg.NextcloudDir,
+		},
+		Log: log,
+	}, nil
+}
+
+func replicar(ctx context.Context, rep *app.Replicador, log *slog.Logger) error {
+	res, err := rep.Replicar(ctx)
+	log.InfoContext(ctx, "vault replicado", "destino", rep.Destino.Nombre(),
+		"ficheros", res.Ficheros, "subidos", res.Subidos, "iguales", res.Iguales,
+		"carpetas", res.Carpetas, "borrados", res.Borrados, "fallidos", res.Fallidos)
+	return err
 }

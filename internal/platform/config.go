@@ -16,7 +16,16 @@ type Config struct {
 	EIACXSDDir   string // EIAC_XSD_DIR: XSD oficiales (v06/, v07_1/)
 	EIACMaxBytes int64  // EIAC_MAX_MB: tamaño máximo de un fichero EIAC
 	VaultDir     string // VAULT_DIR: vault de Obsidian (también los datos de salud)
+
+	// Réplica del vault en Nextcloud (ADR 0003). Sin NEXTCLOUD_URL no se replica.
+	NextcloudURL      string // NEXTCLOUD_URL: raíz de Nextcloud, p. ej. https://nube.example.com
+	NextcloudUser     string // NEXTCLOUD_USER: usuario de servicio
+	NextcloudPassword string // NEXTCLOUD_PASSWORD: contraseña de aplicación del usuario
+	NextcloudDir      string // NEXTCLOUD_DIR: carpeta de destino en sus ficheros (por defecto eiac)
 }
+
+// ReplicaNextcloud indica si está configurada la réplica del vault en Nextcloud.
+func (c Config) ReplicaNextcloud() bool { return c.NextcloudURL != "" }
 
 // ErrConfig indica una variable de entorno obligatoria ausente o inválida.
 var ErrConfig = errors.New("configuración inválida")
@@ -29,6 +38,11 @@ func LoadConfig() (Config, error) {
 		EIACInbox:  os.Getenv("EIAC_INBOX"),
 		EIACXSDDir: valorOr("EIAC_XSD_DIR", "xsd"),
 		VaultDir:   os.Getenv("VAULT_DIR"),
+
+		NextcloudURL:      os.Getenv("NEXTCLOUD_URL"),
+		NextcloudUser:     os.Getenv("NEXTCLOUD_USER"),
+		NextcloudPassword: os.Getenv("NEXTCLOUD_PASSWORD"),
+		NextcloudDir:      valorOr("NEXTCLOUD_DIR", "eiac"),
 	}
 	mb, err := strconv.ParseInt(valorOr("EIAC_MAX_MB", "100"), 10, 64)
 	if err != nil || mb <= 0 {
@@ -45,6 +59,11 @@ func (c Config) Requerir(nombres ...string) error {
 		"EIAC_INBOX":   c.EIACInbox,
 		"EIAC_XSD_DIR": c.EIACXSDDir,
 		"VAULT_DIR":    c.VaultDir,
+
+		"NEXTCLOUD_URL":      c.NextcloudURL,
+		"NEXTCLOUD_USER":     c.NextcloudUser,
+		"NEXTCLOUD_PASSWORD": c.NextcloudPassword,
+		"NEXTCLOUD_DIR":      c.NextcloudDir,
 	}
 	var faltan []error
 	for _, n := range nombres {

@@ -1,0 +1,107 @@
+# Nextcloud con la app Markdown Wiki: segundo canal de publicación del vault
+# (ADR 0003, deploy/nextcloud/README.md).
+#
+#   cp deploy/nextcloud/.env.example deploy/nextcloud/.env   # y cambia las contraseñas
+#   docker compose -f deploy/nextcloud/docker-compose.yml --env-file deploy/nextcloud/.env up -d
+#
+# Al instalarse (y en cada arranque, de forma idempotente) el hook
+# hooks/correducloud.sh instala y activa markdown_wiki, crea el usuario de
+# servicio de CorreduCloud con su carpeta de destino y la fija como raíz de su
+# wiki. El back-end replica el vault en esa carpeta por WebDAV
+# (`correducloud publish-nextcloud`, o el worker con NEXTCLOUD_URL).
+name: correducloud-nextcloud
+
+x-nextcloud-env: &nextcloud-env
+  POSTGRES_HOST: nc-db
+  POSTGRES_DB: ${NC_DB_NAME:-nextcloud}
+  POSTGRES_USER: ${NC_DB_USER:-nextcloud}
+  POSTGRES_PASSWORD: ${NC_DB_PASSWORD:?define NC_DB_PASSWORD en deploy/nextcloud/.env}
+  REDIS_HOST: nc-redis
+  NEXTCLOUD_ADMIN_USER: ${NC_ADMIN_USER:-admin}
+  NEXTCLOUD_ADMIN_PASSWORD: ${NC_ADMIN_PASSWORD:?define NC_ADMIN_PASSWORD en deploy/nextcloud/.env}
+  # "nextcloud" es el nombre interno, el que usa nc-setup.
+  NEXTCLOUD_TRUSTED_DOMAINS: ${NC_TRUSTED_DOMAINS:-localhost} nextcloud
+  OVERWRITEPROTOCOL: ${NC_OVERWRITEPROTOCOL:-http}
+  # Usuario de servicio de CorreduCloud y carpeta del wiki (hooks/correducloud.sh).
+  CORREDU_NC_USER: ${CORREDU_NC_USER:-correducloud}
+  CORREDU_NC_PASSWORD: ${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/nextcloud/.env}
+  CORREDU_NC_DIR: ${CORREDU_NC_DIR:-eiac}
+  CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
+  MARKDOWN_WIKI_VERSION: ${MARKDOWN_WIKI_VERSION:-0.1.2}
+
+services:
+  nc-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NC_DB_NAME:-nextcloud}
+      POSTGRES_USER: ${NC_DB_USER:-nextcloud}
+      POSTGRES_PASSWORD: ${NC_DB_PASSWORD:?define NC_DB_PASSWORD en deploy/nextcloud/.env}
+    volumes:
+      - nc-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nc-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  nextcloud:
+    # Markdown Wiki 0.1.x admite Nextcloud 31 a 35 (probada hasta la 34).
+    image: nextcloud:${NEXTCLOUD_VERSION:-34}-apache
+    restart: unless-stopped
+    depends_on:
+      nc-db:
+        condition: service_healthy
+      nc-redis:
+        condition: service_started
+    ports:
+      - "${NC_PORT:-8080}:80"
+    environment: *nextcloud-env
+    volumes:
+      - nextcloud:/var/www/html
+      # El mismo script en la instalación y en cada arranque (idempotente).
+      - ./hooks/correducloud.sh:/docker-entrypoint-hooks.d/post-installation/50-correducloud.sh:ro
+      - ./hooks/correducloud.sh:/docker-entrypoint-hooks.d/before-starting/50-correducloud.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/status.php | grep -q '\"installed\":true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  # Comparte la carpeta del wiki con el grupo de lectores (API OCS) cuando
+  # Nextcloud ya responde, y termina.
+  nc-setup:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    environment:
+      NC_INTERNAL_URL: http://nextcloud
+      CORREDU_NC_USER: ${CORREDU_NC_USER:-correducloud}
+      CORREDU_NC_PASSWORD: ${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/nextcloud/.env}
+      CORREDU_NC_DIR: ${CORREDU_NC_DIR:-eiac}
+      CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
+    volumes:
+      - ./hooks/compartir.sh:/compartir.sh:ro
+    entrypoint: ["sh", "/compartir.sh"]
+
+  # Trabajos en segundo plano de Nextcloud (papelera, versiones, escaneos).
+  nc-cron:
+    image: nextcloud:${NEXTCLOUD_VERSION:-34}-apache
+    restart: unless-stopped
+    entrypoint: /cron.sh
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    volumes:
+      - nextcloud:/var/www/html
+
+volumes:
+  nc-db:
+  nextcloud:

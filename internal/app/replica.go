@@ -1,0 +1,257 @@
+package app
+
+import (
+	"context"
+	"crypto/sha1" //nolint:gosec // suma de integridad que entiende Nextcloud (OC-Checksum), no seguridad
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/jocirugeda/CorreduCloud/internal/ports"
+)
+
+// ErrVaultVacio impide replicar un vault sin notas: el destino se quedaría
+// vacío (se borraría todo lo publicado), casi siempre por un VAULT_DIR mal
+// configurado o sin montar.
+var ErrVaultVacio = errors.New("el vault no tiene ficheros: no se replica para no vaciar el destino")
+
+// Replicador publica el vault en un segundo canal (ADR 0003): deja el destino
+// igual que el directorio del vault, sin estado propio.
+//
+//   - Sube los ficheros que faltan o cuyo SHA-1 no coincide con el del
+//     destino; los iguales no se tocan, así que repetir la réplica sin cambios
+//     no transfiere nada.
+//   - Crea las carpetas que faltan y borra del destino lo que ya no está en el
+//     vault (solo por debajo de la carpeta replicada).
+//   - Ignora los ficheros y carpetas ocultos (".obsidian/", temporales del
+//     publicador "….tmp" ocultos): son configuración o trabajo a medias del
+//     puesto, no contenido del vault.
+//
+// Un fallo en un fichero no detiene el resto: se devuelven todos juntos.
+type Replicador struct {
+	Dir     string // VAULT_DIR
+	Destino ports.DestinoReplica
+	Log     *slog.Logger // nil: slog.Default()
+}
+
+// ResumenReplica cuenta lo hecho en una réplica.
+type ResumenReplica struct {
+	Ficheros, Subidos, Iguales, Carpetas, Borrados, Fallidos int
+}
+
+type ficheroLocal struct {
+	abs  string
+	tam  int64
+	sha1 string
+}
+
+// Replicar deja el destino igual que el vault.
+func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
+	var res ResumenReplica
+	carpetas, ficheros, err := r.leerVault()
+	if err != nil {
+		return res, err
+	}
+	res.Ficheros = len(ficheros)
+	if len(ficheros) == 0 {
+		return res, fmt.Errorf("%w (%s)", ErrVaultVacio, r.Dir)
+	}
+
+	if err := r.Destino.AsegurarRaiz(ctx); err != nil {
+		return res, err
+	}
+	remotas, err := r.Destino.Listar(ctx)
+	if err != nil {
+		return res, err
+	}
+	remoto := make(map[string]ports.EntradaRemota, len(remotas))
+	for _, e := range remotas {
+		remoto[e.Path] = e
+	}
+
+	var errs []error
+	fallo := func(que string, err error) {
+		res.Fallidos++
+		errs = append(errs, fmt.Errorf("%s: %w", que, err))
+		r.log().WarnContext(ctx, "réplica: fallo", "destino", r.Destino.Nombre(), "que", que, "error", err)
+	}
+
+	// 1. Lo que sobra en el destino, o tiene otro tipo (carpeta ↔ fichero).
+	//    Se borra lo de más arriba: una carpeta borrada se lleva su contenido.
+	var sobran []string
+	for p, e := range remoto {
+		_, esCarpeta := carpetas[p]
+		_, esFichero := ficheros[p]
+		if (e.Carpeta && !esCarpeta) || (!e.Carpeta && !esFichero) {
+			sobran = append(sobran, p)
+		}
+	}
+	sort.Strings(sobran)
+	borradas := map[string]bool{}
+	for _, p := range sobran {
+		if dentroDeAlguna(p, borradas) {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		if err := r.Destino.Borrar(ctx, p); err != nil {
+			fallo("borrar "+p, err)
+			continue
+		}
+		borradas[p] = true
+		res.Borrados++
+	}
+	existe := func(p string) bool {
+		_, ok := remoto[p]
+		return ok && !borradas[p] && !dentroDeAlguna(p, borradas)
+	}
+
+	// 2. Carpetas, de los padres a los hijos.
+	nombresCarpetas := make([]string, 0, len(carpetas))
+	for p := range carpetas {
+		nombresCarpetas = append(nombresCarpetas, p)
+	}
+	sort.Strings(nombresCarpetas)
+	fallidas := map[string]bool{}
+	for _, p := range nombresCarpetas {
+		if existe(p) {
+			continue
+		}
+		if dentroDeAlguna(p, fallidas) {
+			fallidas[p] = true
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		if err := r.Destino.CrearCarpeta(ctx, p); err != nil {
+			fallidas[p] = true
+			fallo("crear carpeta "+p, err)
+			continue
+		}
+		res.Carpetas++
+	}
+
+	// 3. Ficheros nuevos o cambiados.
+	nombres := make([]string, 0, len(ficheros))
+	for p := range ficheros {
+		nombres = append(nombres, p)
+	}
+	sort.Strings(nombres)
+	for _, p := range nombres {
+		f := ficheros[p]
+		if e, ok := remoto[p]; ok && existe(p) && e.SHA1 == f.sha1 {
+			res.Iguales++
+			continue
+		}
+		if dentroDeAlguna(p, fallidas) {
+			fallo("subir "+p, errors.New("no se pudo crear su carpeta"))
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		if err := r.subir(ctx, p, f); err != nil {
+			fallo("subir "+p, err)
+			continue
+		}
+		res.Subidos++
+	}
+
+	return res, errors.Join(errs...)
+}
+
+func (r *Replicador) subir(ctx context.Context, rel string, f ficheroLocal) error {
+	fh, err := os.Open(f.abs)
+	if err != nil {
+		return err
+	}
+	defer fh.Close() //nolint:errcheck // solo lectura
+	return r.Destino.Subir(ctx, rel, fh, f.tam, f.sha1)
+}
+
+// leerVault recorre el vault: carpetas y ficheros no ocultos, con su SHA-1.
+func (r *Replicador) leerVault() (map[string]struct{}, map[string]ficheroLocal, error) {
+	if r.Dir == "" {
+		return nil, nil, errors.New("réplica: falta el directorio del vault")
+	}
+	carpetas := map[string]struct{}{}
+	ficheros := map[string]ficheroLocal{}
+	err := filepath.WalkDir(r.Dir, func(abs string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if abs == r.Dir {
+			return nil
+		}
+		if strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(r.Dir, abs)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.IsDir():
+			carpetas[rel] = struct{}{}
+		case d.Type().IsRegular():
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			suma, err := sha1Fichero(abs)
+			if err != nil {
+				return err
+			}
+			ficheros[rel] = ficheroLocal{abs: abs, tam: info.Size(), sha1: suma}
+		}
+		return nil // enlaces simbólicos y otros: no se replican
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("leer el vault %s: %w", r.Dir, err)
+	}
+	return carpetas, ficheros, nil
+}
+
+func sha1Fichero(abs string) (string, error) {
+	fh, err := os.Open(abs)
+	if err != nil {
+		return "", err
+	}
+	defer fh.Close() //nolint:errcheck // solo lectura
+	h := sha1.New()  //nolint:gosec // ver import
+	if _, err := io.Copy(h, fh); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// dentroDeAlguna indica si p está por debajo de alguna de las carpetas.
+func dentroDeAlguna(p string, carpetas map[string]bool) bool {
+	for d := path.Dir(p); d != "." && d != "/"; d = path.Dir(d) {
+		if carpetas[d] {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Replicador) log() *slog.Logger {
+	if r.Log != nil {
+		return r.Log
+	}
+	return slog.Default()
+}

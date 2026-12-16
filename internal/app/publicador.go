@@ -35,7 +35,16 @@ type Publicador struct {
 	Lote  int           // eventos por pasada; 0: LotePorDefecto
 	Plazo time.Duration // reserva de los eventos; 0: PlazoPorDefecto
 	Log   *slog.Logger  // nil: slog.Default()
+	// TrasPublicar, si no es nil, publica el vault en un segundo canal (la
+	// réplica en Nextcloud, ADR 0003). Vigilar la llama al arrancar y cada vez
+	// que, tras publicar algo, la outbox queda vacía; si falla, lo reintenta
+	// como mucho cada ReintentoReplica.
+	TrasPublicar func(context.Context) error
 }
+
+// ReintentoReplica es la espera mínima entre dos intentos fallidos de
+// TrasPublicar, para no insistir sin pausa contra un destino caído.
+const ReintentoReplica = time.Minute
 
 // ResumenPublicacion cuenta lo ocurrido en una pasada.
 type ResumenPublicacion struct {
@@ -92,6 +101,8 @@ func (p *Publicador) Vaciar(ctx context.Context) (ResumenPublicacion, error) {
 // Vigilar publica hasta que se cancela ctx. Tras una pasada con el lote
 // lleno sigue sin esperar; si no, espera intervalo.
 func (p *Publicador) Vigilar(ctx context.Context, intervalo time.Duration) error {
+	replicaPendiente := p.TrasPublicar != nil // réplica inicial al arrancar
+	var ultimoFallo time.Time
 	for {
 		res, err := p.ProcesarUnaVez(ctx)
 		if ctx.Err() != nil {
@@ -103,8 +114,20 @@ func (p *Publicador) Vigilar(ctx context.Context, intervalo time.Duration) error
 			p.log().InfoContext(ctx, "pasada del publicador", "eventos", res.Eventos,
 				"publicados", res.Publicados, "fallidos", res.Fallidos)
 		}
+		replicaPendiente = replicaPendiente || (p.TrasPublicar != nil && res.Publicados > 0)
 		if err == nil && res.Eventos >= p.lote() {
 			continue
+		}
+		if replicaPendiente && time.Since(ultimoFallo) >= ReintentoReplica {
+			if err := p.TrasPublicar(ctx); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				ultimoFallo = time.Now()
+				p.log().ErrorContext(ctx, "réplica del vault con errores: se reintentará", "error", err)
+			} else {
+				replicaPendiente = false
+			}
 		}
 		select {
 		case <-ctx.Done():

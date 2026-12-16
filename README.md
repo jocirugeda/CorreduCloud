@@ -311,6 +311,7 @@ sequenceDiagram
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
 | **Publicador** | Go, plantillas `text/template` (`internal/render`), `os` (escritura atómica); worker de outbox ([docs/publicador.md](docs/publicador.md)) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
+| **Réplica en Nextcloud** *(segundo canal, [ADR 0003](docs/adr/0003-publicacion-nextcloud.md))* | Go `net/http`, WebDAV de Nextcloud (`PROPFIND`/`MKCOL`/`PUT`/`DELETE`, `OC-Checksum`); Nextcloud 34 en Docker con la app Markdown Wiki ([deploy/nextcloud/](deploy/nextcloud/README.md)) | Replica el vault en la carpeta `eiac` de un usuario de servicio, subiendo solo lo que cambió y borrando lo que sobra; la carpeta se comparte en solo lectura con el grupo de lectores, que la consultan en el navegador con Markdown Wiki. `correducloud publish-nextcloud` o el worker con `NEXTCLOUD_URL`. |
 | **API REST** | Go `net/http` (`chi`), OpenAPI 3 | Consultas de estado de ingesta, subida manual de ficheros, reprocesado y búsqueda de clientes. Uso administrativo e integraciones futuras. |
 | **Observabilidad** | `log/slog` (JSON), Prometheus `/metrics`, Grafana opcional | Métricas de ficheros procesados, errores y latencia de publicación. |
 
@@ -321,12 +322,12 @@ Estructura basada en el *Standard Go Project Layout* con capas hexagonales:
 ```
 correducloud/
 ├── cmd/
-│   └── correducloud/          # main: subcomandos ingest | worker | bootstrap-vault | serve | reprocess (| capture, planificado)
+│   └── correducloud/          # main: subcomandos ingest | worker | publish-nextcloud | bootstrap-vault | serve | reprocess (| capture, planificado)
 ├── internal/
 │   ├── domain/                # Entidades y reglas de negocio puras (Cliente, Poliza, Recibo, Siniestro)
-│   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador
+│   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador, Replicador
 │   │                          #   (+ Captador CIMA, planificado)
-│   ├── ports/                 # Interfaces: Repository, EIACReader, XSDValidator, PublicacionRepo, VaultNotas
+│   ├── ports/                 # Interfaces: Repository, EIACReader, XSDValidator, PublicacionRepo, VaultNotas, DestinoReplica
 │   │                          #   (+ CIMAClient, planificado)
 │   ├── adapters/
 │   │   ├── eiac/
@@ -336,6 +337,7 @@ correducloud/
 │   │   ├── postgres/          # Implementación Repository (sqlc + pgx)
 │   │   ├── xsd/               # Validador XSD (xmllint)
 │   │   ├── vault/             # Escritura del vault de Obsidian (notas, propiedades, Bases)
+│   │   ├── nextcloud/         # Cliente WebDAV de la réplica del vault en Nextcloud
 │   │   └── httpapi/           # Handlers REST + middleware auth
 │   ├── render/                # Nombres, etiquetas y plantillas de notas (plantillas/) y paneles Bases (estaticos/)
 │   └── platform/              # config, logging, métricas
@@ -346,6 +348,7 @@ correducloud/
 ├── api/openapi.yaml           # Contrato API
 ├── testdata/eiac/             # Ficheros EIAC sintéticos (anonimizados)
 ├── deploy/                    # docker-compose dev/prod, Caddyfile, scripts de backup
+│   └── nextcloud/             # Nextcloud + Markdown Wiki (segundo canal, ADR 0003)
 ├── docs/                      # ADRs y diagramas
 ├── Makefile
 ├── readme.md
@@ -380,17 +383,22 @@ flowchart TB
     end
 
     PUESTOS["Puestos con Obsidian"]
+    NC["Nextcloud + Markdown Wiki<br/>carpeta eiac · solo lectura"]
+    NAV["Lectores (navegador)"]
     BCK[("Backup externo S3<br/>restic cifrado")]
 
     ADMIN -->|"HTTPS 443 + lista blanca IP"| CADDY
     CAPT -->|"HTTPS saliente + certificado<br/>pendientes · descarga · acuse"| CIMA
     CIMA -.->|"ficheros EIAC (alternativa)"| SFTP
     VAULT -.->|"distribución fuera de alcance"| PUESTOS
+    BE -->|"réplica WebDAV (ADR 0003)"| NC
+    NAV -->|"HTTPS"| NC
     PG -->|"pg_dump + restic"| BCK
     VAULT -->|"restic diario"| BCK
 ```
 
 - **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`; el captador CIMA se añadirá como servicio `capture` que comparte con `backend` el volumen `EIAC_INBOX`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
+- **Nextcloud (segundo canal, opcional):** Docker Compose propio en [`deploy/nextcloud/`](deploy/nextcloud/README.md) (Nextcloud 34, PostgreSQL, Redis, cron) que instala y configura Markdown Wiki con la carpeta `eiac` como raíz; el back-end replica el vault en ella por WebDAV ([ADR 0003](docs/adr/0003-publicacion-nextcloud.md)).
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 - **CI/CD (GitHub Actions):**
   1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL) y un vault en un directorio temporal.
@@ -406,6 +414,7 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 - **Vault:** un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Los datos de salud van en el mismo vault, marcados con la propiedad `datos_salud` ([obsidian-vault.md](docs/obsidian-vault.md) 6.2). El control de acceso depende del mecanismo de distribución, que queda fuera de alcance.
 - **Puestos:** cada equipo con una copia del vault guarda datos personales en local. Su cifrado queda fuera del alcance del proyecto ([obsidian-vault.md](docs/obsidian-vault.md) 6.3).
 - **Back-end → vault:** el proceso escribe solo bajo `VAULT_DIR`, con un usuario del sistema sin otros permisos.
+- **Réplica en Nextcloud:** el back-end entra con un usuario de servicio sin privilegios de administración y una contraseña de aplicación, y solo escribe en su carpeta `eiac`, que se comparte en solo lectura con el grupo de lectores autorizados (contiene datos de salud). La contraseña no aparece en logs ni errores.
 - **API admin:** tokens Bearer con *scopes* (`ingest:write`, `clients:read`), almacenados con hash (argon2id), lista blanca de IPs y *rate limiting*.
 - **Secretos:** solo por variables de entorno o *Docker secrets*, nunca en el repositorio. `gitleaks` se ejecuta en CI.
 - **Cifrado en reposo:** volúmenes cifrados (LUKS) y backups cifrados con restic.
