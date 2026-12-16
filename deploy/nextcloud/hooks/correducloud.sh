@@ -9,10 +9,12 @@
 #      (MARKDOWN_WIKI_SHA256), y la activa.
 #   2. Crea el grupo CORREDU_NC_GROUP (lectores del wiki) y el usuario de
 #      servicio CORREDU_NC_USER, que es el que escribe por WebDAV.
-#   3. Crea la carpeta CORREDU_NC_DIR en los ficheros del usuario de servicio y
-#      la fija como raíz de su wiki (preferencia markdown_wiki/wiki_root).
+#   3. Crea las carpetas CORREDU_NC_DIR (vault de Obsidian) y CORREDU_NC_MD_DIR
+#      (versión Markdown puro, ADR 0004; vacía: sin ella) en los ficheros del
+#      usuario de servicio y fija CORREDU_NC_WIKI_DIR (por defecto la versión
+#      Markdown) como raíz de su wiki (preferencia markdown_wiki/wiki_root).
 #   4. Fija esa misma raíz a los miembros del grupo que aún no tengan una: es
-#      donde ven la carpeta compartida (la comparte el servicio nc-setup).
+#      donde ven la carpeta compartida (las comparte el servicio nc-setup).
 #   5. Limita la papelera y las versiones, que la réplica haría crecer
 #      (NC_RETENCION; es un ajuste de toda la instancia, no solo del servicio).
 set -eu
@@ -20,22 +22,48 @@ set -eu
 : "${CORREDU_NC_USER:?falta CORREDU_NC_USER}"
 : "${CORREDU_NC_PASSWORD:?falta CORREDU_NC_PASSWORD}"
 CORREDU_NC_DIR="${CORREDU_NC_DIR:-eiac}"
+CORREDU_NC_MD_DIR="${CORREDU_NC_MD_DIR-markEiac}"
+CORREDU_NC_WIKI_DIR="${CORREDU_NC_WIKI_DIR:-${CORREDU_NC_MD_DIR:-$CORREDU_NC_DIR}}"
 CORREDU_NC_GROUP="${CORREDU_NC_GROUP:-correduria}"
 MARKDOWN_WIKI_VERSION="${MARKDOWN_WIKI_VERSION:-0.1.2}"
 MARKDOWN_WIKI_SHA256="${MARKDOWN_WIKI_SHA256:-}"
 NC_RETENCION="${NC_RETENCION:-auto, 7}"
 APP=markdown_wiki
-RAIZ="/$(echo "$CORREDU_NC_DIR" | sed 's#^/*##; s#/*$##')"
 
-# La carpeta va a rutas del disco y a la raíz del wiki: sin "..", ".", vacía
-# ni caracteres raros (lo mismo que exige NEXTCLOUD_DIR en CorreduCloud).
-case "$RAIZ" in
-    / | */./* | */. | */../* | */.. | *//*)
-        echo "[correducloud] ERROR: CORREDU_NC_DIR inválida: '$CORREDU_NC_DIR'" >&2
-        exit 1 ;;
-esac
-if printf '%s' "$RAIZ" | grep -q '[^A-Za-z0-9._/ -]'; then
-    echo "[correducloud] ERROR: CORREDU_NC_DIR solo admite letras ASCII, números, '.', '_', '-', espacios y '/'" >&2
+# carpeta VARIABLE VALOR: normaliza VALOR a "/ruta" y la valida. Las carpetas
+# van a rutas del disco y a la raíz del wiki: sin "..", ".", vacías ni
+# caracteres raros (lo mismo que exigen NEXTCLOUD_DIR y NEXTCLOUD_MD_DIR).
+carpeta() {
+    r="/$(echo "$2" | sed 's#^/*##; s#/*$##')"
+    case "$r" in
+        / | */./* | */. | */../* | */.. | *//*)
+            echo "[correducloud] ERROR: $1 inválida: '$2'" >&2
+            exit 1 ;;
+    esac
+    if printf '%s' "$r" | grep -q '[^A-Za-z0-9._/ -]'; then
+        echo "[correducloud] ERROR: $1 solo admite letras ASCII, números, '.', '_', '-', espacios y '/'" >&2
+        exit 1
+    fi
+    echo "$r"
+}
+DIR_VAULT=$(carpeta CORREDU_NC_DIR "$CORREDU_NC_DIR")
+DIR_MD=""
+if [ -n "$CORREDU_NC_MD_DIR" ]; then
+    DIR_MD=$(carpeta CORREDU_NC_MD_DIR "$CORREDU_NC_MD_DIR")
+    case "$DIR_MD/" in
+        "$DIR_VAULT"/*)
+            echo "[correducloud] ERROR: CORREDU_NC_MD_DIR no puede ser ni estar dentro de CORREDU_NC_DIR" >&2
+            exit 1 ;;
+    esac
+    case "$DIR_VAULT/" in
+        "$DIR_MD"/*)
+            echo "[correducloud] ERROR: CORREDU_NC_DIR no puede estar dentro de CORREDU_NC_MD_DIR" >&2
+            exit 1 ;;
+    esac
+fi
+RAIZ=$(carpeta CORREDU_NC_WIKI_DIR "$CORREDU_NC_WIKI_DIR")
+if [ "$RAIZ" != "$DIR_VAULT" ] && [ "$RAIZ" != "$DIR_MD" ]; then
+    echo "[correducloud] ERROR: CORREDU_NC_WIKI_DIR debe ser CORREDU_NC_DIR o CORREDU_NC_MD_DIR" >&2
     exit 1
 fi
 
@@ -94,12 +122,18 @@ if ! occ user:info "$CORREDU_NC_USER" >/dev/null 2>&1; then
         --display-name="CorreduCloud (réplica del vault)" "$CORREDU_NC_USER"
 fi
 
-# 3. Carpeta del wiki del usuario de servicio -------------------------------------
+# 3. Carpetas de las réplicas y raíz del wiki del usuario de servicio -------------
 datos=$(occ config:system:get datadirectory)
-carpeta="$datos/$CORREDU_NC_USER/files$RAIZ"
-if [ ! -d "$carpeta" ]; then
-    log "creando $RAIZ en los ficheros de $CORREDU_NC_USER"
-    mkdir -p "$carpeta"
+creada=no
+for d in "$DIR_VAULT" "$DIR_MD"; do
+    [ -n "$d" ] || continue
+    if [ ! -d "$datos/$CORREDU_NC_USER/files$d" ]; then
+        log "creando $d en los ficheros de $CORREDU_NC_USER"
+        mkdir -p "$datos/$CORREDU_NC_USER/files$d"
+        creada=si
+    fi
+done
+if [ "$creada" = si ]; then
     occ files:scan --path="/$CORREDU_NC_USER/files" >/dev/null
 fi
 occ user:setting "$CORREDU_NC_USER" "$APP" wiki_root "$RAIZ"
@@ -127,4 +161,4 @@ done
 occ config:system:set trashbin_retention_obligation --value="$NC_RETENCION"
 occ config:system:set versions_retention_obligation --value="$NC_RETENCION"
 
-log "listo: $APP $MARKDOWN_WIKI_VERSION, usuario $CORREDU_NC_USER, wiki en $RAIZ"
+log "listo: $APP $MARKDOWN_WIKI_VERSION, usuario $CORREDU_NC_USER, vault en $DIR_VAULT, Markdown en ${DIR_MD:-(sin versión Markdown)}, wiki en $RAIZ"

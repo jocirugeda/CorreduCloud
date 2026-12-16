@@ -9,9 +9,10 @@ Cómo pasan los datos de PostgreSQL al vault de Obsidian (PENDIENTES 3.7, ticket
 | `correducloud bootstrap-vault` | `VAULT_DIR` | Crea `Clientes/`, `Paneles/`, `_EIAC/Informes/` y `_EIAC/Adjuntos/`, escribe `Inicio.md` y los paneles `.base` si no existen y, solo si no hay `.obsidian/`, una configuración mínima. Comprueba que se puede escribir y renombrar en el vault. Idempotente: no sobrescribe nada. |
 | `correducloud worker` | `DB_DSN`, `VAULT_DIR` | Consume la outbox sin parar: tras una pasada con el lote lleno sigue; si no, espera `-intervalo` (5 s por defecto). Termina con SIGINT/SIGTERM. |
 | `correducloud worker -una-vez` | ídem | Vacía la outbox y termina (útil tras una carga o en cron). |
-| `correducloud publish-nextcloud` | `VAULT_DIR`, `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_PASSWORD`, `NEXTCLOUD_DIR` | Replica el vault en Nextcloud y termina; con `-vigilar`, cada `-intervalo` (5 min por defecto). Ver [Réplica en Nextcloud](#réplica-en-nextcloud). |
+| `correducloud export-markdown` | `VAULT_DIR`, `MARKDOWN_DIR` | Genera la versión Markdown puro del vault en `MARKDOWN_DIR`. Ver [Versión en Markdown puro](#versión-en-markdown-puro). |
+| `correducloud publish-nextcloud` | `VAULT_DIR`, `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_PASSWORD`, `NEXTCLOUD_DIR`; canal markdown: `MARKDOWN_DIR`, `NEXTCLOUD_MD_DIR` | Replica en Nextcloud cada canal de `NEXTCLOUD_CANALES` y termina: `obsidian` (el vault en `NEXTCLOUD_DIR`) y `markdown` (genera la versión Markdown y la replica en `NEXTCLOUD_MD_DIR`). Con `-canal`, solo uno; con `-vigilar`, cada `-intervalo` (5 min por defecto). Ver [Réplica en Nextcloud](#réplica-en-nextcloud). |
 
-Con `NEXTCLOUD_URL` definida, `worker` replica además el vault en Nextcloud (también con `-una-vez`, al vaciar la outbox).
+Con `NEXTCLOUD_URL` definida, `worker` replica además los canales en Nextcloud (también con `-una-vez`, al vaciar la outbox). Con `MARKDOWN_DIR` genera la versión Markdown aunque no haya Nextcloud.
 
 ```bash
 correducloud bootstrap-vault          # una vez, al preparar el vault
@@ -89,6 +90,32 @@ El cliente WebDAV valida la configuración (`Cliente.Validar`): `NEXTCLOUD_URL` 
 
 Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el aviso de revisar `NEXTCLOUD_USER` y `NEXTCLOUD_PASSWORD` (contraseña de aplicación), sin mostrar la contraseña.
 
+## Versión en Markdown puro
+
+Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.md)): `app.ExportadorMarkdown` deja `MARKDOWN_DIR` igual que el vault, convertido a Markdown estándar para lectores como Markdown Wiki.
+
+| Del vault | En la versión Markdown |
+|---|---|
+| Propiedades YAML y etiquetas | Se quitan; los datos ya están en el cuerpo de cada nota |
+| `[[Nota]]`, `[[Nota\|alias]]`, `[[Nota#Encabezado]]` | `[Nota](ruta/relativa/Nota.md)`, `[alias](…)`, `[…](….md#encabezado)`: la ruta es relativa a la carpeta de la nota y cada segmento va codificado (`%20`, `%28`, `%C3%B3`…) |
+| `![[adjunto.pdf]]`, `![[foto.jpg]]` | `[adjunto.pdf](…)`, `![foto.jpg](…)` |
+| Enlace sin destino publicado (panel `.base`, nota retirada) | Texto |
+| `> [!warning] Texto` | `> **Aviso.** Texto` |
+| Código (bloques y en línea) | Sin cambios |
+| Paneles `.base` | No se publican |
+| `Inicio.md` | Portada propia con índices de clientes e informes de ingesta (`render.InicioMarkdownPuro`) |
+| Adjuntos y documentación de usuarios | Copiados tal cual |
+
+- Los wikilinks se resuelven como en Obsidian: por nombre de fichero (las notas sin `.md`), sin distinguir mayúsculas si no hay coincidencia exacta y, si hay varias, la de la misma carpeta.
+- Solo se escribe lo que cambia (temporal oculto + `rename`). Se borra lo que ya no sale del vault y las carpetas que quedan vacías.
+- Protecciones:
+  - exige `.obsidian/` en el vault;
+  - escribe solo en un `MARKDOWN_DIR` vacío o marcado (`.correducloud-markdown`, `ErrDestinoAjeno`);
+  - `MARKDOWN_DIR` y `VAULT_DIR` no pueden estar uno dentro del otro;
+  - el replicador del canal markdown exige la marca (`Replicador.Marca`);
+  - `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` no pueden solaparse.
+- Si la generación falla, ese canal no se replica, para no subir una versión a medias.
+
 ## Código
 
 | Pieza | Dónde |
@@ -98,6 +125,8 @@ Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el
 | Nombres, rutas, etiquetas y plantillas | `internal/render` (`plantillas/*.md.tmpl`, `estaticos/`) |
 | Repositorio | `internal/adapters/postgres/publicacion.go`, `db/queries/publicador.sql`, `ReservarOutbox` en `outbox.sql` |
 | Escritura en el vault | `internal/adapters/vault/notas.go` |
+| Versión Markdown puro (`ExportadorMarkdown`; conversión `MarkdownPuro`, `InicioMarkdownPuro`, `RutaRelativa`) | `internal/app/markdown_puro.go`, `internal/render/markdown_puro.go` |
+| Canales (`montarCanales`, `publicarCanales`; `Config.CanalesNextcloud`) | `cmd/correducloud/main.go`, `internal/platform/config.go` |
 | Réplica en Nextcloud (`Replicador`; puerto `DestinoReplica`; cliente WebDAV) | `internal/app/replica.go`, `internal/ports/replica.go`, `internal/adapters/nextcloud/webdav.go` |
 | Subcomandos | `cmd/correducloud/main.go` |
 
@@ -108,5 +137,8 @@ Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el
 | `internal/render` | Golden de cada tipo de nota (`testdata/vault/*.md`; regenerar con `go test ./internal/render -update`), nombres y rutas, etiquetas, ficheros fijos. |
 | `internal/adapters/vault` | Escritura sin cambios (sin tocar la carpeta), actualización, copias editadas, rutas fuera del vault, retirada, movimiento de carpetas, bootstrap. |
 | `internal/app` | Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío, directorio sin `.obsidian/`, borrado masivo y `Forzar`; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
+| `internal/render` (`markdown_puro_test.go`) | Conversión: sin front matter ni etiquetas, wikilinks con alias (también `\|` en tablas), encabezados, embebidos de PDF e imagen, enlaces sin destino como texto, callouts, código intacto, escapes y codificación de rutas, portada. |
+| `internal/app` (`markdown_puro_test.go`) | Exportación: ficheros generados, sin `.base` ni ocultos, segunda pasada sin escrituras, retirada con poda de carpetas, fichero que pasa a carpeta, réplica con la marca; directorio ajeno, anidado o vault sin `.obsidian/`. |
+| `internal/platform` | `NEXTCLOUD_CANALES`. |
 | `internal/adapters/nextcloud` | Cliente WebDAV contra un Nextcloud falso (`httptest`, *hrefs* codificados como Sabre, solo `Depth` 0/1, `OC-Checksum`): nombres con caracteres especiales, carpeta anidada, réplica incremental, no toca lo que hay fuera de la carpeta, carpeta y rutas con `.`/`..` o vacías, URL con credenciales o sin esquema, no sigue redirecciones, credenciales incorrectas, mensaje de error. |
 | `internal/adapters/postgres` (`TestPublicacionVault`, con BD) | Ingesta de los ficheros de prueba, publicación y comparación del vault con `testdata/vault/integracion.golden`; republicar sin cambios no cambia ficheros ni auditoría; renombrado de la tomadora. |
