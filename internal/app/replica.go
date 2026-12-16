@@ -82,11 +82,14 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 		return res, err
 	}
 	res.Ficheros = len(ficheros)
+	// .obsidian debe ser una carpeta; una marca propia, un fichero.
 	marca := r.Marca
 	if marca == "" {
 		marca = ".obsidian"
 	}
-	if _, err := os.Stat(filepath.Join(r.Dir, marca)); err != nil {
+	carpeta := marca == ".obsidian"
+	if info, err := os.Lstat(filepath.Join(r.Dir, marca)); err != nil || info.IsDir() != carpeta ||
+		(!carpeta && !info.Mode().IsRegular()) {
 		return res, fmt.Errorf("%w (%s sin %s)", ErrNoEsVault, r.Dir, marca)
 	}
 	if len(ficheros) == 0 {

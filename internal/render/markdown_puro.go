@@ -34,7 +34,11 @@ type ResumenMarkdownPuro struct {
 
 var (
 	reWikilink = regexp.MustCompile(`(!?)\[\[([^\[\]\n]+?)\]\]`)
-	reCallout  = regexp.MustCompile(`^(\s*>\s*)\[!([A-Za-z-]+)\][+-]?[ \t]*(.*)$`)
+	reCallout  = regexp.MustCompile(`^((?:\s*>)+\s*)\[!([A-Za-z-]+)\][+-]?[ \t]*(.*)$`)
+	// Tamaño de una imagen embebida (![[foto.png|200]], |200x100): no es texto.
+	reTamano = regexp.MustCompile(`^\d+(x\d+)?$`)
+	// Comentarios de Obsidian (%%…%%) en una línea.
+	reComentario = regexp.MustCompile(`%%.*?%%`)
 	// Caracteres que el texto de un enlace o un nombre suelto no puede llevar
 	// sin escapar: abrirían énfasis, enlaces, HTML o columnas de tabla.
 	escapeTexto = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, `|`, `\|`,
@@ -60,26 +64,66 @@ func MarkdownPuro(ruta string, contenido []byte, resolver ResolverNota) ([]byte,
 	texto = sinFrontMatter(texto)
 
 	var out strings.Builder
-	valla := "" // ``` o ~~~ que abrió el bloque de código actual
+	valla := "" // valla (``` o ~~~, con su longitud) del bloque de código abierto
+	comentario := false
 	lineas := strings.Split(texto, "\n")
-	for i, linea := range lineas {
+	escritas := 0
+	for _, linea := range lineas {
 		recortada := strings.TrimLeft(linea, " ")
 		switch {
 		case valla != "":
-			if strings.HasPrefix(recortada, valla) {
+			// CommonMark: cierra una valla del mismo carácter, al menos igual
+			// de larga y sin texto detrás.
+			if v := vallaDe(recortada); v != "" && v[0] == valla[0] && len(v) >= len(valla) &&
+				strings.TrimSpace(recortada[len(v):]) == "" {
 				valla = ""
 			}
-		case strings.HasPrefix(recortada, "```"), strings.HasPrefix(recortada, "~~~"):
-			valla = recortada[:3]
+		case comentario:
+			if i := strings.Index(linea, "%%"); i >= 0 {
+				comentario = false
+				linea = convertirLinea(linea[i+2:], ruta, resolver, &res)
+				if strings.TrimSpace(linea) == "" {
+					continue
+				}
+			} else {
+				continue
+			}
+		case vallaDe(recortada) != "":
+			valla = vallaDe(recortada)
 		default:
+			linea = reComentario.ReplaceAllString(linea, "")
+			if i := strings.Index(linea, "%%"); i >= 0 { // comentario de varias líneas
+				comentario = true
+				linea = linea[:i]
+				if strings.TrimSpace(linea) == "" {
+					continue
+				}
+			}
 			linea = convertirLinea(linea, ruta, resolver, &res)
 		}
-		out.WriteString(linea)
-		if i < len(lineas)-1 {
+		if escritas > 0 {
 			out.WriteByte('\n')
 		}
+		out.WriteString(linea)
+		escritas++
 	}
 	return []byte(strings.TrimLeft(out.String(), "\n")), res
+}
+
+// vallaDe devuelve la valla de código con la que empieza la línea (3 o más
+// ` o ~), o "".
+func vallaDe(linea string) string {
+	if len(linea) < 3 || (linea[0] != '`' && linea[0] != '~') {
+		return ""
+	}
+	n := 0
+	for n < len(linea) && linea[n] == linea[0] {
+		n++
+	}
+	if n < 3 {
+		return ""
+	}
+	return linea[:n]
 }
 
 // sinFrontMatter quita el bloque de propiedades inicial (--- … ---).
@@ -152,6 +196,13 @@ func convertirEnlaces(s, ruta string, resolver ResolverNota, res *ResumenMarkdow
 		destino, alias := partirWikilink(sub[2])
 		nombre, encabezado, _ := strings.Cut(destino, "#")
 		nombre = strings.TrimSpace(nombre)
+		esImagen := embebido && extImagen[strings.ToLower(path.Ext(nombre))]
+		if esImagen && reTamano.MatchString(alias) {
+			alias = "" // ![[foto.png|200]]: tamaño, no texto alternativo
+		}
+		if strings.HasPrefix(encabezado, "^") {
+			encabezado = "" // ancla de bloque (#^id): no existe fuera de Obsidian
+		}
 		texto := alias
 		if texto == "" {
 			texto = path.Base(nombre)
@@ -178,7 +229,7 @@ func convertirEnlaces(s, ruta string, resolver ResolverNota, res *ResumenMarkdow
 		}
 		res.Enlaces++
 		enlace := "[" + escapeTexto.Replace(texto) + "](" + href + ")"
-		if embebido && extImagen[strings.ToLower(path.Ext(nombre))] {
+		if esImagen {
 			return "!" + enlace
 		}
 		return enlace
@@ -229,7 +280,12 @@ func RutaRelativa(desde, hasta string) string {
 	for _, s := range h[comun:] {
 		segs = append(segs, url.PathEscape(s))
 	}
-	return strings.Join(segs, "/")
+	r := strings.Join(segs, "/")
+	// "a:b.md" se leería como un esquema de URL ("a:"); "./a:b.md" no.
+	if primero, _, _ := strings.Cut(r, "/"); strings.Contains(primero, ":") {
+		r = "./" + r
+	}
+	return r
 }
 
 func partes(p string) []string {

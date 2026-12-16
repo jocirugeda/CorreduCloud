@@ -16,7 +16,7 @@ El *hook* es idempotente y hace, como `www-data` y con `occ`:
 3. Fija la raíz del wiki (`occ user:setting <uid> markdown_wiki wiki_root /markEiac`) del usuario de servicio y de los miembros del grupo que no la tengan. Es `CORREDU_NC_WIKI_DIR`, por defecto la versión Markdown; debe ser una de las dos carpetas.
 4. Limita la papelera y las versiones (`NC_RETENCION`, por defecto `auto, 7`). **Es un ajuste de toda la instancia**, no solo del usuario de servicio.
 
-`CORREDU_NC_DIR` y `CORREDU_NC_MD_DIR` deben ser rutas relativas sencillas (letras ASCII, números, `.`, `_`, `-`, espacios y `/`, sin `.` ni `..` como segmento) y no estar una dentro de otra; el *hook* se niega a arrancar si no lo son. Deben coincidir con `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` de CorreduCloud.
+`CORREDU_NC_DIR` y `CORREDU_NC_MD_DIR` deben ser rutas relativas sencillas (letras ASCII, números, `.`, `_`, `-`, espacios y `/`, sin `.` ni `..` como segmento) y no estar una dentro de otra; el *hook* se niega a arrancar si no lo son. Deben coincidir con `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` de CorreduCloud. Si desactivas la versión Markdown en el *hook* (`CORREDU_NC_MD_DIR=`), quita también `markdown` de `NEXTCLOUD_CANALES`; si no, CorreduCloud crearía `markEiac` sin compartirla. Si `nc-setup` no encuentra una carpeta (por ejemplo, se añadió sin reiniciar `nextcloud`), avisa y sigue: reinicia `nextcloud` y relanza `nc-setup`.
 
 ## Puesta en marcha
 

@@ -43,6 +43,9 @@ type ExportadorMarkdown struct {
 	Vault string // VAULT_DIR
 	Dir   string // MARKDOWN_DIR
 	Log   *slog.Logger
+	// Forzar permite una exportación que borra más de la mitad de los
+	// ficheros de Dir (ErrBorradoMasivo, como en Replicador).
+	Forzar bool
 }
 
 // ResumenExportacion cuenta lo hecho en una exportación.
@@ -114,6 +117,24 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 	generado["Inicio.md"], salida["Inicio.md"] = render.InicioMarkdownPuro(clientes, informes), ""
 	res.Notas++
 
+	// Un vault a medio montar vaciaría la copia local (y, con -forzar, la
+	// réplica): mismo umbral que Replicador.
+	if !e.Forzar {
+		_, existentes, err := listarVisibles(dir)
+		if err != nil {
+			return res, err
+		}
+		sobran := 0
+		for _, rel := range existentes {
+			if _, ok := salida[rel]; !ok {
+				sobran++
+			}
+		}
+		if sobran > MinBorradoMasivo && 2*sobran > len(existentes) {
+			return res, fmt.Errorf("%w (%d de %d en %s)", ErrBorradoMasivo, sobran, len(existentes), dir)
+		}
+	}
+
 	// Escritura: solo lo que cambia.
 	rutas := make([]string, 0, len(salida))
 	for rel := range salida {
@@ -170,10 +191,30 @@ func (e *ExportadorMarkdown) rutas() (vault, dir string, err error) {
 	if dir, err = filepath.Abs(e.Dir); err != nil {
 		return "", "", err
 	}
-	if dentroODebajo(dir, vault) || dentroODebajo(vault, dir) {
+	// Con los enlaces simbólicos resueltos: un MARKDOWN_DIR que sea un enlace
+	// al vault (o a algo dentro de él) también se rechaza.
+	vaultReal, dirReal := rutaReal(vault), rutaReal(dir)
+	if dentroODebajo(dir, vault) || dentroODebajo(vault, dir) ||
+		dentroODebajo(dirReal, vaultReal) || dentroODebajo(vaultReal, dirReal) {
 		return "", "", fmt.Errorf("versión Markdown: MARKDOWN_DIR (%s) y VAULT_DIR (%s) no pueden estar uno dentro del otro", dir, vault)
 	}
 	return vault, dir, nil
+}
+
+// rutaReal resuelve los enlaces simbólicos de la parte de p que existe.
+func rutaReal(p string) string {
+	resto := ""
+	for actual := p; ; {
+		if r, err := filepath.EvalSymlinks(actual); err == nil {
+			return filepath.Join(r, resto)
+		}
+		padre := filepath.Dir(actual)
+		if padre == actual {
+			return p
+		}
+		resto = filepath.Join(filepath.Base(actual), resto)
+		actual = padre
+	}
 }
 
 // dentroODebajo indica si p es base o está por debajo de base.
@@ -185,7 +226,10 @@ func dentroODebajo(p, base string) bool {
 // prepararDestino crea Dir con su marca, o comprueba que la lleva.
 func prepararDestino(dir string) error {
 	marca := filepath.Join(dir, MarcaMarkdownPuro)
-	if _, err := os.Stat(marca); err == nil {
+	if info, err := os.Lstat(marca); err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%w (%s no es un fichero)", ErrDestinoAjeno, marca)
+		}
 		return nil
 	}
 	entradas, err := os.ReadDir(dir)

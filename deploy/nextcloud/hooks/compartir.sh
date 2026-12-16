@@ -19,10 +19,26 @@ API="$NC/ocs/v2.php/apps/files_sharing/api/v1/shares"
 ocs() { curl -fsS -u "$CORREDU_NC_USER:$CORREDU_NC_PASSWORD" -H "OCS-APIRequest: true" "$@"; }
 
 compartir() {
-    raiz="/$(echo "$1" | sed 's#^/*##; s#/*$##')"
+    raiz="/$(printf '%s' "$1" | sed 's#^/*##; s#/*$##')"
+    # Misma validación que el hook correducloud.sh, por si nc-setup se lanza
+    # solo.
+    case "$raiz" in
+        / | */./* | */. | */../* | */.. | *//*)
+            echo "[correducloud] ERROR: carpeta inválida: '$1'" >&2
+            exit 1 ;;
+    esac
+    if printf '%s' "$raiz" | grep -q '[^A-Za-z0-9._/ -]'; then
+        echo "[correducloud] ERROR: carpeta con caracteres no admitidos: '$1'" >&2
+        exit 1
+    fi
     # Sin jq en la imagen: cada recurso en una línea y se busca, como texto
-    # fijo, uno de grupo (share_type 1) con ese share_with.
-    compartidos=$(ocs -G "$API" --data-urlencode "path=$raiz" --data-urlencode "format=json")
+    # fijo, uno de grupo (share_type 1) con ese share_with. Si la carpeta aún
+    # no existe (el hook no se ha ejecutado tras añadirla), se avisa y se sigue:
+    # se compartirá al relanzar nc-setup.
+    if ! compartidos=$(ocs -G "$API" --data-urlencode "path=$raiz" --data-urlencode "format=json"); then
+        echo "[correducloud] AVISO: no se pudo consultar $raiz (¿no existe todavía? reinicia nextcloud y relanza nc-setup)" >&2
+        return 0
+    fi
     if printf '%s' "$compartidos" | tr '{' '\n' | grep -F '"share_type":1,' |
         grep -qF "\"share_with\":\"$CORREDU_NC_GROUP\""; then
         echo "[correducloud] $raiz ya está compartida con $CORREDU_NC_GROUP"

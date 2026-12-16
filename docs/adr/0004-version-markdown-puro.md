@@ -45,13 +45,14 @@ VAULT_DIR ──(Obsidian)──────────────────
   - exige `.obsidian/` en el vault;
   - solo escribe en un directorio vacío o marcado por él mismo (`.correducloud-markdown`), para no vaciar un directorio ajeno;
   - rechaza que `MARKDOWN_DIR` y `VAULT_DIR` estén uno dentro del otro;
+  - se detiene ante un borrado masivo en `MARKDOWN_DIR` (salvo con `-forzar`) y compara las rutas también con los enlaces simbólicos resueltos;
   - el replicador exige esa marca para el canal `markdown`;
   - no se aceptan `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` solapadas, porque cada réplica borraría lo de la otra.
 - **Cuándo se genera:**
   - `correducloud export-markdown`;
   - `publish-nextcloud`, canal `markdown`, que primero genera y después replica;
   - el worker con `MARKDOWN_DIR`, tras publicar; con `NEXTCLOUD_URL` también replica.
-- **Canales:** `NEXTCLOUD_CANALES` elige cuáles se replican (`obsidian`, `markdown` o ambos; por defecto `obsidian` y, con `MARKDOWN_DIR`, también `markdown`). `publish-nextcloud -canal` replica solo uno.
+- **Canales:** con `MARKDOWN_DIR` la versión Markdown se genera siempre; `NEXTCLOUD_CANALES` elige cuáles se replican (`obsidian`, `markdown` o ambos; por defecto `obsidian` y, con `MARKDOWN_DIR`, también `markdown`). `publish-nextcloud -canal` replica solo uno.
 
 ## Consecuencias
 

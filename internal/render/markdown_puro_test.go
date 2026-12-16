@@ -132,3 +132,26 @@ func TestInicioMarkdownPuro(t *testing.T) {
 		t.Errorf("no debe tener sintaxis de Obsidian:\n%s", s)
 	}
 }
+
+func TestMarkdownPuroCasosLimite(t *testing.T) {
+	resolver := resolverFijo(map[string]string{"A": "A.md", "foto.png": "img/foto.png", "Foo: bar": "Foo: bar.md"})
+	for _, tc := range []struct{ nombre, entrada, want string }{
+		{"valla larga con ``` dentro", "````\n```\n[[A]]\n```\n````\n[[A]]",
+			"````\n```\n[[A]]\n```\n````\n[A](A.md)"},
+		{"valla con texto no cierra", "```\n```go\n[[A]]\n```\n[[A]]",
+			"```\n```go\n[[A]]\n```\n[A](A.md)"},
+		{"valla de tildes", "~~~\n[[A]]\n~~~\n[[A]]", "~~~\n[[A]]\n~~~\n[A](A.md)"},
+		{"callout anidado", ">> [!warning] x", ">> **Aviso.** x"},
+		{"imagen con tamaño", "![[foto.png|200]] ![[foto.png|200x100]] ![[foto.png|pie]]",
+			"![foto.png](img/foto.png) ![foto.png](img/foto.png) ![pie](img/foto.png)"},
+		{"ancla de bloque", "[[A#^b1c2]]", "[A](A.md)"},
+		{"comentario en línea", "antes %%oculto [[A]]%% después [[A]]", "antes  después [A](A.md)"},
+		{"comentario de varias líneas", "uno\n%%\noculto\n%%\ndos", "uno\ndos"},
+		{"dos puntos en el primer segmento", "[[Foo: bar]]", "[Foo: bar](./Foo:%20bar.md)"},
+	} {
+		got, _ := render.MarkdownPuro("n.md", []byte(tc.entrada), resolver)
+		if string(got) != tc.want {
+			t.Errorf("%s:\n got %q\nwant %q", tc.nombre, got, tc.want)
+		}
+	}
+}

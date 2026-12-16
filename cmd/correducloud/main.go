@@ -232,7 +232,12 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 		return err
 	}
 	for _, c := range canales {
-		c.rep.Forzar = *forzar
+		if c.rep != nil {
+			c.rep.Forzar = *forzar
+		}
+		if c.exportar != nil {
+			c.exportar.Forzar = *forzar
+		}
 	}
 	if !*vigilar {
 		return publicarCanales(ctx, canales, log)
@@ -261,16 +266,28 @@ type canalPublicacion struct {
 
 // montarCanales prepara los canales configurados (o solo, si se indica). Sin
 // conNextcloud solo monta la generación de la versión Markdown.
+//
+// La versión Markdown se genera siempre que haya MARKDOWN_DIR (y no se pida
+// solo el canal obsidian), aunque NEXTCLOUD_CANALES no la replique.
 func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcloud bool) ([]canalPublicacion, error) {
-	nombres, err := cfg.CanalesNextcloud()
-	if err != nil {
-		return nil, err
-	}
+	var nombres []string
 	if solo != "" {
 		if solo != platform.CanalObsidian && solo != platform.CanalMarkdown {
 			return nil, fmt.Errorf("-canal: %q no es obsidian ni markdown", solo)
 		}
 		nombres = []string{solo}
+	} else if conNextcloud {
+		var err error
+		if nombres, err = cfg.CanalesNextcloud(); err != nil {
+			return nil, err
+		}
+	}
+	replicar := map[string]bool{}
+	for _, n := range nombres {
+		replicar[n] = conNextcloud
+	}
+	if cfg.MarkdownDir != "" && solo == "" && !slices.Contains(nombres, platform.CanalMarkdown) {
+		nombres = append(nombres, platform.CanalMarkdown) // solo se genera
 	}
 	if err := cfg.Requerir("VAULT_DIR"); err != nil {
 		return nil, err
@@ -279,7 +296,7 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 		if err := cfg.Requerir("NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_PASSWORD"); err != nil {
 			return nil, err
 		}
-		if slices.Contains(nombres, platform.CanalObsidian) && slices.Contains(nombres, platform.CanalMarkdown) &&
+		if replicar[platform.CanalObsidian] && replicar[platform.CanalMarkdown] &&
 			carpetasSolapadas(cfg.NextcloudDir, cfg.NextcloudMDDir) {
 			return nil, fmt.Errorf("NEXTCLOUD_DIR (%q) y NEXTCLOUD_MD_DIR (%q) deben ser carpetas distintas y no una dentro de otra: cada réplica borraría lo de la otra",
 				cfg.NextcloudDir, cfg.NextcloudMDDir)
@@ -296,7 +313,7 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 			c.exportar = &app.ExportadorMarkdown{Vault: cfg.VaultDir, Dir: cfg.MarkdownDir, Log: log}
 			dir, carpeta, marca = cfg.MarkdownDir, cfg.NextcloudMDDir, app.MarcaMarkdownPuro
 		}
-		if conNextcloud {
+		if replicar[n] {
 			destino := &nextcloud.Cliente{
 				URL:      cfg.NextcloudURL,
 				Usuario:  cfg.NextcloudUser,
@@ -319,7 +336,8 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 }
 
 // carpetasSolapadas indica si dos carpetas de Nextcloud son la misma o una
-// está dentro de la otra.
+// está dentro de la otra. Compara las cadenas tal cual: es fiable porque
+// Cliente.Validar (que se llama después) rechaza segmentos vacíos, "." y "..".
 func carpetasSolapadas(a, b string) bool {
 	a, b = strings.Trim(a, "/")+"/", strings.Trim(b, "/")+"/"
 	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)

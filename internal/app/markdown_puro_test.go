@@ -153,3 +153,66 @@ func TestExportadorMarkdownProtegeElDestino(t *testing.T) {
 		t.Errorf("sin .obsidian: %v", err)
 	}
 }
+
+func TestExportadorMarkdownBorradoMasivo(t *testing.T) {
+	ctx := context.Background()
+	vault := t.TempDir()
+	ficheros := map[string]string{".obsidian/app.json": "{}", "Inicio.md": "# Inicio"}
+	for i := range 2 * MinBorradoMasivo {
+		ficheros["Clientes/C"+strings.Repeat("x", i+1)+"/ficha.md"] = "ficha"
+	}
+	escribir(t, vault, ficheros)
+	dir := filepath.Join(t.TempDir(), "md")
+	if _, err := (&ExportadorMarkdown{Vault: vault, Dir: dir}).Exportar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(vault, "Clientes")); err != nil { // vault a medio montar
+		t.Fatal(err)
+	}
+	if _, err := (&ExportadorMarkdown{Vault: vault, Dir: dir}).Exportar(ctx); !errors.Is(err, ErrBorradoMasivo) {
+		t.Fatalf("error = %v, want ErrBorradoMasivo", err)
+	}
+	if n := len(visibles(t, dir)); n != 2*MinBorradoMasivo+1 {
+		t.Errorf("no debe borrar nada: quedan %d", n)
+	}
+	if res, err := (&ExportadorMarkdown{Vault: vault, Dir: dir, Forzar: true}).Exportar(ctx); err != nil || res.Borrados != 2*MinBorradoMasivo {
+		t.Errorf("con Forzar: %+v, %v", res, err)
+	}
+}
+
+func TestExportadorMarkdownEnlacesYMarcas(t *testing.T) {
+	ctx := context.Background()
+	vault := t.TempDir()
+	escribir(t, vault, map[string]string{".obsidian/app.json": "{}", "Inicio.md": "# Inicio"})
+
+	// MARKDOWN_DIR como enlace simbólico a una carpeta del vault.
+	enlace := filepath.Join(t.TempDir(), "md")
+	if err := os.Symlink(filepath.Join(vault, ".obsidian"), enlace); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&ExportadorMarkdown{Vault: vault, Dir: filepath.Join(enlace, "sub")}).Exportar(ctx); err == nil {
+		t.Error("un MARKDOWN_DIR que apunta dentro del vault debe rechazarse")
+	}
+
+	// Una marca que no es un fichero no vale.
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, MarcaMarkdownPuro), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&ExportadorMarkdown{Vault: vault, Dir: dir}).Exportar(ctx); !errors.Is(err, ErrDestinoAjeno) {
+		t.Errorf("marca carpeta: %v", err)
+	}
+
+	// Replicador: .obsidian debe ser carpeta y la marca propia, fichero.
+	falso := t.TempDir()
+	escribir(t, falso, map[string]string{".obsidian": "soy un fichero", "a.md": "a"})
+	if _, err := (&Replicador{Dir: falso, Destino: nuevoDestino()}).Replicar(ctx); !errors.Is(err, ErrNoEsVault) {
+		t.Errorf(".obsidian fichero: %v", err)
+	}
+	if _, err := (&Replicador{Dir: vault, Destino: nuevoDestino(), Marca: ".obsidian"}).Replicar(ctx); err != nil {
+		t.Errorf("Marca \".obsidian\" explícita con la carpeta: %v", err)
+	}
+	if _, err := (&Replicador{Dir: dir, Destino: nuevoDestino(), Marca: MarcaMarkdownPuro}).Replicar(ctx); !errors.Is(err, ErrNoEsVault) {
+		t.Errorf("marca carpeta en la réplica: %v", err)
+	}
+}

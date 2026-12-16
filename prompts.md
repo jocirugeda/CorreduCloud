@@ -393,7 +393,14 @@ quiero habilitar un segundo canal de publicacion , por medio de API   la idea es
 quiero una version alternativa de la publicacion en NextxCloud generando oros ficharos , que use otra ruta dentro de nextcloud markEiac en la que los ficheros sean puro markdown con Internal Markdown links  relativos a su fichero / carpeta   y no usar etiquetas Obsidian
 ```
 
-*Resultado:* ADR 0004. `app.ExportadorMarkdown` genera en `MARKDOWN_DIR` una copia del vault en Markdown puro (`render.MarkdownPuro`): sin propiedades YAML ni etiquetas, con los wikilinks y embebidos convertidos en enlaces Markdown relativos a la carpeta de cada nota (codificados por segmentos), callouts como citas, sin paneles `.base` y con una portada con índices de clientes e informes. Se replica en la carpeta `markEiac` de Nextcloud (canal `markdown`; `NEXTCLOUD_CANALES`, `publish-nextcloud -canal`, subcomando `export-markdown`, worker con `MARKDOWN_DIR`). El *hook* crea y comparte `markEiac` y la fija como raíz de Markdown Wiki. Probado con el vault de ejemplo: 227 ficheros y 638 enlaces sin ninguno roto. Replicado en un Nextcloud 34 real junto con `eiac`, con la API de Markdown Wiki correcta para un lector.
+*Resultado:* ADR 0004. `app.ExportadorMarkdown` genera en `MARKDOWN_DIR` una copia del vault en Markdown puro (`render.MarkdownPuro`): sin propiedades YAML ni etiquetas, con los wikilinks y embebidos convertidos en enlaces Markdown relativos a la carpeta de cada nota (codificados por segmentos), callouts como citas, sin paneles `.base` y con una portada con índices de clientes e informes. Se replica en la carpeta `markEiac` de Nextcloud (canal `markdown`; `NEXTCLOUD_CANALES`, `publish-nextcloud -canal`, subcomando `export-markdown`, worker con `MARKDOWN_DIR`). El *hook* crea y comparte `markEiac` y la fija como raíz de Markdown Wiki. Probado con el vault de ejemplo: 227 ficheros y 638 enlaces sin ninguno roto. Replicado en un Nextcloud 34 real junto con `eiac`, con la API de Markdown Wiki correcta para un lector. Tras la revisión adversarial se corrigieron:
+
+- la conversión de vallas de código largas o con texto, los *callouts* anidados, las imágenes con tamaño, las anclas de bloque, los comentarios `%%` y los `:` en el primer segmento;
+- un tope de borrado masivo en `MARKDOWN_DIR`;
+- la detección de enlaces simbólicos;
+- las marcas con su tipo;
+- la generación de la versión Markdown con independencia de `NEXTCLOUD_CANALES`;
+- `compartir.sh`, que ahora valida la carpeta y tolera que aún no exista.
 ---
 
 ### 7. Pull Requests
