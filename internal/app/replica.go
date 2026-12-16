@@ -27,7 +27,7 @@ var ErrVaultVacio = errors.New("el vault no tiene ficheros: no se replica para n
 // ErrNoEsVault impide replicar un directorio que no es un vault (sin
 // .obsidian/, que crea bootstrap-vault): con un VAULT_DIR equivocado la
 // réplica borraría del destino todo lo publicado.
-var ErrNoEsVault = errors.New("el directorio no es un vault (falta .obsidian/; ejecuta bootstrap-vault): no se replica")
+var ErrNoEsVault = errors.New("el directorio no es un vault ni una versión Markdown generada (ejecuta bootstrap-vault o export-markdown): no se replica")
 
 // ErrBorradoMasivo detiene una réplica que borraría del destino más de la
 // mitad de sus ficheros (y más de MinBorradoMasivo): casi siempre es un vault
@@ -58,6 +58,10 @@ type Replicador struct {
 	// Forzar permite una réplica que borra más de la mitad del destino
 	// (ErrBorradoMasivo).
 	Forzar bool
+	// Marca es la entrada de Dir que acredita que es lo que se debe
+	// replicar: ".obsidian" (por defecto) para el vault, MarcaMarkdownPuro
+	// para la versión Markdown.
+	Marca string
 }
 
 // ResumenReplica cuenta lo hecho en una réplica.
@@ -78,8 +82,15 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 		return res, err
 	}
 	res.Ficheros = len(ficheros)
-	if info, err := os.Stat(filepath.Join(r.Dir, ".obsidian")); err != nil || !info.IsDir() {
-		return res, fmt.Errorf("%w (%s)", ErrNoEsVault, r.Dir)
+	// .obsidian debe ser una carpeta; una marca propia, un fichero.
+	marca := r.Marca
+	if marca == "" {
+		marca = ".obsidian"
+	}
+	carpeta := marca == ".obsidian"
+	if info, err := os.Lstat(filepath.Join(r.Dir, marca)); err != nil || info.IsDir() != carpeta ||
+		(!carpeta && !info.Mode().IsRegular()) {
+		return res, fmt.Errorf("%w (%s sin %s)", ErrNoEsVault, r.Dir, marca)
 	}
 	if len(ficheros) == 0 {
 		return res, fmt.Errorf("%w (%s)", ErrVaultVacio, r.Dir)

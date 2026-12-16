@@ -386,6 +386,21 @@ quiero habilitar un segundo canal de publicacion , por medio de API   la idea es
 
 *Resultado:* ADR 0003. `app.Replicador` replica el vault por WebDAV (`internal/adapters/nextcloud`) en la carpeta `eiac` de un usuario de servicio: sube solo lo que cambió (SHA-1 de `OC-Checksum`), crea carpetas y borra lo que sobra. Subcomando `correducloud publish-nextcloud` (`-vigilar`) y réplica desde el worker con `NEXTCLOUD_URL`. Despliegue en `deploy/nextcloud/` (Nextcloud 34, PostgreSQL, Redis, cron) con un *hook* que instala y habilita Markdown Wiki 0.1.2, crea el usuario de servicio, el grupo de lectores y la carpeta, y fija `wiki_root = /eiac`; `nc-setup` la comparte en solo lectura con el grupo. Probado de extremo a extremo con un Nextcloud real: 239 ficheros y 194 carpetas replicados, segunda pasada sin subidas, borrados y API de Markdown Wiki (raíz, listado, lectura, búsqueda) para un lector sin permiso de escritura. Tras la revisión adversarial se añaden estas protecciones: no se replica un directorio sin `.obsidian/`, se para ante un borrado masivo (salvo con `-forzar`), se validan `NEXTCLOUD_DIR`, las rutas y la URL, no se siguen redirecciones, los reintentos esperan cada vez más y la app se descarga comprobando su SHA-256.
 
+
+**Prompt 18** (versión en Markdown puro para Nextcloud, Claude Code):
+
+```
+quiero una version alternativa de la publicacion en NextxCloud generando oros ficharos , que use otra ruta dentro de nextcloud markEiac en la que los ficheros sean puro markdown con Internal Markdown links  relativos a su fichero / carpeta   y no usar etiquetas Obsidian
+```
+
+*Resultado:* ADR 0004. `app.ExportadorMarkdown` genera en `MARKDOWN_DIR` una copia del vault en Markdown puro (`render.MarkdownPuro`): sin propiedades YAML ni etiquetas, con los wikilinks y embebidos convertidos en enlaces Markdown relativos a la carpeta de cada nota (codificados por segmentos), callouts como citas, sin paneles `.base` y con una portada con índices de clientes e informes. Se replica en la carpeta `markEiac` de Nextcloud (canal `markdown`; `NEXTCLOUD_CANALES`, `publish-nextcloud -canal`, subcomando `export-markdown`, worker con `MARKDOWN_DIR`). El *hook* crea y comparte `markEiac` y la fija como raíz de Markdown Wiki. Probado con el vault de ejemplo: 227 ficheros y 638 enlaces sin ninguno roto. Replicado en un Nextcloud 34 real junto con `eiac`, con la API de Markdown Wiki correcta para un lector. Tras la revisión adversarial se corrigieron:
+
+- la conversión de vallas de código largas o con texto, los *callouts* anidados, las imágenes con tamaño, las anclas de bloque, los comentarios `%%` y los `:` en el primer segmento;
+- un tope de borrado masivo en `MARKDOWN_DIR`;
+- la detección de enlaces simbólicos;
+- las marcas con su tipo;
+- la generación de la versión Markdown con independencia de `NEXTCLOUD_CANALES`;
+- `compartir.sh`, que ahora valida la carpeta y tolera que aún no exista.
 ---
 
 ### 7. Pull Requests

@@ -4,6 +4,7 @@
 - **Fecha:** 2026-12-16
 - **Matiza a:** [ADR 0002](0002-vault-obsidian.md) (punto 2, "se elimina Nextcloud", y punto 3, distribución fuera de alcance)
 - **Afecta a:** publicador ([publicador.md](../publicador.md)), configuración (`NEXTCLOUD_*`), infraestructura (README 2.4)
+- **Completada por:** [ADR 0004](0004-version-markdown-puro.md): versión en Markdown puro en `markEiac`, que pasa a ser la raíz del wiki
 
 ## Contexto
 

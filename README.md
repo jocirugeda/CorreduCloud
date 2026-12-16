@@ -311,7 +311,7 @@ sequenceDiagram
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
 | **Publicador** | Go, plantillas `text/template` (`internal/render`), `os` (escritura atómica); worker de outbox ([docs/publicador.md](docs/publicador.md)) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
-| **Réplica en Nextcloud** *(segundo canal, [ADR 0003](docs/adr/0003-publicacion-nextcloud.md))* | Go `net/http`, WebDAV de Nextcloud (`PROPFIND`/`MKCOL`/`PUT`/`DELETE`, `OC-Checksum`); Nextcloud 34 en Docker con la app Markdown Wiki ([deploy/nextcloud/](deploy/nextcloud/README.md)) | Replica el vault en la carpeta `eiac` de un usuario de servicio, subiendo solo lo que cambió y borrando lo que sobra; la carpeta se comparte en solo lectura con el grupo de lectores, que la consultan en el navegador con Markdown Wiki. `correducloud publish-nextcloud` o el worker con `NEXTCLOUD_URL`. |
+| **Réplica en Nextcloud** *(segundo canal, [ADR 0003](docs/adr/0003-publicacion-nextcloud.md))* | Go `net/http`, WebDAV de Nextcloud (`PROPFIND`/`MKCOL`/`PUT`/`DELETE`, `OC-Checksum`); Nextcloud 34 en Docker con la app Markdown Wiki ([deploy/nextcloud/](deploy/nextcloud/README.md)) | Replica el vault en la carpeta `eiac` de un usuario de servicio, subiendo solo lo que cambió y borrando lo que sobra. Replica también su versión en Markdown puro (sin propiedades, etiquetas ni wikilinks, con enlaces relativos; [ADR 0004](docs/adr/0004-version-markdown-puro.md)) en `markEiac`. Ambas carpetas se comparten en solo lectura con el grupo de lectores, que las consultan en el navegador con Markdown Wiki (raíz `markEiac`). `correducloud publish-nextcloud`, `export-markdown` o el worker con `NEXTCLOUD_URL`/`MARKDOWN_DIR`. |
 | **API REST** | Go `net/http` (`chi`), OpenAPI 3 | Consultas de estado de ingesta, subida manual de ficheros, reprocesado y búsqueda de clientes. Uso administrativo e integraciones futuras. |
 | **Observabilidad** | `log/slog` (JSON), Prometheus `/metrics`, Grafana opcional | Métricas de ficheros procesados, errores y latencia de publicación. |
 
@@ -322,10 +322,11 @@ Estructura basada en el *Standard Go Project Layout* con capas hexagonales:
 ```
 correducloud/
 ├── cmd/
-│   └── correducloud/          # main: subcomandos ingest | worker | publish-nextcloud | bootstrap-vault | serve | reprocess (| capture, planificado)
+│   └── correducloud/          # main: subcomandos ingest | worker | publish-nextcloud | export-markdown | bootstrap-vault | serve | reprocess (| capture, planificado)
 ├── internal/
 │   ├── domain/                # Entidades y reglas de negocio puras (Cliente, Poliza, Recibo, Siniestro)
-│   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador, Replicador
+│   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador, Replicador,
+│   │                          #   ExportadorMarkdown
 │   │                          #   (+ Captador CIMA, planificado)
 │   ├── ports/                 # Interfaces: Repository, EIACReader, XSDValidator, PublicacionRepo, VaultNotas, DestinoReplica
 │   │                          #   (+ CIMAClient, planificado)
@@ -383,7 +384,7 @@ flowchart TB
     end
 
     PUESTOS["Puestos con Obsidian"]
-    NC["Nextcloud + Markdown Wiki<br/>carpeta eiac · solo lectura"]
+    NC["Nextcloud + Markdown Wiki<br/>eiac (vault) · markEiac (Markdown puro)<br/>solo lectura"]
     NAV["Lectores (navegador)"]
     BCK[("Backup externo S3<br/>restic cifrado")]
 

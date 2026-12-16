@@ -26,6 +26,10 @@ x-nextcloud-env: &nextcloud-env
   CORREDU_NC_USER: ${CORREDU_NC_USER:-correducloud}
   CORREDU_NC_PASSWORD: ${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/nextcloud/.env}
   CORREDU_NC_DIR: ${CORREDU_NC_DIR:-eiac}
+  # Versión Markdown puro (ADR 0004); vacía: sin ella. La raíz del wiki es, por
+  # defecto, esa carpeta.
+  CORREDU_NC_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
+  CORREDU_NC_WIKI_DIR: ${CORREDU_NC_WIKI_DIR:-}
   CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
   MARKDOWN_WIKI_VERSION: ${MARKDOWN_WIKI_VERSION:-0.1.2}
   # SHA-256 del tarball del tag; cámbialo junto con la versión (vacío: sin comprobar).
@@ -90,6 +94,7 @@ services:
       CORREDU_NC_USER: ${CORREDU_NC_USER:-correducloud}
       CORREDU_NC_PASSWORD: ${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/nextcloud/.env}
       CORREDU_NC_DIR: ${CORREDU_NC_DIR:-eiac}
+      CORREDU_NC_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
       CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
     volumes:
       - ./hooks/compartir.sh:/compartir.sh:ro
