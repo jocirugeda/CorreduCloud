@@ -34,7 +34,7 @@ func TestExportadorMarkdown(t *testing.T) {
 	escribir(t, vault, map[string]string{
 		".obsidian/app.json":        "{}",
 		"Inicio.md":                 "# Inicio\n\n- [[Vencimientos.base|Vencimientos]]\n",
-		"Paneles/Vencimientos.base": "filters: {}",
+		"Paneles/Vencimientos.base": "filters:\n  and:\n    - tipo == \"cliente\"\nviews:\n  - type: table\n    name: Todos\n    order: [file.name, note.tipo]\n",
 		"Clientes/A - Uno/A - Uno.md": "---\ntipo: cliente\ntags:\n  - x/y\n---\n\n# A - Uno\n\n" +
 			"> [!warning] No editar.\n\n| Póliza | [[P1 (auto)]] |\n",
 		"Clientes/A - Uno/Pólizas/P1 (auto)/P1 (auto).md": "# P1\n\nTomador: [[A - Uno]]\n",
@@ -53,6 +53,7 @@ func TestExportadorMarkdown(t *testing.T) {
 		"Clientes/A - Uno/A - Uno.md",
 		"Clientes/A - Uno/Pólizas/P1 (auto)/P1 (auto).md",
 		"Inicio.md",
+		"Paneles/Vencimientos.md",
 		"_EIAC/Adjuntos/S1/parte.pdf",
 		"_EIAC/Informes/2026-12-06 f.xml (ab).md",
 	}
@@ -62,7 +63,8 @@ func TestExportadorMarkdown(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, MarcaMarkdownPuro)); err != nil {
 		t.Errorf("falta la marca: %v", err)
 	}
-	if res.Notas != 4 || res.Ficheros != 1 || res.Escritos != 5 || res.Enlaces != 2 || res.SinResolver != 0 {
+	if res.Notas != 5 || res.Ficheros != 1 || res.Escritos != 6 || res.Enlaces != 3 || res.SinResolver != 0 ||
+		res.Paneles != 1 || res.FilasPaneles != 1 || res.AvisosPaneles != 0 {
 		t.Errorf("resumen = %+v", res)
 	}
 	ficha := leer(t, dir, "Clientes/A - Uno/A - Uno.md")
@@ -78,12 +80,19 @@ func TestExportadorMarkdown(t *testing.T) {
 		!strings.Contains(inicio, "_EIAC/Informes/2026-12-06%20f.xml%20%28ab%29.md") || strings.Contains(inicio, ".base") {
 		t.Errorf("Inicio:\n%s", inicio)
 	}
+	if !strings.Contains(inicio, "- [Vencimientos](Paneles/Vencimientos.md)") {
+		t.Errorf("Inicio sin el panel:\n%s", inicio)
+	}
+	if panel := leer(t, dir, "Paneles/Vencimientos.md"); !strings.Contains(panel, "## Todos (1)") ||
+		!strings.Contains(panel, "| [A - Uno](../Clientes/A%20-%20Uno/A%20-%20Uno.md) | cliente |") {
+		t.Errorf("panel:\n%s", panel)
+	}
 	if leer(t, dir, "_EIAC/Adjuntos/S1/parte.pdf") != "%PDF" {
 		t.Error("los adjuntos se copian tal cual")
 	}
 
 	// Sin cambios no escribe nada.
-	if res, err := e.Exportar(ctx); err != nil || res.Escritos != 0 || res.Iguales != 5 {
+	if res, err := e.Exportar(ctx); err != nil || res.Escritos != 0 || res.Iguales != 6 {
 		t.Errorf("segunda exportación: %+v, %v", res, err)
 	}
 
@@ -116,7 +125,7 @@ func TestExportadorMarkdown(t *testing.T) {
 
 	// Y se puede replicar con su marca.
 	d := nuevoDestino()
-	if res, err := (&Replicador{Dir: dir, Destino: d, Marca: MarcaMarkdownPuro}).Replicar(ctx); err != nil || res.Subidos != 4 {
+	if res, err := (&Replicador{Dir: dir, Destino: d, Marca: MarcaMarkdownPuro}).Replicar(ctx); err != nil || res.Subidos != 5 {
 		t.Errorf("réplica: %+v, %v", res, err)
 	}
 	if _, ok := d.ficheros[MarcaMarkdownPuro]; ok {

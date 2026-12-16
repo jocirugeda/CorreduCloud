@@ -401,6 +401,26 @@ quiero una version alternativa de la publicacion en NextxCloud generando oros fi
 - las marcas con su tipo;
 - la generación de la versión Markdown con independencia de `NEXTCLOUD_CANALES`;
 - `compartir.sh`, que ahora valida la carpeta y tolera que aún no exista.
+
+**Prompt 19** (volcado a un Nextcloud local, Claude Code):
+
+```
+quiero que generes un volcado contra una instancia de nextcloud   con URL   user: admin  pwd: admin  y ruta para los ficheros markdown /MarkdownEIAC dentro de Nextcloud
+```
+
+```
+its a local instance la URL htto://localhost:81
+```
+
+*Resultado:* `publish-nextcloud -canal markdown` con `NEXTCLOUD_MD_DIR=MarkdownEIAC` contra el Nextcloud 35 local (`http://localhost:81`, usuario `admin`): 227 ficheros en 128 carpetas, sin fallos. Sin cambios de código.
+
+**Prompt 20** (paneles en Markdown puro, Claude Code):
+
+```
+quiero que en el volcado a nextcloud adaptes todos los paneles a markdown puro y los publiques tambien
+```
+
+*Resultado:* `render.PanelMarkdown` evalúa cada panel `.base` (filtros, vistas, orden, agrupación, resúmenes y fórmulas, con un evaluador propio de expresiones de Bases) sobre las propiedades de las notas y lo publica en la versión Markdown como `Paneles/<Panel>.md`, con tablas y enlaces relativos. La portada enlaza los paneles. Con el vault de ejemplo salen 12 paneles, 21 vistas y 1439 enlaces, ninguno sin resolver; las cifras de "Vencimientos" y "Volumen por entidad" cuadran con un cálculo independiente sobre las notas.
 ---
 
 ### 7. Pull Requests

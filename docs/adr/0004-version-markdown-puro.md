@@ -23,10 +23,17 @@ El ADR 0003 replica el vault tal cual en la carpeta `eiac` de Nextcloud. La app 
 3. Reglas de conversión (`render.MarkdownPuro`):
    - sin propiedades YAML ni etiquetas (los datos de cada nota ya están en su cuerpo);
    - `[[Nota]]`, `[[Nota|alias]]`, `[[Nota#Encabezado]]` y `![[adjunto]]` pasan a enlaces Markdown con la **ruta relativa a la carpeta de la nota**, codificada por segmentos (espacios, paréntesis y tildes). Las imágenes embebidas pasan a `![…](…)`;
-   - los enlaces sin destino publicado (paneles `.base`, notas retiradas) quedan como texto;
+   - los enlaces sin destino publicado (notas retiradas) quedan como texto; `[[Panel.base]]` lleva a la nota del panel;
    - los *callouts* pasan a citas con el tipo en negrita (`> **Aviso.** …`);
    - el código (bloques y en línea) no se toca.
-4. **Paneles:** los `.base` no se publican. `Inicio.md` se sustituye por una portada con índices de clientes e informes de ingesta (`render.InicioMarkdownPuro`).
+4. **Paneles:** cada `.base` se **evalúa** sobre las propiedades de las notas del vault y se publica como una nota `.md` con el mismo nombre (`render.PanelMarkdown`). Cada vista pasa a una tabla Markdown, con estas reglas:
+   - **Filtros:** los del panel y los de la vista; se muestran en la nota.
+   - **Orden y columnas:** `sort` y `order`.
+   - **Agrupación:** con `groupBy`, una tabla de resumen por grupo y una tabla por grupo.
+   - **Resúmenes:** `summaries` (`Sum`, `Average`, `Filled`, `Unique`…) en una fila de resumen.
+   - **Enlaces:** relativos a cada nota.
+
+   Es una foto a la fecha de la exportación: `today()` es ese día. Una expresión que el evaluador no entiende deja un aviso en la nota y en el log en lugar de datos. `Inicio.md` se sustituye por una portada con índices de paneles, clientes e informes de ingesta (`render.InicioMarkdownPuro`).
 5. **Adjuntos** y documentación de usuarios se copian tal cual.
 6. En Nextcloud, **la raíz del wiki pasa a ser `markEiac` por defecto** (`CORREDU_NC_WIKI_DIR`), porque es la versión que Markdown Wiki muestra bien. Las dos carpetas se comparten en solo lectura con el grupo de lectores.
 
@@ -65,7 +72,8 @@ VAULT_DIR ──(Obsidian)──────────────────
 
 | Riesgo | Mitigación |
 |---|---|
-| Se pierden los paneles (vencimientos, recibos pendientes, DGSFP) y los filtros por propiedades y etiquetas | Siguen en Obsidian (y en la réplica `eiac`); la portada lo indica. Paneles estáticos en Markdown quedan como mejora posible. |
+| Los paneles son tablas estáticas: no se filtran ni reordenan en el wiki, y sus datos son los de la última exportación | Se regeneran en cada publicación (y cada día cambian las fechas relativas). Los paneles interactivos siguen en Obsidian y en la réplica `eiac`. |
+| El evaluador de Bases (`render/bases_expr.go`) cubre el subconjunto que usan los paneles y algo más: propiedades, `file.*`, fórmulas, comparaciones, aritmética, fechas (`today()`, `now()`, `date()`, `.year`, ± `"60d"`) y métodos de texto y listas | Lo que no reconoce no se adivina: el panel muestra un aviso y la exportación lo registra. |
 | Markdown Wiki 0.1.2 solo navega a enlaces `.md`: los enlaces a adjuntos (PDF) no se abren desde el wiki | El adjunto está en la misma carpeta de Nextcloud y se abre desde la app Archivos. |
 | Doble espacio en disco y en Nextcloud | Las notas son pequeñas; los adjuntos se duplican. Se puede replicar solo un canal (`NEXTCLOUD_CANALES`). |
 | La raíz del wiki cambia a `markEiac` en las instalaciones nuevas; los lectores que ya tenían `/eiac` la conservan | `CORREDU_NC_WIKI_DIR` la fija; cada usuario puede cambiarla en la app. |

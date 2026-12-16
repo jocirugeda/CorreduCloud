@@ -117,8 +117,11 @@ func TestInicioMarkdownPuro(t *testing.T) {
 	s := string(render.InicioMarkdownPuro(
 		[]string{"Clientes/A - Uno/A - Uno.md"},
 		[]string{"_EIAC/Informes/2026-12-06 f.xml (ab).md"},
+		[]string{"Paneles/DGSFP/Cartera por ramo.md"},
 	))
 	for _, want := range []string{
+		"## Paneles (1)",
+		"- [Cartera por ramo](Paneles/DGSFP/Cartera%20por%20ramo.md)",
 		"## Clientes (1)",
 		"- [A - Uno](Clientes/A%20-%20Uno/A%20-%20Uno.md)",
 		"## Informes de ingesta (1)",
