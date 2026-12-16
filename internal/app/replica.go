@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha1" //nolint:gosec // suma de integridad que entiende Nextcloud (OC-Checksum), no seguridad
 	"encoding/hex"
@@ -23,6 +24,20 @@ import (
 // configurado o sin montar.
 var ErrVaultVacio = errors.New("el vault no tiene ficheros: no se replica para no vaciar el destino")
 
+// ErrNoEsVault impide replicar un directorio que no es un vault (sin
+// .obsidian/, que crea bootstrap-vault): con un VAULT_DIR equivocado la
+// réplica borraría del destino todo lo publicado.
+var ErrNoEsVault = errors.New("el directorio no es un vault (falta .obsidian/; ejecuta bootstrap-vault): no se replica")
+
+// ErrBorradoMasivo detiene una réplica que borraría del destino más de la
+// mitad de sus ficheros (y más de MinBorradoMasivo): casi siempre es un vault
+// incompleto o mal montado. Replicador.Forzar la permite.
+var ErrBorradoMasivo = errors.New("la réplica borraría más de la mitad de los ficheros del destino: no se replica sin -forzar")
+
+// MinBorradoMasivo es el número de ficheros a borrar a partir del cual se
+// aplica ErrBorradoMasivo.
+const MinBorradoMasivo = 20
+
 // Replicador publica el vault en un segundo canal (ADR 0003): deja el destino
 // igual que el directorio del vault, sin estado propio.
 //
@@ -40,6 +55,9 @@ type Replicador struct {
 	Dir     string // VAULT_DIR
 	Destino ports.DestinoReplica
 	Log     *slog.Logger // nil: slog.Default()
+	// Forzar permite una réplica que borra más de la mitad del destino
+	// (ErrBorradoMasivo).
+	Forzar bool
 }
 
 // ResumenReplica cuenta lo hecho en una réplica.
@@ -49,7 +67,6 @@ type ResumenReplica struct {
 
 type ficheroLocal struct {
 	abs  string
-	tam  int64
 	sha1 string
 }
 
@@ -61,6 +78,9 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 		return res, err
 	}
 	res.Ficheros = len(ficheros)
+	if info, err := os.Stat(filepath.Join(r.Dir, ".obsidian")); err != nil || !info.IsDir() {
+		return res, fmt.Errorf("%w (%s)", ErrNoEsVault, r.Dir)
+	}
 	if len(ficheros) == 0 {
 		return res, fmt.Errorf("%w (%s)", ErrVaultVacio, r.Dir)
 	}
@@ -95,6 +115,11 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 		}
 	}
 	sort.Strings(sobran)
+	if !r.Forzar {
+		if n, total := ficherosABorrar(remotas, sobran); n > MinBorradoMasivo && 2*n > total {
+			return res, fmt.Errorf("%w (%d de %d)", ErrBorradoMasivo, n, total)
+		}
+	}
 	borradas := map[string]bool{}
 	for _, p := range sobran {
 		if dentroDeAlguna(p, borradas) {
@@ -170,13 +195,36 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 	return res, errors.Join(errs...)
 }
 
+// subir lee el fichero entero y sube esos mismos bytes con su SHA-1: si el
+// publicador lo ha reescrito desde leerVault, se sube la versión nueva con su
+// suma, en lugar de fallar por un tamaño o una suma que ya no casan.
 func (r *Replicador) subir(ctx context.Context, rel string, f ficheroLocal) error {
-	fh, err := os.Open(f.abs)
+	datos, err := os.ReadFile(f.abs)
 	if err != nil {
 		return err
 	}
-	defer fh.Close() //nolint:errcheck // solo lectura
-	return r.Destino.Subir(ctx, rel, fh, f.tam, f.sha1)
+	suma := sha1.Sum(datos) //nolint:gosec // ver import
+	return r.Destino.Subir(ctx, rel, bytes.NewReader(datos), int64(len(datos)), hex.EncodeToString(suma[:]))
+}
+
+// ficherosABorrar cuenta los ficheros remotos que se borrarían (los de sobran
+// y los que hay dentro de las carpetas de sobran) y el total de ficheros
+// remotos.
+func ficherosABorrar(remotas []ports.EntradaRemota, sobran []string) (n, total int) {
+	carpetas := make(map[string]bool, len(sobran))
+	for _, p := range sobran {
+		carpetas[p] = true
+	}
+	for _, e := range remotas {
+		if e.Carpeta {
+			continue
+		}
+		total++
+		if carpetas[e.Path] || dentroDeAlguna(e.Path, carpetas) {
+			n++
+		}
+	}
+	return n, total
 }
 
 // leerVault recorre el vault: carpetas y ficheros no ocultos, con su SHA-1.
@@ -188,6 +236,9 @@ func (r *Replicador) leerVault() (map[string]struct{}, map[string]ficheroLocal, 
 	ficheros := map[string]ficheroLocal{}
 	err := filepath.WalkDir(r.Dir, func(abs string, d fs.DirEntry, err error) error {
 		if err != nil {
+			if abs != r.Dir && errors.Is(err, fs.ErrNotExist) {
+				return nil // retirado por el publicador mientras se recorría
+			}
 			return err
 		}
 		if abs == r.Dir {
@@ -208,15 +259,14 @@ func (r *Replicador) leerVault() (map[string]struct{}, map[string]ficheroLocal, 
 		case d.IsDir():
 			carpetas[rel] = struct{}{}
 		case d.Type().IsRegular():
-			info, err := d.Info()
-			if err != nil {
-				return err
-			}
 			suma, err := sha1Fichero(abs)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
-			ficheros[rel] = ficheroLocal{abs: abs, tam: info.Size(), sha1: suma}
+			ficheros[rel] = ficheroLocal{abs: abs, sha1: suma}
 		}
 		return nil // enlaces simbólicos y otros: no se replican
 	})

@@ -36,16 +36,63 @@ type Cliente struct {
 
 var _ ports.DestinoReplica = (*Cliente)(nil)
 
-// Nombre implementa ports.DestinoReplica.
+// Nombre implementa ports.DestinoReplica. No incluye credenciales aunque la
+// URL las traiga.
 func (c *Cliente) Nombre() string {
-	return strings.TrimRight(c.URL, "/") + "/" + c.Usuario + "/" + c.carpeta()
+	raiz := strings.TrimRight(c.URL, "/")
+	if u, err := url.Parse(raiz); err == nil {
+		raiz = u.Redacted()
+	}
+	return raiz + "/" + c.Usuario + "/" + c.carpeta()
+}
+
+// Validar comprueba la configuración: URL http(s) sin credenciales y una
+// carpeta de destino sin segmentos vacíos, "." ni "..", para que la réplica
+// nunca toque nada fuera de ella.
+func (c *Cliente) Validar() error {
+	u, err := url.Parse(c.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("Nextcloud: NEXTCLOUD_URL debe ser una URL http(s)://host") //nolint:staticcheck // nombre propio
+	}
+	if u.User != nil {
+		return fmt.Errorf("Nextcloud: NEXTCLOUD_URL no debe llevar credenciales: usa NEXTCLOUD_USER y NEXTCLOUD_PASSWORD") //nolint:staticcheck // nombre propio
+	}
+	if c.Usuario == "" {
+		return fmt.Errorf("Nextcloud: falta NEXTCLOUD_USER") //nolint:staticcheck // nombre propio
+	}
+	if err := rutaValida(c.carpeta()); err != nil {
+		return fmt.Errorf("Nextcloud: NEXTCLOUD_DIR %q: %w", c.Carpeta, err) //nolint:staticcheck // nombre propio
+	}
+	return nil
+}
+
+// rutaValida rechaza rutas vacías o con segmentos vacíos, "." o "..".
+func rutaValida(rel string) error {
+	if rel == "" {
+		return errors.New("ruta vacía")
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return fmt.Errorf("ruta %q con segmentos vacíos, \".\" o \"..\"", rel)
+		}
+	}
+	return nil
+}
+
+// relValida comprueba una ruta relativa a la carpeta replicada antes de
+// operar con ella.
+func relValida(rel string) error {
+	if err := rutaValida(rel); err != nil {
+		return fmt.Errorf("%w: Nextcloud: %w", ports.ErrInfraestructura, err)
+	}
+	return nil
 }
 
 // AsegurarRaiz implementa ports.DestinoReplica: crea cada nivel de Carpeta
 // que falte.
 func (c *Cliente) AsegurarRaiz(ctx context.Context) error {
-	if c.carpeta() == "" {
-		return fmt.Errorf("%w: Nextcloud: falta la carpeta de destino", ports.ErrInfraestructura)
+	if err := c.Validar(); err != nil {
+		return fmt.Errorf("%w: %w", ports.ErrInfraestructura, err)
 	}
 	actual := ""
 	for _, seg := range strings.Split(c.carpeta(), "/") {
@@ -92,11 +139,17 @@ func (c *Cliente) Listar(ctx context.Context) ([]ports.EntradaRemota, error) {
 
 // CrearCarpeta implementa ports.DestinoReplica.
 func (c *Cliente) CrearCarpeta(ctx context.Context, rel string) error {
+	if err := relValida(rel); err != nil {
+		return err
+	}
 	return c.mkcol(ctx, c.urlRel(rel), rel)
 }
 
 // Subir implementa ports.DestinoReplica.
 func (c *Cliente) Subir(ctx context.Context, rel string, contenido io.Reader, tam int64, sha1 string) error {
+	if err := relValida(rel); err != nil {
+		return err
+	}
 	req, err := c.nueva(ctx, http.MethodPut, c.urlRel(rel), contenido)
 	if err != nil {
 		return err
@@ -109,7 +162,9 @@ func (c *Cliente) Subir(ctx context.Context, rel string, contenido io.Reader, ta
 		return err
 	}
 	defer res.Body.Close() //nolint:errcheck // respuesta ya leída
-	if res.StatusCode != http.StatusCreated && res.StatusCode != http.StatusNoContent && res.StatusCode != http.StatusOK {
+	// Solo 201/204: un 200 sería la respuesta a otra cosa (p. ej. un GET tras
+	// una redirección), no un fichero guardado.
+	if res.StatusCode != http.StatusCreated && res.StatusCode != http.StatusNoContent {
 		return c.errorHTTP("PUT", rel, res)
 	}
 	return nil
@@ -118,6 +173,9 @@ func (c *Cliente) Subir(ctx context.Context, rel string, contenido io.Reader, ta
 // Borrar implementa ports.DestinoReplica. Lo borrado va a la papelera del
 // usuario, que Nextcloud vacía según trashbin_retention_obligation.
 func (c *Cliente) Borrar(ctx context.Context, rel string) error {
+	if err := relValida(rel); err != nil {
+		return err // nunca la carpeta replicada entera ni nada fuera de ella
+	}
 	res, err := c.peticion(ctx, http.MethodDelete, c.urlRel(rel), nil, nil)
 	if err != nil {
 		return err
@@ -214,7 +272,13 @@ func relativa(ruta, prefijo string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("%w: Nextcloud: %q está fuera de la carpeta replicada", ports.ErrInfraestructura, ruta)
 	}
-	return strings.TrimSuffix(resto, "/"), nil
+	resto = strings.TrimSuffix(resto, "/")
+	if resto != "" {
+		if err := rutaValida(resto); err != nil {
+			return "", fmt.Errorf("%w: Nextcloud: href %q: %w", ports.ErrInfraestructura, ruta, err)
+		}
+	}
+	return resto, nil
 }
 
 // sumaSHA1 extrae el SHA-1 de oc:checksum, que lleva varias sumas separadas
@@ -271,13 +335,21 @@ func (c *Cliente) nueva(ctx context.Context, metodo, u string, cuerpo io.Reader)
 func (c *Cliente) hacer(req *http.Request) (*http.Response, error) {
 	cl := c.HTTP
 	if cl == nil {
-		cl = &http.Client{Timeout: 2 * time.Minute}
+		cl = clientePorDefecto
 	}
 	res, err := cl.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%w: Nextcloud: %s %s: %v", ports.ErrInfraestructura, req.Method, req.URL.Redacted(), err)
 	}
 	return res, nil
+}
+
+// clientePorDefecto no sigue redirecciones: net/http convierte un PUT o un
+// DELETE redirigido en GET, que respondería 200 sin haber hecho nada. Una
+// redirección (p. ej. http → https) aparece como error con su código.
+var clientePorDefecto = &http.Client{
+	Timeout:       2 * time.Minute,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
 // errorHTTP resume una respuesta inesperada, con el mensaje de Sabre si lo hay.
@@ -293,6 +365,9 @@ func (c *Cliente) errorHTTP(metodo, rel string, res *http.Response) error {
 	err := fmt.Errorf("Nextcloud: %s %q: %s", metodo, rel, res.Status) //nolint:staticcheck // nombre propio
 	if msg != "" {
 		err = fmt.Errorf("%w: %s", err, msg)
+	}
+	if loc := res.Header.Get("Location"); loc != "" && res.StatusCode >= 300 && res.StatusCode < 400 {
+		err = fmt.Errorf("%w: redirige a %s: corrige NEXTCLOUD_URL", err, loc)
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		err = errors.Join(err, errors.New("revisa NEXTCLOUD_USER y NEXTCLOUD_PASSWORD (contraseña de aplicación)"))

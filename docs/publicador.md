@@ -74,15 +74,18 @@ Antes de escribir una póliza, recibo o siniestro se asegura la carpeta del toma
 
 Segundo canal de publicación ([ADR 0003](adr/0003-publicacion-nextcloud.md); despliegue en [`deploy/nextcloud/`](../deploy/nextcloud/README.md)). `app.Replicador` copia el contenido de `VAULT_DIR` a la carpeta `NEXTCLOUD_DIR` del usuario `NEXTCLOUD_USER` por WebDAV (`/remote.php/dav/files/<usuario>/`), donde la lee la app Markdown Wiki.
 
-1. **Local.** Recorre el vault sin ficheros ni carpetas ocultos (`.obsidian/`, temporales) y calcula el SHA-1 de cada fichero. Si no hay ningún fichero, se niega (`ErrVaultVacio`) para no vaciar la carpeta remota.
+1. **Local.** Recorre el vault sin ficheros ni carpetas ocultos (`.obsidian/`, temporales) y calcula el SHA-1 de cada fichero (un fichero retirado mientras se recorre se omite). Se niega si el directorio no tiene `.obsidian/` (`ErrNoEsVault`) o no tiene ficheros (`ErrVaultVacio`), para no vaciar la carpeta remota con un `VAULT_DIR` equivocado.
 2. **Remoto.** Crea la carpeta raíz si falta y la lista por niveles con `PROPFIND Depth: 1`, pidiendo `oc:checksums`: el SHA-1 que Nextcloud guardó de la cabecera `OC-Checksum` del `PUT` que subió el fichero.
 3. **Diferencias.**
+   - Si se borraría más de la mitad de los ficheros remotos (y más de `MinBorradoMasivo` = 20), se detiene sin tocar nada (`ErrBorradoMasivo`), salvo con `Forzar` (`publish-nextcloud -forzar`).
    - Borra (`DELETE`, a la papelera) la entrada remota más alta que ya no está en el vault o cambió de tipo.
    - Crea (`MKCOL`) las carpetas que faltan, de padres a hijos; si una falla, no intenta su contenido.
-   - Sube (`PUT` con `OC-Checksum: SHA1:…`) los ficheros que faltan o cuyo SHA-1 difiere.
+   - Sube (`PUT` con `OC-Checksum: SHA1:…`) los ficheros que faltan o cuyo SHA-1 difiere. Lee el fichero entero y sube esos bytes con su suma, así que una nota reescrita entretanto se sube en su versión nueva.
 
    Un error no para la réplica: se sigue con el resto y se devuelve el error agregado.
-4. **Cuándo.** `publish-nextcloud` una vez o cada `-intervalo`. El worker (`Publicador.TrasPublicar`) replica al arrancar y tras cada pasada que publicó algo, cuando la outbox queda vacía; si falla, reintenta no antes de `ReintentoReplica` (1 min).
+4. **Cuándo.** `publish-nextcloud` una vez o cada `-intervalo`. El worker (`Publicador.TrasPublicar`) replica al arrancar y tras cada pasada que publicó algo, cuando la outbox queda vacía (con `-una-vez`, al final, aunque haya habido eventos fallidos). Si falla, reintenta tras `ReintentoReplica` (1 min), doblando la espera con cada fallo seguido hasta `ReintentoReplicaMax` (30 min).
+
+El cliente WebDAV valida la configuración (`Cliente.Validar`): `NEXTCLOUD_URL` debe ser `http(s)://host` sin credenciales, y `NEXTCLOUD_DIR` no puede tener segmentos vacíos, `.` ni `..`. También valida cada ruta antes de `PUT`, `MKCOL` o `DELETE`, y cada *href* que devuelve el servidor. No sigue redirecciones (un `PUT` redirigido se convertiría en `GET`): una redirección se informa como error, con su destino. Un `PUT` solo se da por bueno con 201 o 204.
 
 Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el aviso de revisar `NEXTCLOUD_USER` y `NEXTCLOUD_PASSWORD` (contraseña de aplicación), sin mostrar la contraseña.
 
@@ -104,6 +107,6 @@ Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el
 |---|---|
 | `internal/render` | Golden de cada tipo de nota (`testdata/vault/*.md`; regenerar con `go test ./internal/render -update`), nombres y rutas, etiquetas, ficheros fijos. |
 | `internal/adapters/vault` | Escritura sin cambios (sin tocar la carpeta), actualización, copias editadas, rutas fuera del vault, retirada, movimiento de carpetas, bootstrap. |
-| `internal/app` | Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
-| `internal/adapters/nextcloud` | Cliente WebDAV contra un Nextcloud falso (`httptest`, *hrefs* codificados como Sabre, solo `Depth` 0/1, `OC-Checksum`): nombres con caracteres especiales, carpeta anidada, réplica incremental, no toca lo que hay fuera de la carpeta, credenciales incorrectas, mensaje de error. |
+| `internal/app` | Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío, directorio sin `.obsidian/`, borrado masivo y `Forzar`; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
+| `internal/adapters/nextcloud` | Cliente WebDAV contra un Nextcloud falso (`httptest`, *hrefs* codificados como Sabre, solo `Depth` 0/1, `OC-Checksum`): nombres con caracteres especiales, carpeta anidada, réplica incremental, no toca lo que hay fuera de la carpeta, carpeta y rutas con `.`/`..` o vacías, URL con credenciales o sin esquema, no sigue redirecciones, credenciales incorrectas, mensaje de error. |
 | `internal/adapters/postgres` (`TestPublicacionVault`, con BD) | Ingesta de los ficheros de prueba, publicación y comparación del vault con `testdata/vault/integracion.golden`; republicar sin cambios no cambia ficheros ni auditoría; renombrado de la tomadora. |

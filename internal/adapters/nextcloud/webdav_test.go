@@ -188,6 +188,9 @@ func TestReplicaEnNextcloud(t *testing.T) {
 		}
 	}
 
+	if err := os.Mkdir(filepath.Join(vault, ".obsidian"), 0o750); err != nil {
+		t.Fatal(err)
+	}
 	cliente := &nextcloud.Cliente{URL: srv.URL + "/", Usuario: dav.usuario, Password: dav.password, Carpeta: "/correduria/eiac/"}
 	rep := &app.Replicador{Dir: vault, Destino: cliente}
 
@@ -252,5 +255,76 @@ func TestNextcloudMensajeDeError(t *testing.T) {
 	}
 	if _, err := url.Parse(c.Nombre()); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestNextcloudRutasFueraDeLaCarpeta(t *testing.T) {
+	dav := nuevoDAV()
+	srv := httptest.NewServer(dav)
+	defer srv.Close()
+	ctx := context.Background()
+
+	for _, carpeta := range []string{"", "/", ".", "a/..", "../otro", "eiac//x"} {
+		c := &nextcloud.Cliente{URL: srv.URL, Usuario: dav.usuario, Password: dav.password, Carpeta: carpeta}
+		if err := c.AsegurarRaiz(ctx); err == nil || !strings.Contains(err.Error(), "NEXTCLOUD_DIR") {
+			t.Errorf("Carpeta %q: error = %v", carpeta, err)
+		}
+	}
+	c := &nextcloud.Cliente{URL: srv.URL, Usuario: dav.usuario, Password: dav.password, Carpeta: "eiac"}
+	for _, rel := range []string{"", ".", "../fuera.md", "a/../../fuera.md"} {
+		if err := c.Borrar(ctx, rel); err == nil {
+			t.Errorf("Borrar(%q) debe fallar", rel)
+		}
+		if err := c.Subir(ctx, rel, strings.NewReader("x"), 1, "00"); err == nil {
+			t.Errorf("Subir(%q) debe fallar", rel)
+		}
+		if err := c.CrearCarpeta(ctx, rel); err == nil {
+			t.Errorf("CrearCarpeta(%q) debe fallar", rel)
+		}
+	}
+	dav.mu.Lock()
+	defer dav.mu.Unlock()
+	if len(dav.ficheros) != 0 {
+		t.Errorf("no debe haber tocado el servidor: %v", dav.ficheros)
+	}
+}
+
+func TestNextcloudURL(t *testing.T) {
+	c := &nextcloud.Cliente{URL: "https://servicio:secreta@nube.example.com", Usuario: "u", Password: "p", Carpeta: "eiac"}
+	if err := c.Validar(); err == nil {
+		t.Error("una URL con credenciales debe rechazarse")
+	}
+	if strings.Contains(c.Nombre(), "secreta") {
+		t.Errorf("Nombre() muestra la contraseña: %s", c.Nombre())
+	}
+	if err := (&nextcloud.Cliente{URL: "nube.example.com", Usuario: "u", Carpeta: "eiac"}).Validar(); err == nil {
+		t.Error("una URL sin esquema debe rechazarse")
+	}
+}
+
+func TestNextcloudNoSigueRedirecciones(t *testing.T) {
+	var metodos []string
+	var mu sync.Mutex
+	destino := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		metodos = append(metodos, r.Method)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer destino.Close()
+	origen := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destino.URL+r.URL.Path, http.StatusMovedPermanently)
+	}))
+	defer origen.Close()
+
+	c := &nextcloud.Cliente{URL: origen.URL, Usuario: "u", Password: "p", Carpeta: "eiac"}
+	err := c.Subir(context.Background(), "a.md", strings.NewReader("x"), 1, "00")
+	if err == nil || !strings.Contains(err.Error(), "301") || !strings.Contains(err.Error(), "NEXTCLOUD_URL") {
+		t.Errorf("error = %v; un PUT redirigido no debe darse por subido", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(metodos) != 0 {
+		t.Errorf("no debe seguir la redirección: %v", metodos)
 	}
 }

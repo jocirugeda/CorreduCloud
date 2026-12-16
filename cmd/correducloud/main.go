@@ -5,12 +5,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -38,6 +42,7 @@ subcomandos:
   bootstrap-vault       crea la estructura del vault, su configuración y los paneles
   publish-nextcloud     replica el vault (VAULT_DIR) en Nextcloud por WebDAV
                         -vigilar: repite cada -intervalo (por defecto 5m)
+                        -forzar: aunque borre más de la mitad del destino
   reprocess             reprocesa un fichero EIAC`
 
 func main() {
@@ -161,10 +166,11 @@ func worker(ctx context.Context, args []string, stderr io.Writer) error {
 		res, err := pub.Vaciar(ctx)
 		log.InfoContext(ctx, "outbox publicada", "vault", cfg.VaultDir,
 			"eventos", res.Eventos, "publicados", res.Publicados, "fallidos", res.Fallidos)
-		if err != nil || rep == nil {
+		if rep == nil {
 			return err
 		}
-		return replicar(ctx, rep, log)
+		// También con fallos parciales: lo publicado se replica igualmente.
+		return errors.Join(err, replicar(ctx, rep, log))
 	}
 	log.InfoContext(ctx, "publicando la outbox", "vault", cfg.VaultDir, "intervalo", intervalo.String())
 	return pub.Vigilar(ctx, *intervalo)
@@ -201,6 +207,7 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	fs.SetOutput(stderr)
 	vigilar := fs.Bool("vigilar", false, "replicar periódicamente hasta recibir SIGINT/SIGTERM")
 	intervalo := fs.Duration("intervalo", 5*time.Minute, "intervalo entre réplicas con -vigilar")
+	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -213,6 +220,7 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	rep.Forzar = *forzar
 	if !*vigilar {
 		return replicar(ctx, rep, log)
 	}
@@ -234,16 +242,28 @@ func replicadorNextcloud(cfg platform.Config, log *slog.Logger) (*app.Replicador
 	if err := cfg.Requerir("VAULT_DIR", "NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_PASSWORD", "NEXTCLOUD_DIR"); err != nil {
 		return nil, err
 	}
-	return &app.Replicador{
-		Dir: cfg.VaultDir,
-		Destino: &nextcloud.Cliente{
-			URL:      cfg.NextcloudURL,
-			Usuario:  cfg.NextcloudUser,
-			Password: cfg.NextcloudPassword,
-			Carpeta:  cfg.NextcloudDir,
-		},
-		Log: log,
-	}, nil
+	destino := &nextcloud.Cliente{
+		URL:      cfg.NextcloudURL,
+		Usuario:  cfg.NextcloudUser,
+		Password: cfg.NextcloudPassword,
+		Carpeta:  cfg.NextcloudDir,
+	}
+	if err := destino.Validar(); err != nil {
+		return nil, err
+	}
+	if u, _ := url.Parse(cfg.NextcloudURL); u.Scheme == "http" && !esLocal(u.Hostname()) {
+		log.Warn("NEXTCLOUD_URL usa http: la contraseña viaja sin cifrar; usa https", "destino", destino.Nombre())
+	}
+	return &app.Replicador{Dir: cfg.VaultDir, Destino: destino, Log: log}, nil
+}
+
+// esLocal indica si el host es la propia máquina o un contenedor de la misma
+// red de Docker (sin punto en el nombre).
+func esLocal(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return host == "localhost" || !strings.Contains(host, ".")
 }
 
 func replicar(ctx context.Context, rep *app.Replicador, log *slog.Logger) error {

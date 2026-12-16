@@ -11,10 +11,12 @@ Nextcloud 34 con la app [Markdown Wiki](https://github.com/JoaoMSacramento/markd
 
 El *hook* es idempotente y hace, como `www-data` y con `occ`:
 
-1. Instala `markdown_wiki` (`MARKDOWN_WIKI_VERSION`, por defecto 0.1.2) desde el *release* de GitHub en `custom_apps/` si no está o cambió de versión, y la habilita.
+1. Instala `markdown_wiki` (`MARKDOWN_WIKI_VERSION`, por defecto 0.1.2) desde el *tarball* del tag de GitHub en `custom_apps/` si no está o cambió de versión, y la habilita. Comprueba el SHA-256 (`MARKDOWN_WIKI_SHA256`, fijado para 0.1.2; al cambiar de versión, cámbialo con `curl -fsSL <url> | sha256sum`). Solo sustituye la versión instalada si la descarga, la suma y el contenido son correctos; si falla y ya había una versión, sigue con ella.
 2. Crea el grupo `CORREDU_NC_GROUP` y el usuario de servicio `CORREDU_NC_USER` con su carpeta `CORREDU_NC_DIR`.
 3. Fija la raíz del wiki (`occ user:setting <uid> markdown_wiki wiki_root /eiac`) del usuario de servicio y de los miembros del grupo que no la tengan.
-4. Limita la papelera y las versiones a 7 días (`auto, 7`).
+4. Limita la papelera y las versiones (`NC_RETENCION`, por defecto `auto, 7`). **Es un ajuste de toda la instancia**, no solo del usuario de servicio.
+
+`CORREDU_NC_DIR` debe ser una ruta relativa sencilla (letras ASCII, números, `.`, `_`, `-`, espacios y `/`, sin `.` ni `..` como segmento); el *hook* se niega a arrancar si no lo es. Debe coincidir con `NEXTCLOUD_DIR` de CorreduCloud.
 
 ## Puesta en marcha
 
@@ -50,14 +52,16 @@ NEXTCLOUD_DIR=eiac
 ```bash
 correducloud publish-nextcloud              # una réplica y termina
 correducloud publish-nextcloud -vigilar     # cada 5 min (-intervalo)
+correducloud publish-nextcloud -forzar      # aunque borre más de la mitad del destino
 correducloud worker                         # con NEXTCLOUD_URL, replica al arrancar y tras publicar
 ```
 
-La réplica sube solo lo que cambió (compara el SHA-1 que Nextcloud guarda de cada fichero), crea las carpetas que faltan y borra de `eiac/` lo que ya no está en el vault. No toca nada fuera de esa carpeta. Detalle en [docs/publicador.md](../../docs/publicador.md#réplica-en-nextcloud).
+La réplica sube solo lo que cambió (compara el SHA-1 que Nextcloud guarda de cada fichero), crea las carpetas que faltan y borra de `eiac/` lo que ya no está en el vault. No toca nada fuera de esa carpeta (las rutas y `NEXTCLOUD_DIR` se validan). No replica un directorio sin `.obsidian/` y se detiene si fuese a borrar más de la mitad de los ficheros remotos, salvo con `-forzar`. Usa un solo proceso de réplica (el `worker` con `NEXTCLOUD_URL` o `publish-nextcloud -vigilar`, no los dos). Detalle en [docs/publicador.md](../../docs/publicador.md#réplica-en-nextcloud).
 
 ## Producción
 
-- Pon un proxy TLS delante y fija `NC_TRUSTED_DOMAINS` (dominio público) y `NC_OVERWRITEPROTOCOL=https`.
+- Pon un proxy TLS delante, fija `NC_TRUSTED_DOMAINS` (dominio público) y `NC_OVERWRITEPROTOCOL=https`, y usa `NEXTCLOUD_URL=https://…` (con `http` hacia un host no local, CorreduCloud avisa de que la contraseña viaja sin cifrar). El puerto `NC_PORT` se publica en todas las interfaces: limítalo (`127.0.0.1:8080:80`) si solo debe verlo el proxy.
+- `CORREDU_NC_PASSWORD` es la contraseña de inicio de sesión del usuario de servicio y queda en el entorno de los contenedores `nextcloud` y `nc-setup`. CorreduCloud debe usar una contraseña de aplicación distinta (`NEXTCLOUD_PASSWORD`).
 - El vault contiene datos de salud: comparte `eiac` solo con el grupo autorizado.
 - Copias: volúmenes `nc-db` y `nextcloud`. La carpeta `eiac` se puede reconstruir desde el vault con `publish-nextcloud`.
 

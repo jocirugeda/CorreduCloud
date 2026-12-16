@@ -5,6 +5,7 @@ import (
 	"crypto/sha1" //nolint:gosec // ver replica.go
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -193,7 +194,7 @@ func TestReplicador(t *testing.T) {
 
 func TestReplicadorSigueTrasUnFallo(t *testing.T) {
 	dir := t.TempDir()
-	escribir(t, dir, map[string]string{"a.md": "a", "b/c.md": "c", "d.md": "d"})
+	escribir(t, dir, map[string]string{"a.md": "a", "b/c.md": "c", "d.md": "d", ".obsidian/app.json": "{}"})
 	d := nuevoDestino()
 	d.fallar["PUT a.md"] = true
 	d.fallar["MKCOL b"] = true
@@ -229,5 +230,52 @@ func TestReplicadorNoVaciaElDestino(t *testing.T) {
 
 	if _, err := (&Replicador{Dir: filepath.Join(dir, "no-existe"), Destino: d}).Replicar(context.Background()); err == nil {
 		t.Error("un VAULT_DIR inexistente debe ser un error")
+	}
+}
+
+func TestReplicadorExigeUnVault(t *testing.T) {
+	dir := t.TempDir()
+	escribir(t, dir, map[string]string{"go.mod": "module x", "main.go": "package main"}) // sin .obsidian/
+	d := nuevoDestino()
+	d.ficheros["Inicio.md"] = "publicado"
+
+	_, err := (&Replicador{Dir: dir, Destino: d}).Replicar(context.Background())
+	if !errors.Is(err, ErrNoEsVault) {
+		t.Fatalf("error = %v, want ErrNoEsVault", err)
+	}
+	if len(d.ops) != 0 || d.raiz {
+		t.Errorf("no debe tocar el destino: %v", d.ops)
+	}
+}
+
+func TestReplicadorBorradoMasivo(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	vault := map[string]string{".obsidian/app.json": "{}", "Inicio.md": "# Inicio"}
+	for i := range 2 * MinBorradoMasivo {
+		vault[fmt.Sprintf("Clientes/C%02d/ficha.md", i)] = "ficha"
+	}
+	escribir(t, dir, vault)
+	d := nuevoDestino()
+	if _, err := (&Replicador{Dir: dir, Destino: d}).Replicar(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Vault a medio montar: solo queda Inicio.md.
+	if err := os.RemoveAll(filepath.Join(dir, "Clientes")); err != nil {
+		t.Fatal(err)
+	}
+	d.ops = nil
+	_, err := (&Replicador{Dir: dir, Destino: d}).Replicar(ctx)
+	if !errors.Is(err, ErrBorradoMasivo) {
+		t.Fatalf("error = %v, want ErrBorradoMasivo", err)
+	}
+	if len(d.ops) != 0 {
+		t.Errorf("no debe borrar nada: %v", d.ops)
+	}
+
+	res, err := (&Replicador{Dir: dir, Destino: d, Forzar: true}).Replicar(ctx)
+	if err != nil || res.Borrados != 1 || len(d.ficheros) != 1 {
+		t.Errorf("con Forzar: %+v, %v, quedan %v", res, err, claves(d.ficheros))
 	}
 }

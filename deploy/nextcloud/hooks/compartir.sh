@@ -15,8 +15,11 @@ API="$NC/ocs/v2.php/apps/files_sharing/api/v1/shares"
 
 ocs() { curl -fsS -u "$CORREDU_NC_USER:$CORREDU_NC_PASSWORD" -H "OCS-APIRequest: true" "$@"; }
 
-if ocs -G "$API" --data-urlencode "path=$RAIZ" --data-urlencode "format=json" |
-    grep -q "\"share_with\":\"$CORREDU_NC_GROUP\""; then
+# Sin jq en la imagen: cada recurso en una línea y se busca, como texto fijo,
+# uno de grupo (share_type 1) con ese share_with.
+compartidos=$(ocs -G "$API" --data-urlencode "path=$RAIZ" --data-urlencode "format=json")
+if printf '%s' "$compartidos" | tr '{' '\n' | grep -F '"share_type":1,' |
+    grep -qF "\"share_with\":\"$CORREDU_NC_GROUP\""; then
     echo "[correducloud] $RAIZ ya está compartida con $CORREDU_NC_GROUP"
     exit 0
 fi
