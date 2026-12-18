@@ -253,16 +253,27 @@ func (s *pasada) clienteYRelacionados(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	// Las fichas de las personas relacionadas muestran los datos de contacto
-	// de este cliente: se refrescan, pero un fallo en una de ellas no bloquea
-	// la del cliente (cada una tiene además sus propios eventos).
+	// de este cliente: se refrescan. Si alguna falla, el evento falla y se
+	// reintenta (las ya escritas no se reescriben: no han cambiado). Con
+	// demasiadas (p. ej. el tomador de una colectiva grande) no se baja en
+	// cascada: cada una se refresca con los eventos de sus pólizas.
+	if len(f.Relacionados) > MaxCascadaRelacionados {
+		s.p.log().WarnContext(ctx, "demasiadas personas relacionadas: no se refrescan sus fichas en cascada",
+			"cliente", id, "relacionados", len(f.Relacionados), "max", MaxCascadaRelacionados)
+		return nil
+	}
+	var errs []error
 	for _, r := range f.Relacionados {
 		if _, err := s.fichaCliente(ctx, r.Cliente.ID); err != nil {
-			s.p.log().WarnContext(ctx, "no se pudo refrescar la ficha de una persona relacionada",
-				"cliente", id, "relacionado", r.Cliente.ID, "error", err)
+			errs = append(errs, fmt.Errorf("ficha de la persona relacionada %s: %w", r.Cliente.Documento, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
+
+// MaxCascadaRelacionados limita las fichas relacionadas que regenera un
+// evento CLIENTE.
+const MaxCascadaRelacionados = 200
 
 func (s *pasada) cliente(ctx context.Context, id uuid.UUID) error {
 	_, err := s.fichaCliente(ctx, id)

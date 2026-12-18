@@ -50,7 +50,7 @@ NEXTCLOUD_DIR=eiac
 # Versión Markdown puro: se genera en MARKDOWN_DIR (fuera de VAULT_DIR) y se replica en NEXTCLOUD_MD_DIR
 MARKDOWN_DIR=./data/markdown
 NEXTCLOUD_MD_DIR=markEiac
-# Agenda de contactos por CardDAV (necesita DB_DSN y la app Contactos de Nextcloud)
+# Agenda de contactos por CardDAV (necesita DB_DSN y la app Contactos; definir la libreta la activa)
 NEXTCLOUD_CONTACTOS_LIBRETA=correducloud
 # NEXTCLOUD_CONTACTOS_GRUPO=correduria   # comparte la libreta de solo lectura con este grupo
 # NEXTCLOUD_CANALES=markdown   # solo algunos canales (obsidian, markdown, contactos)

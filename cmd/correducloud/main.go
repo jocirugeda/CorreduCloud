@@ -232,7 +232,13 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	}
 	// La agenda de contactos se lee de la base de datos.
 	var agenda ports.AgendaRepo
-	if cfg.DBDSN != "" && (*canal == "" || *canal == platform.CanalContactos) {
+	conContactos := *canal == platform.CanalContactos
+	if *canal == "" {
+		if nombres, err := cfg.CanalesNextcloud(); err == nil {
+			conContactos = slices.Contains(nombres, platform.CanalContactos)
+		}
+	}
+	if cfg.DBDSN != "" && conContactos {
 		pool, err := postgres.Open(ctx, cfg.DBDSN)
 		if err != nil {
 			return err

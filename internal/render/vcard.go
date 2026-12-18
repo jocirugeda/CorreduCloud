@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -42,7 +43,9 @@ func UIDTarjeta(id uuid.UUID) string { return PrefijoUID + id.String() }
 // GrupoTomador es el grupo (CATEGORIES) de un tomador: él, que es el contacto
 // principal, y todas las personas de sus pólizas.
 func GrupoTomador(c ports.ClienteVault) string {
-	return "Tomador " + c.Documento + " - " + NombrePersona(c)
+	// Sin comas: algunos clientes CardDAV parten las categorías por la coma
+	// aunque vaya escapada.
+	return strings.ReplaceAll("Tomador "+c.Documento+" - "+NombreVisible(c), ",", "")
 }
 
 // participante es una persona en una póliza, con sus roles en ella.
@@ -138,7 +141,7 @@ func tarjeta(p ports.PersonaAgenda, grupos []string, relacionados []relacionadoA
 	v.linea("VERSION", "", "3.0")
 	v.linea("PRODID", "", "-//CorreduCloud//Agenda F6//ES")
 	v.linea("UID", "", UIDTarjeta(c.ID))
-	fn := NombreVisible(c)
+	fn := cmp.Or(NombreVisible(c), strings.TrimSpace(c.TipoDocumento+" "+c.Documento)) // FN es obligatorio
 	v.linea("FN", "", escaparValor(fn))
 	if c.TipoPersona == "J" {
 		v.linea("N", "", escaparValor(c.Nombre)+";;;;")
@@ -331,6 +334,13 @@ func plegar(l string) string {
 // y saltos de línea.
 func escaparValor(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
+	// Fuera los caracteres de control (salvo el salto de línea, que se escapa).
+	s = strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\r' && (unicode.IsControl(r) || r == '\u2028' || r == '\u2029') {
+			return -1
+		}
+		return r
+	}, s)
 	r := strings.NewReplacer(`\`, `\\`, ",", `\,`, ";", `\;`, "\n", `\n`, "\r", `\n`)
 	return r.Replace(s)
 }

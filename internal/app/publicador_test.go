@@ -377,11 +377,15 @@ func TestPublicadorEventoFallidoYRetirada(t *testing.T) {
 	repo.encolar(ports.AgregadoCliente, pedro)
 	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
 	res, err := pub.Vaciar(ctx)
-	if err != nil || res.Publicados != 1 || res.Fallidos != 1 || !strings.Contains(repo.fallidos[1], "caída") {
+	// El de María también falla: su persona relacionada (Pedro) no se puede
+	// refrescar, y se reintentará.
+	if err != nil || res.Publicados != 0 || res.Fallidos != 2 || !strings.Contains(repo.fallidos[1], "caída") ||
+		!strings.Contains(repo.fallidos[2], "persona relacionada") {
 		t.Fatalf("evento fallido: %+v, %v, %v", res, err, repo.fallidos)
 	}
 
 	// El cliente desaparece: se retira su ficha.
+	delete(repo.fallar, pedro)
 	ficha := carpetaMaria + "/12345678Z - García López, María.md"
 	if !existe(t, dir, ficha) {
 		t.Fatal("falta la ficha")

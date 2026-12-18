@@ -15,7 +15,9 @@ import (
 
 type agendaRepoFalso struct{ personas []ports.PersonaAgenda }
 
-func (r *agendaRepoFalso) Agenda(context.Context) ([]ports.PersonaAgenda, error) { return r.personas, nil }
+func (r *agendaRepoFalso) Agenda(context.Context) ([]ports.PersonaAgenda, error) {
+	return r.personas, nil
+}
 
 // libretaFalsa guarda las tarjetas por href.
 type libretaFalsa struct {
@@ -136,5 +138,22 @@ func TestSincronizarContactosBorradoMasivoYFallos(t *testing.T) {
 	res, err := s.Sincronizar(ctx)
 	if err == nil || res.Fallidas != 1 || res.Subidas != 1 {
 		t.Fatalf("fallo parcial: %+v, %v", res, err)
+	}
+}
+
+func TestSincronizarContactosLibretaPequena(t *testing.T) {
+	ctx := context.Background()
+	repo := &agendaRepoFalso{}
+	for i := range 6 {
+		repo.personas = append(repo.personas, personaAgenda(fmt.Sprintf("%08dZ", i), "TOMADOR", uuid.New()))
+	}
+	lib := &libretaFalsa{tarjetas: map[string]string{}}
+	s := &SincronizadorContactos{Repo: repo, Agenda: lib}
+	if _, err := s.Sincronizar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	repo.personas = repo.personas[:1]
+	if _, err := s.Sincronizar(ctx); !errors.Is(err, ErrBorradoMasivoContactos) || len(lib.tarjetas) != 6 {
+		t.Fatalf("libreta pequeña: %v, %d tarjetas", err, len(lib.tarjetas))
 	}
 }

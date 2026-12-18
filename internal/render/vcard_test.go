@@ -71,7 +71,7 @@ func TestTarjetasAgenda(t *testing.T) {
 		"EMAIL;TYPE=INTERNET,pref:maria@example.com", "EMAIL;TYPE=INTERNET:maria.trabajo@example.com",
 		"ADR;TYPE=HOME,pref:;;C/ Mayor\\, 1\\; 28001 Madrid;;;;",
 		// Su grupo de tomadora y el del tomador de la póliza en que es asegurada.
-		"CATEGORIES:CorreduCloud,Tomador 12345678Z - García López\\, María,Tomador B12345674 - Transportes Sur\\, S.L.",
+		"CATEGORIES:CorreduCloud,Tomador 12345678Z - María García López,Tomador B12345674 - Transportes Sur S.L.",
 		// El tomador primero: es el contacto principal.
 		"RELATED;TYPE=contact;VALUE=text:Transportes Sur\\, S.L. (Tomador\\, contacto principal)",
 		"RELATED;TYPE=contact;VALUE=text:Pedro Ruiz (Conductor)",
@@ -84,7 +84,7 @@ func TestTarjetasAgenda(t *testing.T) {
 	}
 	pedro := desplegar(ts[1].VCard)
 	for _, want := range []string{
-		"CATEGORIES:CorreduCloud,Tomador 12345678Z - García López\\, María",
+		"CATEGORIES:CorreduCloud,Tomador 12345678Z - María García López",
 		"RELATED;TYPE=contact;VALUE=text:María García López (Tomador\\, contacto principal)",
 		"TEL;TYPE=CELL,VOICE:611222333",
 	} {
@@ -109,6 +109,16 @@ func TestTarjetasAgenda(t *testing.T) {
 	ag[0].Contactos[1].Valor = "699000112"
 	if render.TarjetasAgenda(ag)[0].Huella == ts[0].Huella {
 		t.Error("la huella no cambia con los contactos")
+	}
+}
+
+func TestTarjetaControlesYFN(t *testing.T) {
+	ag := agendaPrueba()[:1]
+	ag[0].Cliente.Nombre, ag[0].Cliente.Apellido1, ag[0].Cliente.Apellido2 = "", "", ""
+	ag[0].Contactos = []ports.ContactoVault{{Tipo: "EMAIL", Valor: "a\vb\u2028@x.es"}}
+	v := desplegar(render.TarjetasAgenda(ag)[0].VCard)
+	if !contiene(v, "FN:NIF 12345678Z") || !contiene(v, "EMAIL;TYPE=INTERNET:ab@x.es") {
+		t.Errorf("tarjeta:\n%s", strings.Join(v, "\n"))
 	}
 }
 

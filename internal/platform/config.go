@@ -33,6 +33,10 @@ type Config struct {
 	// Agenda de contactos por CardDAV (F6, ADR 0005).
 	NextcloudContactosLibreta string // NEXTCLOUD_CONTACTOS_LIBRETA: URI de la libreta (por defecto correducloud)
 	NextcloudContactosGrupo   string // NEXTCLOUD_CONTACTOS_GRUPO: grupo con el que se comparte (opcional)
+	// ContactosConfigurados: NEXTCLOUD_CONTACTOS_LIBRETA está definida. Solo
+	// entonces el canal contactos entra en los canales por defecto: la
+	// agenda publica datos personales y debe activarse a sabiendas.
+	ContactosConfigurados bool
 }
 
 // ReplicaNextcloud indica si está configurada la réplica del vault en Nextcloud.
@@ -47,14 +51,14 @@ const (
 
 // CanalesNextcloud devuelve los canales que se replican: los de
 // NEXTCLOUD_CANALES o, si no se indica, obsidian, markdown si hay
-// MARKDOWN_DIR y contactos si hay DB_DSN.
+// MARKDOWN_DIR y contactos si hay DB_DSN y NEXTCLOUD_CONTACTOS_LIBRETA.
 func (c Config) CanalesNextcloud() ([]string, error) {
 	if strings.TrimSpace(c.NextcloudCanales) == "" {
 		out := []string{CanalObsidian}
 		if c.MarkdownDir != "" {
 			out = append(out, CanalMarkdown)
 		}
-		if c.DBDSN != "" {
+		if c.DBDSN != "" && c.ContactosConfigurados {
 			out = append(out, CanalContactos)
 		}
 		return out, nil
@@ -108,6 +112,7 @@ func LoadConfig() (Config, error) {
 		NextcloudContactosLibreta: valorOr("NEXTCLOUD_CONTACTOS_LIBRETA", "correducloud"),
 		NextcloudContactosGrupo:   strings.TrimSpace(os.Getenv("NEXTCLOUD_CONTACTOS_GRUPO")),
 	}
+	c.ContactosConfigurados = strings.TrimSpace(os.Getenv("NEXTCLOUD_CONTACTOS_LIBRETA")) != ""
 	mb, err := strconv.ParseInt(valorOr("EIAC_MAX_MB", "100"), 10, 64)
 	if err != nil || mb <= 0 {
 		return c, fmt.Errorf("%w: EIAC_MAX_MB debe ser un entero positivo", ErrConfig)

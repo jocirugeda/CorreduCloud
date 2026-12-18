@@ -145,7 +145,7 @@ func (l *Libreta) crear(ctx context.Context, c *Cliente, u string) error {
 // Nextcloud, oc:share): sin oc:read-write, de solo lectura. Es idempotente.
 func (l *Libreta) compartir(ctx context.Context, c *Cliente, u string) error {
 	var href strings.Builder
-	_ = xml.EscapeText(&href, []byte("principal:principals/groups/"+l.Grupo))
+	_ = xml.EscapeText(&href, []byte("principal:principals/groups/"+url.PathEscape(l.Grupo)))
 	cuerpo := `<?xml version="1.0" encoding="utf-8"?>
 <o:share xmlns:d="DAV:" xmlns:o="` + nsOC + `"><o:set><d:href>` + href.String() + `</d:href></o:set></o:share>`
 	res, err := c.peticion(ctx, "POST", u, strings.NewReader(cuerpo), nil)

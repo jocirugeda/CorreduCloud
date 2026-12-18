@@ -34,7 +34,7 @@ ingesta (misma transacción que los datos)          worker
 
    | Evento | Notas que regenera |
    |---|---|
-   | `CLIENTE` | Ficha del cliente y fichas de sus personas relacionadas (un nivel: muestran sus contactos; un fallo en ellas solo deja un aviso) |
+   | `CLIENTE` | Ficha del cliente y fichas de sus personas relacionadas: un nivel, porque muestran sus contactos. Si una falla, el evento se reintenta. Con más de 200 no hay cascada. |
    | `POLIZA` | Nota de la póliza y fichas de todos sus intervinientes |
    | `RECIBO` | Nota del recibo, de su póliza y fichas de los intervinientes |
    | `SINIESTRO` | Nota del siniestro (con sus mensajes y adjuntos), de su póliza y fichas de los intervinientes |
@@ -156,7 +156,7 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
 
 ## Agenda de contactos (CardDAV)
 
-Canal `contactos` ([ADR 0005](adr/0005-agenda-carddav.md)). Es una libreta CardDAV del usuario de Nextcloud (`NEXTCLOUD_CONTACTOS_LIBRETA`, por defecto `correducloud`, que se muestra como «Clientes CorreduCloud»). Lleva una tarjeta vCard 3.0 por persona que interviene en alguna póliza:
+Canal `contactos` ([ADR 0005](adr/0005-agenda-carddav.md)). Se activa al incluirlo en `NEXTCLOUD_CANALES` o al definir `NEXTCLOUD_CONTACTOS_LIBRETA`. Es una libreta CardDAV del usuario de Nextcloud (`NEXTCLOUD_CONTACTOS_LIBRETA`, por defecto `correducloud`, que se muestra como «Clientes CorreduCloud»). Lleva una tarjeta vCard 3.0 por persona que interviene en alguna póliza:
 
 - todos sus teléfonos, emails y domicilios, con `TYPE=pref` en los principales (los que constan cuando es tomadora);
 - un grupo «Tomador <documento> - <nombre>» por cada tomador de sus pólizas;
@@ -170,7 +170,7 @@ Cada pasada:
 3. Lista las tarjetas (solo `UID` y huella `X-CORREDUCLOUD-SHA`).
 4. Sube las que faltan o han cambiado y borra las propias de personas que ya no están.
 
-Solo toca tarjetas con UID `correducloud-…`. Con la agenda vacía no borra nada. Borrar más de la mitad de las tarjetas propias (y más de 20) requiere `-forzar`, que además vuelve a subir todas las tarjetas.
+Solo toca tarjetas con UID `correducloud-…`. Con la agenda vacía no borra nada. Borrar más de la mitad de las tarjetas propias (y al menos 5) requiere `-forzar`, que además vuelve a subir todas las tarjetas.
 
 ```bash
 DB_DSN=… NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… correducloud publish-nextcloud -canal contactos

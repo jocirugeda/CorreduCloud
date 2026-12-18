@@ -16,8 +16,14 @@ import (
 var ErrAgendaVacia = errors.New("la agenda no tiene personas: no se sincroniza para no vaciar la libreta")
 
 // ErrBorradoMasivoContactos detiene una sincronización que borraría más de
-// la mitad de las tarjetas de CorreduCloud (y más de MinBorradoMasivo).
+// la mitad de las tarjetas de CorreduCloud (y al menos
+// MinBorradoMasivoContactos).
 var ErrBorradoMasivoContactos = errors.New("la sincronización borraría más de la mitad de las tarjetas de la libreta: no se sincroniza sin -forzar")
+
+// MinBorradoMasivoContactos es el mínimo de tarjetas a borrar para aplicar
+// ErrBorradoMasivoContactos: más bajo que el de la réplica, porque una
+// libreta pequeña también es valiosa.
+const MinBorradoMasivoContactos = 5
 
 // SincronizadorContactos mantiene la libreta CardDAV de Nextcloud al día con
 // la agenda de contactos (F6): una tarjeta por persona que interviene en
@@ -92,7 +98,7 @@ func (s *SincronizadorContactos) Sincronizar(ctx context.Context) (ResumenContac
 		if len(tarjetas) == 0 && len(sobran) > 0 {
 			return res, ErrAgendaVacia
 		}
-		if n := len(sobran); n > MinBorradoMasivo && 2*n > total {
+		if n := len(sobran); n >= MinBorradoMasivoContactos && 2*n > total {
 			return res, fmt.Errorf("%w (%d de %d)", ErrBorradoMasivoContactos, n, total)
 		}
 	}
@@ -113,7 +119,7 @@ func (s *SincronizadorContactos) Sincronizar(ctx context.Context) (ResumenContac
 			continue
 		}
 		if err := s.Agenda.GuardarTarjeta(ctx, r.Href, t.UID, t.VCard); err != nil {
-			fallo(t.Nombre, err)
+			fallo(t.UID, err)
 			continue
 		}
 		res.Subidas++

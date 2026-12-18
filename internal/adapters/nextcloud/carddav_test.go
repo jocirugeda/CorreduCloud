@@ -54,7 +54,7 @@ func (f *cardFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:response><d:href>%s</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><card:addressbook/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, f.base)
 	case r.Method == "MKCOL" && nombre == "":
 		var m struct {
-			Nombre string `xml:"set>prop>displayname"`
+			Nombre string    `xml:"set>prop>displayname"`
 			Libro  *struct{} `xml:"set>prop>resourcetype>addressbook"`
 		}
 		if xml.Unmarshal(cuerpo, &m) != nil || m.Libro == nil {
