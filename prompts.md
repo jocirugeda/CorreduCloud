@@ -429,6 +429,25 @@ quiero que generes mayor cantidad de ficheros de prueba con polizas que tengan r
 ```
 
 *Resultado:* generador `scripts/gen_eiac_ejemplo.py` (`make ejemplo-eiac`) y juego `testdata/eiac/ejemplo`, validado con el XSD V06. Contiene 67 pólizas de 6 compañías, 24 clientes y 345 recibos (71 de 2024, 130 de 2025 y 144 de 2026), con nueva producción, anulaciones con extorno, un recibo anulado y devueltos en cada ejercicio, más pendientes y un retenido en 2026. El publicador escribe, para cada año con recibos, los seis paneles DGSFP con el año fijo en `Paneles/DGSFP/<año>/`, con la nota índice `DGSFP <año>.md` (`render.PanelesDGSFPAnio`). La versión Markdown puro los convierte en tablas. Vault de ejemplo regenerado: 497 eventos sin fallos y paneles de 2024, 2025 y 2026. Los totales de primas y comisiones por ejercicio y tipo de persona cuadran con la base de datos.
+
+**Prompt 22** (F6: agenda CardDAV en Nextcloud y contactos relacionados, Claude Code):
+
+```
+en las funcionalidad F6 Contactos unificados , quiero que en el caso de la publicacion en Nextcloud , se haga la integracion CardDAV  con Nextcloud , dando de alta y sincronizando los contactos , agrupando en la ficha del cleinte una lista de los contactos relacionados , elegiendo como contacto principal el que sea tomador de las polizas ,  para probar la funcionalidad quiero que se generen datos en que para un mismo NIF/CIF/NIE se generen distintos contactos telefonos , email etc , y contactos relacionados ( asegurados ,, etc )  todos ellos deberan estr realcionados con el cliente
+```
+
+*Resultado:*
+
+- **Ficha del cliente.** Lista todos los contactos, con el principal marcado (el que consta como tomador), y las personas relacionadas: tomadores primero, con su relación, las pólizas compartidas y su teléfono y email. Un evento `CLIENTE` regenera también las fichas relacionadas.
+- **Canal `contactos`** (ADR 0005). Sincroniza por CardDAV una libreta de Nextcloud con una tarjeta vCard por persona:
+  - todos sus teléfonos y emails, con `pref` en los principales;
+  - un grupo por tomador;
+  - `RELATED` con las personas relacionadas y una nota con sus pólizas.
+  
+  Sube solo lo que cambia y borra solo tarjetas propias, con salvaguardas de agenda vacía y borrado masivo. La libreta se puede compartir de solo lectura con un grupo.
+- **Datos de prueba.** El generador añade personas con varios teléfonos, emails y domicilios según la póliza y la compañía, y asegurados, conductores y beneficiarios con sus datos de contacto.
+- **Prueba en vivo.** Contra el Nextcloud local, 44 tarjetas. La segunda pasada no sube nada.
+
 ---
 
 ### 7. Pull Requests

@@ -93,7 +93,14 @@ func (r *pubFalso) FichaCliente(_ context.Context, id uuid.UUID) (ports.FichaCli
 	}
 	f := ports.FichaClienteVault{Cliente: *c}
 	if rol, ok := r.roles[id]; ok {
-		f.Polizas = []ports.PolizaClienteVault{{Poliza: r.polizaActual(), Roles: []string{rol}}}
+		pol := r.polizaActual()
+		f.Polizas = []ports.PolizaClienteVault{{Poliza: pol, Roles: []string{rol}}}
+		for otro, rolOtro := range r.roles {
+			if otro != id {
+				f.Relacionados = append(f.Relacionados, ports.RelacionadoVault{Cliente: *r.clientes[otro],
+					Vinculos: []ports.VinculoVault{{Poliza: pol, Roles: []string{rolOtro}}}})
+			}
+		}
 	}
 	return f, nil
 }
@@ -282,6 +289,33 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 	}
 	if b, err := os.ReadFile(editado); err != nil || string(b) != "editado" {
 		t.Errorf("el panel editado se conserva: %q, %v", b, err)
+	}
+}
+
+func TestPublicadorClienteRegeneraRelacionados(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+
+	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
+	if res, err := pub.Vaciar(ctx); err != nil || res.Publicados != 1 {
+		t.Fatalf("Vaciar: %+v, %v", res, err)
+	}
+	pedro := "Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md"
+	if !existe(t, dir, pedro) {
+		t.Fatalf("falta la ficha de la persona relacionada %s", pedro)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, carpetaMaria, "12345678Z - García López, María.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "[[87654321X - Ruiz, Pedro]]") {
+		t.Errorf("la ficha de María no enlaza a Pedro:\n%s", b)
+	}
+	// Cada ficha una sola vez, aunque ambas se relacionen entre sí.
+	if len(repo.guardadas) != 2 {
+		t.Errorf("notas guardadas: %d", len(repo.guardadas))
 	}
 }
 

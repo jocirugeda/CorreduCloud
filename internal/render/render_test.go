@@ -140,6 +140,17 @@ func TestNotas(t *testing.T) {
 		Polizas:            []ports.PolizaClienteVault{{Poliza: poliza, Roles: []string{"ASEGURADO", "TOMADOR"}}},
 		RecibosPendientes:  []ports.ReciboVault{recibo},
 		SiniestrosAbiertos: []ports.SiniestroVault{siniestro},
+		Contactos: []ports.ContactoVault{
+			{Tipo: "MOVIL", Valor: "+34600000001", Principal: true},
+			{Tipo: "MOVIL", Valor: "+34611111111"},
+			{Tipo: "TEL", Valor: "+34910000001"},
+			{Tipo: "EMAIL", Valor: "maria.garcia@example.com", Principal: true},
+			{Tipo: "EMAIL", Valor: "maria@trabajo.example.com"},
+			{Tipo: "DIRECCION", Valor: "Calle Mayor 1 | 2º B, 28001 Madrid", Principal: true},
+		},
+		Relacionados: []ports.RelacionadoVault{
+			{Cliente: pedro, Vinculos: []ports.VinculoVault{{Poliza: poliza, Roles: []string{"CONDUCTOR"}}}},
+		},
 	})
 	comparar(t, "cliente.md", nota, err)
 	if nota.Nombre != "12345678Z - García López, María" {

@@ -50,12 +50,16 @@ NEXTCLOUD_DIR=eiac
 # Versión Markdown puro: se genera en MARKDOWN_DIR (fuera de VAULT_DIR) y se replica en NEXTCLOUD_MD_DIR
 MARKDOWN_DIR=./data/markdown
 NEXTCLOUD_MD_DIR=markEiac
-# NEXTCLOUD_CANALES=markdown   # solo uno de los canales (obsidian, markdown)
+# Agenda de contactos por CardDAV (necesita DB_DSN y la app Contactos de Nextcloud)
+NEXTCLOUD_CONTACTOS_LIBRETA=correducloud
+# NEXTCLOUD_CONTACTOS_GRUPO=correduria   # comparte la libreta de solo lectura con este grupo
+# NEXTCLOUD_CANALES=markdown   # solo algunos canales (obsidian, markdown, contactos)
 ```
 
 ```bash
 correducloud publish-nextcloud              # una réplica de cada canal y termina
 correducloud publish-nextcloud -canal markdown  # solo la versión Markdown
+correducloud publish-nextcloud -canal contactos # solo la agenda CardDAV (ADR 0005)
 correducloud export-markdown                # solo genera MARKDOWN_DIR, sin Nextcloud
 correducloud publish-nextcloud -vigilar     # cada 5 min (-intervalo)
 correducloud publish-nextcloud -forzar      # aunque borre más de la mitad del destino

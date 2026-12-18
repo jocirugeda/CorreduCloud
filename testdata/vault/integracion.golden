@@ -100,6 +100,12 @@ fecha_nacimiento: 1975-12-01
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[87654321X - Ruiz, Pedro]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
 actualizado: <hora>
@@ -117,6 +123,20 @@ tags:
 |---|---|
 | Documento | NIF 00000000T |
 | Nombre | Pérez Sanz, Lucía |
+
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal) | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[87654321X - Ruiz, Pedro]] | Beneficiario | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
 
 ## Pólizas
 
@@ -144,6 +164,15 @@ fecha_nacimiento: 1980-04-15
 email: "maria.garcia@example.com"
 telefono: "+34600000001"
 direccion: "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+telefonos:
+  - "+34600000001"
+  - "+34910000001"
+emails:
+  - "maria.garcia@example.com"
+relacionados:
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[87654321X - Ruiz, Pedro]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
@@ -167,6 +196,27 @@ tags:
 | Email | maria.garcia@example.com |
 | Teléfono | +34600000001 |
 | Dirección | Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP |
+
+## Contactos
+
+Todos los datos de contacto que constan para el documento 12345678Z en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Móvil | +34600000001 | Sí |
+| Teléfono | +34910000001 | Sí |
+| Email | maria.garcia@example.com | Sí |
+| Dirección | Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP | Sí |
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[87654321X - Ruiz, Pedro]] | Conductor, Beneficiario | [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]], [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
 
 ## Pólizas
 
@@ -1902,6 +1952,12 @@ fecha_nacimiento: 1990-05-20
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
@@ -1922,6 +1978,20 @@ tags:
 |---|---|
 | Documento | NIF 87654321X |
 | Nombre | Ruiz, Pedro |
+
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal), Asegurado, Conductor | [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]], [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
 
 ## Pólizas
 
@@ -1950,6 +2020,12 @@ fecha_nacimiento:
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[87654321X - Ruiz, Pedro]]"
 polizas:
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
 actualizado: <hora>
@@ -1967,6 +2043,20 @@ tags:
 |---|---|
 | Documento | PAS AB123456 |
 | Nombre | Müller, Anna |
+
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal) | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[87654321X - Ruiz, Pedro]] | Beneficiario | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
 
 ## Pólizas
 
@@ -1994,6 +2084,9 @@ fecha_nacimiento:
 email:
 telefono:
 direccion: "Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP"
+telefonos:
+emails:
+relacionados:
 polizas:
   - "[[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]]"
 actualizado: <hora>
@@ -2012,6 +2105,18 @@ tags:
 | Documento | CIF B12345674 |
 | Nombre | Transportes Ejemplo, S.L. |
 | Dirección | Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP |
+
+## Contactos
+
+Todos los datos de contacto que constan para el documento B12345674 en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Dirección | Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP | Sí |
+
+### Personas relacionadas
+
+Ninguna.
 
 ## Pólizas
 
@@ -2712,6 +2817,10 @@ fecha_nacimiento:
 email: "john.smith@example.com"
 telefono:
 direccion: "Calle del Mar Número 7, 46001 Valencia (46) ESP"
+telefonos:
+emails:
+  - "john.smith@example.com"
+relacionados:
 polizas:
   - "[[ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)]]"
 actualizado: <hora>
@@ -2731,6 +2840,19 @@ tags:
 | Nombre | Smith, John |
 | Email | john.smith@example.com |
 | Dirección | Calle del Mar Número 7, 46001 Valencia (46) ESP |
+
+## Contactos
+
+Todos los datos de contacto que constan para el documento X1234567L en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Email | john.smith@example.com | Sí |
+| Dirección | Calle del Mar Número 7, 46001 Valencia (46) ESP | Sí |
+
+### Personas relacionadas
+
+Ninguna.
 
 ## Pólizas
 

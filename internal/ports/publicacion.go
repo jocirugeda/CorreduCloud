@@ -183,6 +183,45 @@ type FichaClienteVault struct {
 	Polizas            []PolizaClienteVault
 	RecibosPendientes  []ReciboVault    // de las pólizas de las que es tomador
 	SiniestrosAbiertos []SiniestroVault // ídem
+	// Contactos son todos los datos de contacto del documento (de todas las
+	// pólizas y ficheros en que aparece), por tipo y con el principal primero.
+	Contactos []ContactoVault
+	// Relacionados son las personas que comparten alguna póliza con el
+	// cliente (F6): primero las que son tomadoras (el contacto principal del
+	// grupo), luego por nombre.
+	Relacionados []RelacionadoVault
+}
+
+// ContactoVault es un dato de contacto de un cliente.
+type ContactoVault struct {
+	Tipo      string // EMAIL, TEL, MOVIL o DIRECCION
+	Valor     string
+	Principal bool // el que consta cuando el cliente es tomador
+}
+
+// RelacionadoVault es una persona que comparte pólizas con un cliente.
+type RelacionadoVault struct {
+	Cliente  ClienteVault // con sus contactos principales
+	Vinculos []VinculoVault
+}
+
+// EsTomador indica si el relacionado es tomador de alguna póliza compartida:
+// es el contacto principal del grupo.
+func (r RelacionadoVault) EsTomador() bool {
+	for _, v := range r.Vinculos {
+		for _, rol := range v.Roles {
+			if rol == string(domain.RolTomador) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// VinculoVault es una póliza compartida y los roles del relacionado en ella.
+type VinculoVault struct {
+	Poliza PolizaVault
+	Roles  []string
 }
 
 // InformeVault es el informe de ingesta de un fichero EIAC.

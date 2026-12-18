@@ -109,11 +109,87 @@ EMPLEADOS = [
 ALTAS_COLECTIVA = [date(2024, 4, 1)] * 5 + [date(2025, 4, 1), date(2026, 4, 1), date(2026, 4, 1)]
 
 
-def persona(clave, contacto=True):
+# Contactos unificados (F6) ---------------------------------------------
+# Personas que no son tomadoras de ninguna póliza: cónyuges, hijos y
+# conductores que aparecen como asegurados, conductores o beneficiarios.
+# (doc, nombre, ap1, ap2, sexo, teléfonos [(número, clase)], emails, (vía, cp, población, provincia))
+OTROS = {
+    "conyuge_garcia": (nif(23890123), "Javier", "Sanz", "Ortega", "HO", [("+34611222001", "MV")],
+                       ["javier.sanz@example.com"], ("Alcalá", "28009", "Madrid", "28")),
+    "hijo_garcia": (nif(24901234), "Daniel", "Sanz", "García", "HO", [("+34611222002", "MV")],
+                    ["daniel.sanz@example.com"], ("Alcalá", "28009", "Madrid", "28")),
+    "conyuge_romero": (nif(25012346), "Dolores", "Muñoz", "Vega", "MU", [("+34611222003", "MV"), ("+34954000123", "CS")],
+                       ["dolores.munoz@example.com"], ("Sierpes", "41004", "Sevilla", "41")),
+    "hijo_romero": (nif(26123457), "Álvaro", "Romero", "Muñoz", "HO", [("+34611222004", "MV")],
+                    ["alvaro.romero@example.com"], ("Betis", "41010", "Sevilla", "41")),
+    "hija_ferrer": (nif(27234568), "Martina", "Ferrer", "Soler", "MU", [("+34611222005", "MV")],
+                    ["martina.ferrer@example.com"], ("Diagonal", "08019", "Barcelona", "08")),
+    "conyuge_vidal": (nif(28345679), "Margalida", "Pons", "Riera", "MU", [("+34611222006", "MV")],
+                      ["margalida.pons@example.com"], ("Jaume III", "07012", "Palma", "07")),
+    "chofer_levante": (nif(29456780), "Vicente", "Soler", "Peris", "HO", [("+34611222007", "MV"), ("+34963000102", "TR")],
+                       ["vicente.soler@transleva.example.com"], ("Puerto", "46024", "Valencia", "46")),
+}
+
+# Datos de contacto con que aparece una persona en una póliza concreta,
+# distintos de los de CLIENTES / OTROS: el mismo NIF acumula así varios
+# teléfonos, emails y domicilios (todos en la ficha y en su tarjeta; los
+# principales son los de las pólizas en que es tomadora).
+# ref = (clave, teléfonos | None, emails | None); None: los de siempre.
+RELACIONADOS = {
+    # Laura García: conductores en su coche (su hijo y Carmen López, otra
+    # tomadora, con su móvil del trabajo).
+    "MAP-AU-1001": {"conductores": [(("hijo_garcia", None, None), "OC", date(2022, 6, 1)),
+                                    (("lopez", [("+34622333003", "MV")], ["carmen.lopez@trabajo.example.com"]), "OC", date(2005, 3, 1))]},
+    # Laura García en otra compañía con otro teléfono y otro email; su
+    # cónyuge y su hijo (con otro email) son beneficiarios.
+    "MVI-VI-2002": {"tomador": ([("+34910111001", "TR")], ["laura.garcia@trabajo.example.com"]),
+                    "beneficiarios": [("conyuge_garcia", None, None), ("hijo_garcia", None, ["dani.sanz@example.com"])]},
+    "MVI-VI-2001": {"beneficiarios": [("conyuge_romero", None, None), ("hijo_romero", None, None)]},
+    # Furgoneta de Transportes Levante: su chófer y Laura García como
+    # conductora ocasional, con el teléfono y el email de la empresa.
+    "GEN-AU-5002": {"conductores": [(("chofer_levante", None, None), "HA", date(2010, 9, 1)),
+                                    (("garcia", [("+34963000101", "TR")], ["laura.garcia@transleva.example.com"]), "OC", date(2008, 2, 1))]},
+    # Jordi Ferrer: su hija asegurada en su salud y conductora de su coche,
+    # con otro móvil; él, con otro email en Mutua.
+    "AXA-SA-4002": {"asegurado": ("hija_ferrer", None, None)},
+    "MUT-AU-6001": {"tomador": (None, ["jordi@ferrerpuig.example.com"]),
+                    "conductores": [(("hija_ferrer", [("+34622333005", "MV")], None), "OC", date(2023, 7, 1))]},
+    "MAP-MR-1009": {"asegurado": ("conyuge_vidal", None, None)},
+}
+
+
+def domicilio(via, cp, pob, prov):
+    return (f"<Domicilio><NombreVia>{escape(via)}</NombreVia><CodigoPostal>{cp}</CodigoPostal><Poblacion>{escape(pob)}</Poblacion>"
+            f"<Provincia>{prov}</Provincia><ClaseVia>Calle</ClaseVia><OtrosDatosVia>Número 10</OtrosDatosVia><Pais>ESP</Pais></Domicilio>")
+
+
+def datos_contacto(tels, emails):
+    t = "".join(f"<Telefono><Número>{n}</Número><Clase>{c}</Clase></Telefono>" for n, c in tels)
+    e = "".join(f"<Email><Direccion>{m}</Direccion></Email>" for m in emails)
+    return (f"<DatosContacto>{f'<Telefonos>{t}</Telefonos>' if t else ''}"
+            f"{f'<Emails>{e}</Emails>' if e else ''}</DatosContacto>")
+
+
+def pf_ref(ref):
+    """Persona física (contenido de tipo_personafisica) de una referencia de RELACIONADOS."""
+    clave, tels, emails = ref
+    if clave in OTROS:
+        doc, n, a1, a2, sx, t0, e0, dom = OTROS[clave]
+    else:
+        t, doc, n, a1, a2, sx, via, cp, pob, prov, tel, mail = CLIENTES[clave]
+        t0, e0, dom = [(tel, "MV")], [mail], (via, cp, pob, prov)
+    return (f"{pf_simple(doc, n, a1, a2, sx)}{domicilio(*dom)}"
+            f"{datos_contacto(tels if tels is not None else t0, emails if emails is not None else e0)}")
+
+
+def persona(clave, contacto=True, alt=None):
     t, doc, n, a1, a2, sx, via, cp, pob, prov, tel, mail = CLIENTES[clave]
-    dom = f"<Domicilio><NombreVia>{escape(via)}</NombreVia><CodigoPostal>{cp}</CodigoPostal><Poblacion>{escape(pob)}</Poblacion><Provincia>{prov}</Provincia><ClaseVia>Calle</ClaseVia><OtrosDatosVia>Número 10</OtrosDatosVia><Pais>ESP</Pais></Domicilio>"
-    cont = (f"<DatosContacto><Telefonos><Telefono><Número>{tel}</Número><Clase>{'MV' if t == 'F' else 'CS'}</Clase></Telefono></Telefonos>"
-            f"<Emails><Email><Direccion>{mail}</Direccion></Email></Emails></DatosContacto>") if contacto else ""
+    dom = domicilio(via, cp, pob, prov)
+    tels, emails = [(tel, "MV" if t == "F" else "CS")], [mail]
+    if alt:
+        tels = alt[0] if alt[0] is not None else tels
+        emails = alt[1] if alt[1] is not None else emails
+    cont = datos_contacto(tels, emails) if contacto else ""
     if t == "F":
         return (f"<PersonaFisica><TipoIdentificacion>NI</TipoIdentificacion><IdPersona>{doc}</IdPersona><Nombre>{n}</Nombre>"
                 f"<Apellido1>{a1}</Apellido1><Apellido2>{a2}</Apellido2><Sexo>{sx}</Sexo>{dom}{cont}</PersonaFisica>")
@@ -242,11 +318,14 @@ def periodo_actual(ini, frac, hasta):
     return efecto, add_months(efecto, 12)
 
 
-def riesgo(ramo, desc, tomador, extra, ini, prima):
+def riesgo(ramo, desc, tomador, extra, ini, prima, rel):
     t = CLIENTES[tomador]
     if ramo in ("2101", "231"):
+        conds = "".join(f"<Conductor><DatosConductor>{pf_ref(ref)}</DatosConductor><ClaseConductor>{clase}</ClaseConductor>"
+                        f"<FechaPermiso>{f(permiso)}</FechaPermiso></Conductor>"
+                        for ref, clase, permiso in rel.get("conductores", []))
         det = (f"<RiesgoAutos><Vehiculo><Matricula>{desc.split()[-1].replace('-', '')}</Matricula><ClaseVehiculo>AU</ClaseVehiculo>"
-               f"<Marca>Marca</Marca><Modelo>Modelo</Modelo></Vehiculo></RiesgoAutos>")
+               f"<Marca>Marca</Marca><Modelo>Modelo</Modelo></Vehiculo>{f'<Conductores>{conds}</Conductores>' if conds else ''}</RiesgoAutos>")
     elif ramo == "281":
         _, _, _, _, _, _, via, cp, pob, prov, _, _ = t
         det = (f"<RiesgoHogar><SituacionRiesgo><NombreVia>{escape(via)}</NombreVia><CodigoPostal>{cp}</CodigoPostal><Poblacion>{escape(pob)}</Poblacion>"
@@ -265,7 +344,13 @@ def riesgo(ramo, desc, tomador, extra, ini, prima):
     return (f"<DatosRiesgos><Riesgo><DescripcionRiesgo>{escape(desc)}</DescripcionRiesgo><FechaInicio>{f(ini)}</FechaInicio>{det}"
             f"<DatosCoberturas><Cobertura><IdCobertura>COB01</IdCobertura><DescripcionCobertura>Cobertura básica</DescripcionCobertura>"
             f"<ModalidadValoracion>PR</ModalidadValoracion><DatosImportes><PrimaTotal>{prima:.2f}</PrimaTotal></DatosImportes></Cobertura></DatosCoberturas>"
-            f"</Riesgo></DatosRiesgos>")
+            f"{beneficiarios(rel)}</Riesgo></DatosRiesgos>")
+
+
+def beneficiarios(rel):
+    bs = "".join(f"<Beneficiario><Persona><PersonaFisica>{pf_ref(ref)}</PersonaFisica></Persona><Orden>{i}</Orden></Beneficiario>"
+                 for i, ref in enumerate(rel.get("beneficiarios", []), 1))
+    return f"<Beneficiarios>{bs}</Beneficiarios>" if bs else ""
 
 
 def poliza_xml(p):
@@ -278,7 +363,10 @@ def poliza_xml(p):
         sit, clase, fsit = "AN", "AN", anulada
     else:
         sit, clase, fsit = "EV", "NP" if nueva else "CA", efecto
+    rel = RELACIONADOS.get(num, {}) if "cert" not in extra else {}
     asegurado = ""
+    if "asegurado" in rel:
+        asegurado = f"<Asegurado><PersonaFisica>{pf_ref(rel['asegurado'])}</PersonaFisica></Asegurado>"
     if ramo == "211":
         doc, n, a1, a2, sx = extra["empleado"]
         asegurado = f"<Asegurado><PersonaFisica>{pf_simple(doc, n, a1, a2, sx)}</PersonaFisica></Asegurado>"
@@ -287,12 +375,12 @@ def poliza_xml(p):
             f"<Fechas><FechaSituacion>{f(fsit)}</FechaSituacion><FechaEfectoInicial>{f(ini)}</FechaEfectoInicial>"
             f"<FechaEfectoActual>{f(efecto)}</FechaEfectoActual><FechaVencimiento>{f(venc)}</FechaVencimiento>"
             f"<FechaEmision>{f(ini)}</FechaEmision></Fechas><DuracionPoliza>RE</DuracionPoliza>"
-            f"{riesgo(ramo, desc, tom, extra, ini, prima)}"
+            f"{riesgo(ramo, desc, tom, extra, ini, prima, rel)}"
             f"<DatosImportes><Importes><PrimaTotal>{prima:.2f}</PrimaTotal><PrimaNeta>{neta:.2f}</PrimaNeta></Importes></DatosImportes>"
             f"<FraccionPago>{frac}</FraccionPago>"
             f"<GestionCobro><ClaseGestion>CO</ClaseGestion><DatosFormaPago><ClaseFormaPago>CC</ClaseFormaPago>"
             f"<DatosCuentaCorriente><IBAN>ES0000000000000000000000</IBAN></DatosCuentaCorriente></DatosFormaPago></GestionCobro>"
-            f"<Tomador>{persona(tom)}</Tomador>{asegurado}</Poliza>")
+            f"<Tomador>{persona(tom, alt=rel.get('tomador'))}</Tomador>{asegurado}</Poliza>")
 
 
 COMISION = {"2101": 0.10, "281": 0.18, "111": 0.12, "211": 0.15, "221": 0.08, "2131": 0.15, "2191": 0.20}
@@ -370,6 +458,8 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("uso: gen_eiac_ejemplo.py <directorio_salida>")
     out = Path(sys.argv[1])
+    numeros = {p[1] for p in POLIZAS}
+    assert set(RELACIONADOS) <= numeros, set(RELACIONADOS) - numeros
     out.mkdir(parents=True, exist_ok=True)
     total_p = total_r = 0
     for cia in sorted({p[0] for p in POLIZAS}):

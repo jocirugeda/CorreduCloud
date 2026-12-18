@@ -28,7 +28,11 @@ type Config struct {
 	// genera ni se replica.
 	MarkdownDir      string // MARKDOWN_DIR: directorio local donde se genera
 	NextcloudMDDir   string // NEXTCLOUD_MD_DIR: carpeta de Nextcloud (por defecto markEiac)
-	NextcloudCanales string // NEXTCLOUD_CANALES: "obsidian", "markdown" o ambos separados por comas
+	NextcloudCanales string // NEXTCLOUD_CANALES: "obsidian", "markdown", "contactos" separados por comas
+
+	// Agenda de contactos por CardDAV (F6, ADR 0005).
+	NextcloudContactosLibreta string // NEXTCLOUD_CONTACTOS_LIBRETA: URI de la libreta (por defecto correducloud)
+	NextcloudContactosGrupo   string // NEXTCLOUD_CONTACTOS_GRUPO: grupo con el que se comparte (opcional)
 }
 
 // ReplicaNextcloud indica si está configurada la réplica del vault en Nextcloud.
@@ -36,19 +40,24 @@ func (c Config) ReplicaNextcloud() bool { return c.NextcloudURL != "" }
 
 // Canales de publicación en Nextcloud.
 const (
-	CanalObsidian = "obsidian" // el vault tal cual, en NEXTCLOUD_DIR
-	CanalMarkdown = "markdown" // la versión Markdown puro, en NEXTCLOUD_MD_DIR
+	CanalObsidian  = "obsidian"  // el vault tal cual, en NEXTCLOUD_DIR
+	CanalMarkdown  = "markdown"  // la versión Markdown puro, en NEXTCLOUD_MD_DIR
+	CanalContactos = "contactos" // la agenda de contactos, por CardDAV en NEXTCLOUD_CONTACTOS_LIBRETA
 )
 
 // CanalesNextcloud devuelve los canales que se replican: los de
-// NEXTCLOUD_CANALES o, si no se indica, obsidian y, con MARKDOWN_DIR,
-// también markdown.
+// NEXTCLOUD_CANALES o, si no se indica, obsidian, markdown si hay
+// MARKDOWN_DIR y contactos si hay DB_DSN.
 func (c Config) CanalesNextcloud() ([]string, error) {
 	if strings.TrimSpace(c.NextcloudCanales) == "" {
+		out := []string{CanalObsidian}
 		if c.MarkdownDir != "" {
-			return []string{CanalObsidian, CanalMarkdown}, nil
+			out = append(out, CanalMarkdown)
 		}
-		return []string{CanalObsidian}, nil
+		if c.DBDSN != "" {
+			out = append(out, CanalContactos)
+		}
+		return out, nil
 	}
 	var out []string
 	vistos := map[string]bool{}
@@ -57,8 +66,8 @@ func (c Config) CanalesNextcloud() ([]string, error) {
 		switch {
 		case v == "":
 			continue
-		case v != CanalObsidian && v != CanalMarkdown:
-			return nil, fmt.Errorf("NEXTCLOUD_CANALES: canal desconocido %q (obsidian, markdown)", v)
+		case !CanalValido(v):
+			return nil, fmt.Errorf("NEXTCLOUD_CANALES: canal desconocido %q (obsidian, markdown, contactos)", v)
 		case vistos[v]:
 			continue
 		}
@@ -69,6 +78,11 @@ func (c Config) CanalesNextcloud() ([]string, error) {
 		return nil, errors.New("NEXTCLOUD_CANALES: ningún canal")
 	}
 	return out, nil
+}
+
+// CanalValido indica si v es un canal de publicación en Nextcloud.
+func CanalValido(v string) bool {
+	return v == CanalObsidian || v == CanalMarkdown || v == CanalContactos
 }
 
 // ErrConfig indica una variable de entorno obligatoria ausente o inválida.
@@ -90,6 +104,9 @@ func LoadConfig() (Config, error) {
 		MarkdownDir:       os.Getenv("MARKDOWN_DIR"),
 		NextcloudMDDir:    valorOr("NEXTCLOUD_MD_DIR", "markEiac"),
 		NextcloudCanales:  os.Getenv("NEXTCLOUD_CANALES"),
+
+		NextcloudContactosLibreta: valorOr("NEXTCLOUD_CONTACTOS_LIBRETA", "correducloud"),
+		NextcloudContactosGrupo:   strings.TrimSpace(os.Getenv("NEXTCLOUD_CONTACTOS_GRUPO")),
 	}
 	mb, err := strconv.ParseInt(valorOr("EIAC_MAX_MB", "100"), 10, 64)
 	if err != nil || mb <= 0 {
