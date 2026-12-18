@@ -34,6 +34,8 @@ var plantillas = template.Must(template.New("").Funcs(template.FuncMap{
 	"nombrePersona":   NombrePersona,
 	"nombreCliente":   NombreCliente,
 	"nombrePoliza":    NombrePoliza,
+	"nombreCompania":  NombreCompania,
+	"companiaPoliza":  NombreCompaniaPoliza,
 	"nombreRecibo":    NombreRecibo,
 	"nombreSiniestro": NombreSiniestro,
 	"tipoPersona":     TipoPersona,

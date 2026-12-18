@@ -619,7 +619,8 @@ func (p *panel) tituloColumna(prop string) string {
 // titulosPropiedad: los nombres de las propiedades de las notas de
 // CorreduCloud, que van sin tildes, como títulos de columna.
 var titulosPropiedad = map[string]string{
-	"compania": "Compañía", "compania_dgs": "Compañía (DGS)", "comision": "Comisión",
+	"compania": "Compañía", "compania_nota": "Compañía", "compania_dgs": "Compañía (DGS)",
+	"num_polizas": "Pólizas", "polizas_vigentes": "Pólizas vigentes", "prima_vigente": "Prima vigente", "comision": "Comisión",
 	"poliza": "Póliza", "numero_poliza": "Número de póliza", "numero_recibo": "Número de recibo",
 	"fecha_efecto": "Fecha de efecto", "fecha_efecto_inicial": "Fecha de efecto inicial",
 	"fecha_vencimiento": "Fecha de vencimiento", "fecha_ocurrencia": "Fecha de ocurrencia",

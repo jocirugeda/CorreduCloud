@@ -28,6 +28,8 @@ $VAULT_DIR/
 │       └── 2025/                                ← un juego por ejercicio con recibos (§ 4.1)
 │           ├── DGSFP 2025.md                    ← índice del ejercicio
 │           └── Volumen por entidad 2025.base …  ← los seis paneles, con el año fijo
+├── Compañías/
+│   └── MAPFRE ESPAÑA (C0058).md                 ← desglose por ramos de sus pólizas
 ├── Clientes/
 │   └── 12345678Z - GARCÍA LÓPEZ, MARÍA/
 │       ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md   ← ficha 360º (nota de carpeta)
@@ -103,7 +105,8 @@ Tomador: [[12345678Z - GARCÍA LÓPEZ, MARÍA]]
 | Tipo | Propiedades propias |
 |---|---|
 | `cliente` | `documento`, `tipo_documento`, `tipo_persona` (`fisica` / `juridica`), `nombre`, `fecha_nacimiento`, `email`, `telefono`, `direccion` (principales), `telefonos` y `emails` (todos), `relacionados` (enlaces a las personas con las que comparte pólizas, tomadores primero), `polizas` (lista de enlaces). En el cuerpo: «Contactos» (todos los teléfonos, emails y domicilios del documento, con el principal marcado: el que consta cuando es tomador) y «Personas relacionadas» (relación, pólizas compartidas, teléfono y email; el tomador es el contacto principal), pólizas con su rol, recibos pendientes y siniestros abiertos de las que es tomador. En Nextcloud, las mismas personas forman la agenda CardDAV ([ADR 0005](adr/0005-agenda-carddav.md)) |
-| `poliza` | las del ejemplo, más `compania_dgs`, `producto`, `grupo_ramo` (`Vida` / `No Vida`, por el primer dígito de la clave de ramo), `tipo_persona` (la del tomador) y `colectiva` (casilla: tiene certificado). `fecha_efecto` es el periodo en curso y `fecha_efecto_inicial`, el primer efecto; `nueva_produccion` (casilla) indica si sigue en su primer año, y entonces lleva además la etiqueta `estado/nueva_produccion`. En el cuerpo: intervinientes, recibos y siniestros |
+| `compania` | `compania`, `compania_dgs`, `num_polizas`, `polizas_vigentes`, `prima_vigente` (suma de la prima total de las vigentes), `ramos` (lista). Nota `Compañías/<Nombre> (<DGS>).md`, una por compañía con pólizas. En el cuerpo: resumen por ramo (pólizas, vigentes, prima vigente y total) y una sección por ramo con sus pólizas (enlace), tomador (enlace), estado, efecto, vencimiento y prima. Se regenera con cada evento de una de sus pólizas |
+| `poliza` | las del ejemplo, más `compania_nota` (enlace a la nota de la compañía; también en recibos y siniestros, y el nombre de la compañía enlaza a ella en el cuerpo de las pólizas y en la tabla de pólizas de la ficha), `compania_dgs`, `producto`, `grupo_ramo` (`Vida` / `No Vida`, por el primer dígito de la clave de ramo), `tipo_persona` (la del tomador) y `colectiva` (casilla: tiene certificado). `fecha_efecto` es el periodo en curso y `fecha_efecto_inicial`, el primer efecto; `nueva_produccion` (casilla) indica si sigue en su primer año, y entonces lleva además la etiqueta `estado/nueva_produccion`. En el cuerpo: intervinientes, recibos y siniestros |
 | `recibo` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `ramo`, `grupo_ramo`, `tipo_persona` (la del tomador), `ccaa` (comunidad autónoma del domicilio del tomador, con su código INE: `13 Comunidad de Madrid`, o `Extranjero`), `nueva_produccion` (el efecto del recibo es anterior a la primera renovación de la póliza; a diferencia de la de la póliza, no cambia al renovarse), `numero_recibo`, `tipo_recibo` (clase EIAC; `tipo` es el tipo de nota), `estado`, `fecha_efecto`, `fecha_vencimiento`, `prima_neta`, `impuestos`, `prima_total`, `comision`, `liquidado_cia`, `fecha_liquidacion`, `retenido_cia` |
 | `siniestro` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `numero_siniestro`, `estado`, `fecha_ocurrencia`, `fecha_apertura`, `fecha_cierre`, `importe_reserva`, `importe_pagado`. En el cuerpo, los mensajes de tramitación (`nota_siniestro`) por fecha, cada uno en un *callout* con sus adjuntos incrustados (`![[2026-11-18 C0058 M-0001 parte_amistoso.pdf]]`) |
 | `informe_ingesta` | `fichero`, `sha256`, `version_eiac`, `tipo_mensaje`, `compania_dgs`, `estado`, `registros_total`, `registros_ok`, `recibido`, `procesado`. En el cuerpo, las incidencias |
@@ -171,6 +174,7 @@ views:
 | Nueva producción | pólizas con `nueva_produccion` (primer año, hasta la primera renovación), por efecto inicial descendente | — |
 | Recibos pendientes | recibos `PENDIENTE` o `DEVUELTO` | calendario "Recibos pendientes" (CalDAV) |
 | Siniestros abiertos | siniestros `ABIERTO` o `EN_TRAMITE` | widget "Siniestros abiertos" |
+| Compañías | notas `tipo: compania` (las compañías con pólizas), con número de pólizas, vigentes, prima vigente y ramos | — |
 | Clientes | notas `tipo: cliente`, con email y teléfono | libreta "Clientes" (en Nextcloud, la libreta CardDAV del canal `contactos`, ADR 0005) |
 | Informes de ingesta | notas `tipo: informe_ingesta`, las más recientes primero | — |
 

@@ -35,10 +35,11 @@ ingesta (misma transacción que los datos)          worker
    | Evento | Notas que regenera |
    |---|---|
    | `CLIENTE` | Ficha del cliente y fichas de sus personas relacionadas: un nivel, porque muestran sus contactos. Si una falla, el evento se reintenta. Con más de 200 no hay cascada. |
-   | `POLIZA` | Nota de la póliza y fichas de todos sus intervinientes |
+   | `POLIZA` | Nota de la póliza, nota de su compañía (`Compañías/`, desglose por ramos) y fichas de todos sus intervinientes |
    | `RECIBO` | Nota del recibo, de su póliza y fichas de los intervinientes |
    | `SINIESTRO` | Nota del siniestro (con sus mensajes y adjuntos), de su póliza y fichas de los intervinientes |
    | `FICHERO` | Informe de ingesta en `_EIAC/Informes/` |
+   | `COMPANIA` | Nota de la compañía (republicación); sin pólizas, se retira |
    | `DELETE`, o un agregado que ya no existe | Retira su nota (si un usuario la editó, la conserva como copia) |
 
    En una misma pasada cada nota se genera una sola vez: los datos se leen después de reservar los eventos.

@@ -128,3 +128,14 @@ INSERT INTO outbox (agregado, agregado_id, evento)
 SELECT 'RECIBO', r.id, 'UPSERT' FROM recibo r WHERE r.poliza_id = $1
 UNION ALL
 SELECT 'SINIESTRO', s.id, 'UPSERT' FROM siniestro s WHERE s.poliza_id = $1;
+
+-- name: GetCompaniaVault :one
+SELECT * FROM compania WHERE id = $1;
+
+-- name: ListPolizasCompania :many
+-- Pólizas de una compañía, para su nota de desglose por ramos.
+SELECT p.id
+FROM poliza p
+JOIN ramo r ON r.id = p.ramo_id
+WHERE p.compania_id = $1
+ORDER BY r.codigo, p.numero_poliza, p.certificado NULLS FIRST;

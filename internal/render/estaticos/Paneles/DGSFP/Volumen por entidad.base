@@ -19,7 +19,7 @@ views:
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_efecto
       - note.prima_total
@@ -38,7 +38,7 @@ views:
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_efecto
       - note.prima_total
@@ -58,7 +58,7 @@ views:
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_efecto
       - note.prima_total
@@ -78,7 +78,7 @@ views:
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_efecto
       - note.prima_total

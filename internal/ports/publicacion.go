@@ -18,6 +18,7 @@ const (
 	AgregadoRecibo    = "RECIBO"
 	AgregadoSiniestro = "SINIESTRO"
 	AgregadoFichero   = "FICHERO" // informe de ingesta de un fichero EIAC
+	AgregadoCompania  = "COMPANIA" // nota de compañía: desglose de su cartera por ramos
 
 	EventoUpsert = "UPSERT"
 	EventoDelete = "DELETE"
@@ -68,6 +69,7 @@ type IntervinienteVault struct {
 // PolizaVault son los datos de una póliza que se publican, con su tomador.
 type PolizaVault struct {
 	ID               uuid.UUID
+	CompaniaID       uuid.UUID
 	CompaniaDGS      string
 	CompaniaNombre   string
 	CompaniaEtiqueta string // compania/MAPFRE
@@ -93,6 +95,21 @@ type PolizaVault struct {
 	Actualizado            time.Time
 	Tomador                ClienteVault
 	Intervinientes         []IntervinienteVault // todos, tomador incluido
+}
+
+// CompaniaVault es una compañía con nota propia en el vault.
+type CompaniaVault struct {
+	ID       uuid.UUID
+	DGS      string
+	Nombre   string
+	Etiqueta string // compania/MAPFRE
+}
+
+// NotaCompaniaVault son los datos de la nota de una compañía: sus pólizas,
+// ordenadas por ramo y número.
+type NotaCompaniaVault struct {
+	Compania CompaniaVault
+	Polizas  []PolizaVault
 }
 
 // ReciboVault son los datos de un recibo que se publican.
@@ -274,6 +291,7 @@ type PublicacionRepo interface {
 	Recibo(ctx context.Context, id uuid.UUID) (ReciboVault, error)
 	Siniestro(ctx context.Context, id uuid.UUID) (SiniestroVault, error)
 	Informe(ctx context.Context, id uuid.UUID) (InformeVault, error)
+	Compania(ctx context.Context, id uuid.UUID) (NotaCompaniaVault, error)
 
 	// NotaPublicada devuelve la nota publicada de un agregado, si la hay.
 	NotaPublicada(ctx context.Context, agregado string, id uuid.UUID) (NotaPublicada, bool, error)

@@ -74,6 +74,26 @@ func (q *Queries) EncolarDependientesPoliza(ctx context.Context, polizaID uuid.U
 	return err
 }
 
+const getCompaniaVault = `-- name: GetCompaniaVault :one
+SELECT id, codigo_dgs, nombre, cif, activa, etiqueta, creado_en, actualizado_en FROM compania WHERE id = $1
+`
+
+func (q *Queries) GetCompaniaVault(ctx context.Context, id uuid.UUID) (Companium, error) {
+	row := q.db.QueryRow(ctx, getCompaniaVault, id)
+	var i Companium
+	err := row.Scan(
+		&i.ID,
+		&i.CodigoDgs,
+		&i.Nombre,
+		&i.Cif,
+		&i.Activa,
+		&i.Etiqueta,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+	)
+	return i, err
+}
+
 const getNotaAgregado = `-- name: GetNotaAgregado :one
 SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
 WHERE agregado = $1 AND agregado_id = $2
@@ -264,6 +284,35 @@ func (q *Queries) ListIntervinientesVault(ctx context.Context, polizaID uuid.UUI
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPolizasCompania = `-- name: ListPolizasCompania :many
+SELECT p.id
+FROM poliza p
+JOIN ramo r ON r.id = p.ramo_id
+WHERE p.compania_id = $1
+ORDER BY r.codigo, p.numero_poliza, p.certificado NULLS FIRST
+`
+
+// Pólizas de una compañía, para su nota de desglose por ramos.
+func (q *Queries) ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPolizasCompania, companiaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

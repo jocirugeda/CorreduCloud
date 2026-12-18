@@ -232,6 +232,8 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 		err = s.siniestro(ctx, ev.AgregadoID)
 	case ports.AgregadoFichero:
 		err = s.informe(ctx, ev.AgregadoID)
+	case ports.AgregadoCompania:
+		err = s.compania(ctx, ev.AgregadoID)
 	default:
 		return fmt.Errorf("agregado desconocido %q", ev.Agregado)
 	}
@@ -339,12 +341,46 @@ func (s *pasada) poliza(ctx context.Context, id uuid.UUID) error {
 	}
 	s.hechos[k] = true
 
+	// La nota de su compañía la lista en el desglose por ramos.
+	if err := s.compania(ctx, n.Poliza.CompaniaID); err != nil {
+		return fmt.Errorf("nota de la compañía %s: %w", n.Poliza.CompaniaDGS, err)
+	}
+
 	// Las fichas de los intervinientes listan la póliza.
 	for _, i := range n.Poliza.Intervinientes {
 		if err := s.cliente(ctx, i.Cliente.ID); err != nil {
 			return fmt.Errorf("ficha del %s %s: %w", strings.ToLower(i.Rol), i.Cliente.Documento, err)
 		}
 	}
+	return nil
+}
+
+// compania regenera la nota de una compañía (una vez por pasada): su cartera
+// desglosada por ramos. Sin pólizas, se retira.
+func (s *pasada) compania(ctx context.Context, id uuid.UUID) error {
+	k := clave{ports.AgregadoCompania, id}
+	if s.hechos[k] {
+		return nil
+	}
+	n, err := s.p.Repo.Compania(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(n.Polizas) == 0 {
+		s.hechos[k] = true
+		return s.retirar(ctx, ports.AgregadoCompania, id)
+	}
+	nota, err := render.Compania(n)
+	if err != nil {
+		return err
+	}
+	err = s.escribir(ctx, render.RutaCompania(n.Compania), nota, ports.NotaAGuardar{
+		Agregado: ports.AgregadoCompania, AgregadoID: id, Tipo: ports.DocumentoFicha,
+	})
+	if err != nil {
+		return err
+	}
+	s.hechos[k] = true
 	return nil
 }
 

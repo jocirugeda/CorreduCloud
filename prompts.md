@@ -448,6 +448,20 @@ en las funcionalidad F6 Contactos unificados , quiero que en el caso de la publi
 - **Datos de prueba.** El generador añade personas con varios teléfonos, emails y domicilios según la póliza y la compañía, y asegurados, conductores y beneficiarios con sus datos de contacto.
 - **Prueba en vivo.** Contra el Nextcloud local, 44 tarjetas. La segunda pasada no sube nada.
 
+
+**Prompt 23** (panel y notas de compañías, Claude Code):
+
+```
+quiero añadir un pane nuevo de Compañias , con un listado de todas aquellas que tengan polizas en el sistema , y luego por cada compañia un fichero markdown , en el que este el desglose por ramos de las polizas de esa compañia , en el resto de las paginas el nombre de la compañia sera un enlace al documento de desglose de polizas para esa compañia , que enlazaran a los datos de esa poliza
+```
+
+*Resultado:*
+
+- **Nota por compañía.** `Compañías/<Nombre> (<DGS>).md`, solo para las compañías con pólizas, con el desglose por ramos: un resumen y una sección por ramo con enlaces a cada póliza y a su tomador. Se registra como agregado `COMPANIA` (migración 000014) y se regenera con cada evento de póliza.
+- **Panel "Compañías".** Lista las compañías con su número de pólizas, las vigentes, la prima vigente y los ramos.
+- **Enlaces.** El nombre de la compañía enlaza a su nota en la tabla de la póliza y en la tabla de pólizas de la ficha. Pólizas, recibos y siniestros llevan además la propiedad `compania_nota`, que es la columna de compañía de los paneles.
+- **Comprobación.** En el vault de ejemplo salen 6 compañías, con totales que cuadran con la BD. La versión Markdown se publicó en `/MarkdownEIAC`: 520 notas y 9100 enlaces, ninguno sin resolver.
+
 ---
 
 ### 7. Pull Requests

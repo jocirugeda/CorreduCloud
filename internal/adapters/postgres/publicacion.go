@@ -247,6 +247,30 @@ func (r *Repository) Informe(ctx context.Context, id uuid.UUID) (ports.InformeVa
 	return inf, nil
 }
 
+// Compania implementa ports.PublicacionRepo.
+func (r *Repository) Compania(ctx context.Context, id uuid.UUID) (ports.NotaCompaniaVault, error) {
+	q := pgdb.New(r.db)
+	c, err := q.GetCompaniaVault(ctx, id)
+	if err != nil {
+		return ports.NotaCompaniaVault{}, noEncontrado(err, "compañía %s", id)
+	}
+	n := ports.NotaCompaniaVault{Compania: ports.CompaniaVault{
+		ID: c.ID, DGS: c.CodigoDgs, Nombre: c.Nombre, Etiqueta: c.Etiqueta,
+	}}
+	ids, err := q.ListPolizasCompania(ctx, id)
+	if err != nil {
+		return ports.NotaCompaniaVault{}, infra(err, "pólizas de la compañía %s", id)
+	}
+	for _, pid := range ids {
+		p, err := polizaVault(ctx, q, pid)
+		if err != nil {
+			return ports.NotaCompaniaVault{}, err
+		}
+		n.Polizas = append(n.Polizas, p)
+	}
+	return n, nil
+}
+
 // NotaPublicada implementa ports.PublicacionRepo.
 func (r *Repository) NotaPublicada(ctx context.Context, agregado string, id uuid.UUID) (ports.NotaPublicada, bool, error) {
 	d, err := pgdb.New(r.db).GetNotaAgregado(ctx, pgdb.GetNotaAgregadoParams{
@@ -489,6 +513,7 @@ func polizaVault(ctx context.Context, q *pgdb.Queries, id uuid.UUID) (ports.Poli
 	}
 	p := ports.PolizaVault{
 		ID:                 f.Poliza.ID,
+		CompaniaID:         f.Poliza.CompaniaID,
 		CompaniaDGS:        f.CompaniaDgs,
 		CompaniaNombre:     f.CompaniaNombre,
 		CompaniaEtiqueta:   f.CompaniaEtiqueta,

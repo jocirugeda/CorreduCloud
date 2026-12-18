@@ -41,6 +41,7 @@ type Querier interface {
 	GetClienteByDocumento(ctx context.Context, documento string) (Cliente, error)
 	GetCompania(ctx context.Context, id uuid.UUID) (Companium, error)
 	GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) (Companium, error)
+	GetCompaniaVault(ctx context.Context, id uuid.UUID) (Companium, error)
 	GetDocumentoByVaultPath(ctx context.Context, vaultPath string) (Documento, error)
 	GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error)
 	GetFicheroEIAC(ctx context.Context, id uuid.UUID) (FicheroEiac, error)
@@ -102,6 +103,8 @@ type Querier interface {
 	ListObjetosEIAC(ctx context.Context, arg ListObjetosEIACParams) ([]ListObjetosEIACRow, error)
 	// Pólizas de un cliente con cualquier rol, para la ficha 360º.
 	ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) ([]ListPolizasClienteRow, error)
+	// Pólizas de una compañía, para su nota de desglose por ramos.
+	ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]uuid.UUID, error)
 	ListRamos(ctx context.Context) ([]Ramo, error)
 	ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) ([]Recibo, error)
 	ListRecibosPendientesTomador(ctx context.Context, clienteID uuid.UUID) ([]Recibo, error)

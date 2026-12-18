@@ -1,6 +1,6 @@
 # CorreduCloud
 
-> [!info] Vault generado por CorreduCloud a partir de la base de datos de la correduría. Las notas de `Clientes/` y `_EIAC/` se regeneran solas: no las edites. Los ficheros propios van en las carpetas `Documentación/` de cada cliente y `Documentos/` de cada póliza, que el back-end no toca.
+> [!info] Vault generado por CorreduCloud a partir de la base de datos de la correduría. Las notas de `Clientes/`, `Compañías/` y `_EIAC/` se regeneran solas: no las edites. Los ficheros propios van en las carpetas `Documentación/` de cada cliente y `Documentos/` de cada póliza, que el back-end no toca.
 
 ## Paneles
 
@@ -9,6 +9,7 @@
 - [[Recibos pendientes.base|Recibos pendientes]]: recibos pendientes de cobro o devueltos.
 - [[Siniestros abiertos.base|Siniestros abiertos]]: siniestros abiertos o en trámite.
 - [[Clientes.base|Clientes]]: todos los clientes, con email y teléfono.
+- [[Compañías.base|Compañías]]: compañías con pólizas en cartera; cada una enlaza a su nota de `Compañías/` con el desglose por ramos y sus pólizas.
 - [[Informes de ingesta.base|Informes de ingesta]]: ficheros EIAC recibidos y sus incidencias.
 
 ## Declaración anual a la DGSFP

@@ -133,6 +133,16 @@ func (r *pubFalso) Siniestro(context.Context, uuid.UUID) (ports.SiniestroVault, 
 	return ports.SiniestroVault{}, ports.ErrNoEncontrado
 }
 
+func (r *pubFalso) Compania(_ context.Context, id uuid.UUID) (ports.NotaCompaniaVault, error) {
+	if r.poliza == nil || r.poliza.CompaniaID != id {
+		return ports.NotaCompaniaVault{}, ports.ErrNoEncontrado
+	}
+	return ports.NotaCompaniaVault{
+		Compania: ports.CompaniaVault{ID: id, DGS: r.poliza.CompaniaDGS, Nombre: r.poliza.CompaniaNombre, Etiqueta: r.poliza.CompaniaEtiqueta},
+		Polizas:  []ports.PolizaVault{r.polizaActual()},
+	}, nil
+}
+
 func (r *pubFalso) Informe(context.Context, uuid.UUID) (ports.InformeVault, error) {
 	return ports.InformeVault{}, ports.ErrNoEncontrado
 }
@@ -198,7 +208,7 @@ func nuevoPub() *pubFalso {
 		Nombre: "Pedro", Apellido1: "Ruiz"}
 	r := &pubFalso{
 		clientes: map[uuid.UUID]*ports.ClienteVault{maria.ID: maria, pedro.ID: pedro},
-		poliza: &ports.PolizaVault{ID: uuid.New(), CompaniaDGS: "C0058", CompaniaNombre: "MAPFRE ESPAÑA",
+		poliza: &ports.PolizaVault{ID: uuid.New(), CompaniaID: uuid.New(), CompaniaDGS: "C0058", CompaniaNombre: "MAPFRE ESPAÑA",
 			CompaniaEtiqueta: "compania/MAPFRE", RamoEtiqueta: "ramo/auto", Numero: "AUT-1",
 			Estado: "VIGENTE", FechaEfecto: dia("2026-03-01")},
 		roles:     map[uuid.UUID]string{maria.ID: "TOMADOR", pedro.ID: "CONDUCTOR"},
@@ -252,13 +262,14 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 		carpetaPol + "/Documentos",
 		carpetaPol + "/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
 		"Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md",
+		"Compañías/MAPFRE ESPAÑA (C0058).md",
 	} {
 		if !existe(t, dir, rel) {
 			t.Errorf("falta %s", rel)
 		}
 	}
-	// Recibo, póliza y dos fichas: cada nota una sola vez.
-	if len(repo.guardadas) != 4 {
+	// Recibo, póliza, compañía y dos fichas: cada nota una sola vez.
+	if len(repo.guardadas) != 5 {
 		t.Errorf("notas guardadas: %d", len(repo.guardadas))
 	}
 

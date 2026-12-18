@@ -133,7 +133,7 @@ El usuario trabaja en **Obsidian** (escritorio o móvil), una aplicación de not
 
 **Recorrido principal:**
 
-1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Nueva producción", "Recibos pendientes", "Siniestros abiertos" y "Clientes" (vistas Bases) y los últimos informes de ingesta.
+1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Nueva producción", "Recibos pendientes", "Siniestros abiertos", "Clientes" y "Compañías" (vistas Bases; cada compañía enlaza a su nota de `Compañías/`, con sus pólizas desglosadas por ramo) y los últimos informes de ingesta.
 2. **Búsqueda de cliente**: con el selector rápido (`Ctrl/Cmd+O`) se escribe el NIF o el nombre y se abre la ficha del cliente.
 3. **Carpeta del cliente**:
    ```

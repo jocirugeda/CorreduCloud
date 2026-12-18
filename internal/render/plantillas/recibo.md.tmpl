@@ -5,6 +5,7 @@ id: {{$r.ID}}
 poliza: {{enlace (nombrePoliza $r.Poliza)}}
 cliente: {{enlace (nombreCliente $r.Poliza.Tomador)}}
 compania: {{q $r.Poliza.CompaniaNombre}}
+compania_nota: {{enlace (companiaPoliza $r.Poliza)}}
 ramo: {{q $r.Poliza.RamoNombre}}
 grupo_ramo: {{q (grupoRamo $r.Poliza.RamoCodigo)}}
 tipo_persona: {{tipoPersona $r.Poliza.Tomador}}
