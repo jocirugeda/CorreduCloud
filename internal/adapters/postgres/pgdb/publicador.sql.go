@@ -292,27 +292,77 @@ func (q *Queries) ListIntervinientesVault(ctx context.Context, polizaID uuid.UUI
 }
 
 const listPolizasCompania = `-- name: ListPolizasCompania :many
-SELECT p.id
+SELECT DISTINCT ON (p.numero_poliza, p.certificado, p.id)
+       p.id, p.compania_id, p.ramo_id, p.numero_poliza, p.estado, p.fecha_efecto, p.fecha_vencimiento, p.forma_pago, p.prima_total, p.producto, p.descripcion_riesgo, p.vault_carpeta, p.creado_en, p.actualizado_en, p.certificado, p.fecha_efecto_inicial, p.fecha_primer_vencimiento, p.nueva_produccion, r.codigo AS ramo_codigo, r.nombre AS ramo_nombre, r.etiqueta AS ramo_etiqueta,
+       r.datos_salud, t.id, t.tipo_documento, t.documento, t.tipo_persona, t.nombre, t.apellido1, t.apellido2, t.fecha_nacimiento, t.vault_carpeta, t.fusionado_en, t.creado_en, t.actualizado_en
 FROM poliza p
 JOIN ramo r ON r.id = p.ramo_id
+JOIN poliza_interviniente pi ON pi.poliza_id = p.id AND pi.rol = 'TOMADOR'
+JOIN cliente t ON t.id = pi.cliente_id
 WHERE p.compania_id = $1
-ORDER BY r.codigo, p.numero_poliza, p.certificado NULLS FIRST
+ORDER BY p.numero_poliza, p.certificado NULLS FIRST, p.id, t.documento
 `
 
-// Pólizas de una compañía, para su nota de desglose por ramos.
-func (q *Queries) ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]uuid.UUID, error) {
+type ListPolizasCompaniaRow struct {
+	Poliza       Poliza
+	RamoCodigo   string
+	RamoNombre   string
+	RamoEtiqueta string
+	DatosSalud   bool
+	Cliente      Cliente
+}
+
+// Pólizas de una compañía con su ramo y su tomador (el primero por
+// documento, si hubiera varios), en una sola consulta, para su nota de
+// desglose por ramos.
+func (q *Queries) ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]ListPolizasCompaniaRow, error) {
 	rows, err := q.db.Query(ctx, listPolizasCompania, companiaID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ListPolizasCompaniaRow{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ListPolizasCompaniaRow
+		if err := rows.Scan(
+			&i.Poliza.ID,
+			&i.Poliza.CompaniaID,
+			&i.Poliza.RamoID,
+			&i.Poliza.NumeroPoliza,
+			&i.Poliza.Estado,
+			&i.Poliza.FechaEfecto,
+			&i.Poliza.FechaVencimiento,
+			&i.Poliza.FormaPago,
+			&i.Poliza.PrimaTotal,
+			&i.Poliza.Producto,
+			&i.Poliza.DescripcionRiesgo,
+			&i.Poliza.VaultCarpeta,
+			&i.Poliza.CreadoEn,
+			&i.Poliza.ActualizadoEn,
+			&i.Poliza.Certificado,
+			&i.Poliza.FechaEfectoInicial,
+			&i.Poliza.FechaPrimerVencimiento,
+			&i.Poliza.NuevaProduccion,
+			&i.RamoCodigo,
+			&i.RamoNombre,
+			&i.RamoEtiqueta,
+			&i.DatosSalud,
+			&i.Cliente.ID,
+			&i.Cliente.TipoDocumento,
+			&i.Cliente.Documento,
+			&i.Cliente.TipoPersona,
+			&i.Cliente.Nombre,
+			&i.Cliente.Apellido1,
+			&i.Cliente.Apellido2,
+			&i.Cliente.FechaNacimiento,
+			&i.Cliente.VaultCarpeta,
+			&i.Cliente.FusionadoEn,
+			&i.Cliente.CreadoEn,
+			&i.Cliente.ActualizadoEn,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

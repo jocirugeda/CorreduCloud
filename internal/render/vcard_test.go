@@ -156,3 +156,21 @@ func TestTarjetaNotaUnaLineaPorPoliza(t *testing.T) {
 		t.Errorf("nota:\n%s", v)
 	}
 }
+
+func TestNombreCompania(t *testing.T) {
+	for _, tc := range []struct{ nombre, dgs, want string }{
+		{"MAPFRE ESPAÑA", "C0058", "MAPFRE ESPAÑA (C0058)"},
+		{"Seguros Sur, S.A.", "C0001", "Seguros Sur, S.A. (C0001)"},
+		{"", "C0002", "C0002"},
+	} {
+		if got := render.NombreCompania(ports.CompaniaVault{Nombre: tc.nombre, DGS: tc.dgs}); got != tc.want {
+			t.Errorf("%q: %q, want %q", tc.nombre, got, tc.want)
+		}
+	}
+	largo := strings.Repeat("Compañía de seguros muy larga ", 10)
+	a := render.NombreCompania(ports.CompaniaVault{Nombre: largo + "A", DGS: "C0003"})
+	b := render.NombreCompania(ports.CompaniaVault{Nombre: largo + "B", DGS: "C0004"})
+	if a == b || !strings.HasSuffix(a, " (C0003)") || utf8.RuneCountInString(a) > render.MaxSegmento-3 {
+		t.Errorf("nombres largos: %q / %q", a, b)
+	}
+}

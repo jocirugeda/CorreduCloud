@@ -17,7 +17,7 @@ const (
 	AgregadoPoliza    = "POLIZA"
 	AgregadoRecibo    = "RECIBO"
 	AgregadoSiniestro = "SINIESTRO"
-	AgregadoFichero   = "FICHERO" // informe de ingesta de un fichero EIAC
+	AgregadoFichero   = "FICHERO"  // informe de ingesta de un fichero EIAC
 	AgregadoCompania  = "COMPANIA" // nota de compañía: desglose de su cartera por ramos
 
 	EventoUpsert = "UPSERT"
@@ -103,6 +103,8 @@ type CompaniaVault struct {
 	DGS      string
 	Nombre   string
 	Etiqueta string // compania/MAPFRE
+	// Actualizado es la última modificación de la compañía.
+	Actualizado time.Time
 }
 
 // NotaCompaniaVault son los datos de la nota de una compañía: sus pólizas,

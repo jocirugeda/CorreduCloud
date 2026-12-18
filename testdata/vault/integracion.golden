@@ -2917,6 +2917,8 @@ tags:
 
 ## Desglose por ramo
 
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
+
 | Ramo | Código | Pólizas | Vigentes | Prima vigente |
 |---|---|---:|---:|---:|
 | Otros daños a los bienes | 291 | 1 | 0 | 0.00 |
@@ -2957,6 +2959,8 @@ tags:
 | Prima total vigente | 1650.30 |
 
 ## Desglose por ramo
+
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
 
 | Ramo | Código | Pólizas | Vigentes | Prima vigente |
 |---|---|---:|---:|---:|
@@ -2999,6 +3003,8 @@ tags:
 | Prima total vigente | 89.99 |
 
 ## Desglose por ramo
+
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
 
 | Ramo | Código | Pólizas | Vigentes | Prima vigente |
 |---|---|---:|---:|---:|

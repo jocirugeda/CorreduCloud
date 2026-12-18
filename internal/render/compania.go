@@ -3,7 +3,9 @@ package render
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jocirugeda/CorreduCloud/internal/domain"
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
@@ -14,8 +16,19 @@ const CarpetaCompanias = "Compañías"
 
 // NombreCompania es el nombre de la nota de una compañía:
 // "MAPFRE ESPAÑA (C0058)". Las demás notas enlazan a ella.
+//
+// Se recorta solo el nombre, nunca el sufijo con el código DGS (único): así
+// dos compañías con nombres largos parecidos no colisionan.
 func NombreCompania(c ports.CompaniaVault) string {
-	return nombreNota(c.Nombre + " (" + c.DGS + ")")
+	nombre := strings.TrimSpace(c.Nombre)
+	if nombre == "" {
+		return nombreNota(c.DGS)
+	}
+	sufijo := " (" + c.DGS + ")"
+	if r := []rune(nombre); len(r) > maxNombreNota-utf8.RuneCountInString(sufijo) {
+		nombre = strings.TrimSpace(string(r[:max(0, maxNombreNota-utf8.RuneCountInString(sufijo))]))
+	}
+	return nombreNota(nombre + sufijo)
 }
 
 // NombreCompaniaPoliza es el nombre de la nota de la compañía de una póliza.
@@ -73,7 +86,7 @@ func Desglose(n ports.NotaCompaniaVault) DesgloseCompania {
 // Compania genera la nota de una compañía: su cartera desglosada por ramos,
 // con un enlace a cada póliza y a su tomador.
 func Compania(n ports.NotaCompaniaVault) (Nota, error) {
-	var ts []time.Time
+	ts := []time.Time{n.Compania.Actualizado}
 	for _, p := range n.Polizas {
 		ts = append(ts, p.Actualizado, p.Tomador.Actualizado)
 	}

@@ -28,6 +28,8 @@ tags:
 
 ## Desglose por ramo
 
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
+
 | Ramo | Código | Pólizas | Vigentes | Prima vigente |
 |---|---|---:|---:|---:|
 | Incendio y elementos naturales | 281 | 1 | 1 | 300.00 |

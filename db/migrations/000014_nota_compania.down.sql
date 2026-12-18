@@ -1,3 +1,5 @@
+-- Las notas de Compañías/ que ya se hayan escrito quedan en el vault: se
+-- retiran a mano.
 BEGIN;
 
 DELETE FROM documento WHERE agregado = 'COMPANIA';

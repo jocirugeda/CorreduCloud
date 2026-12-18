@@ -255,18 +255,39 @@ func (r *Repository) Compania(ctx context.Context, id uuid.UUID) (ports.NotaComp
 		return ports.NotaCompaniaVault{}, noEncontrado(err, "compañía %s", id)
 	}
 	n := ports.NotaCompaniaVault{Compania: ports.CompaniaVault{
-		ID: c.ID, DGS: c.CodigoDgs, Nombre: c.Nombre, Etiqueta: c.Etiqueta,
+		ID: c.ID, DGS: c.CodigoDgs, Nombre: c.Nombre, Etiqueta: c.Etiqueta, Actualizado: c.ActualizadoEn.Time,
 	}}
-	ids, err := q.ListPolizasCompania(ctx, id)
+	// Una sola consulta: la nota solo muestra la póliza, su ramo y su tomador.
+	filas, err := q.ListPolizasCompania(ctx, id)
 	if err != nil {
 		return ports.NotaCompaniaVault{}, infra(err, "pólizas de la compañía %s", id)
 	}
-	for _, pid := range ids {
-		p, err := polizaVault(ctx, q, pid)
-		if err != nil {
-			return ports.NotaCompaniaVault{}, err
-		}
-		n.Polizas = append(n.Polizas, p)
+	for _, f := range filas {
+		tomador := clienteVault(f.Cliente)
+		n.Polizas = append(n.Polizas, ports.PolizaVault{
+			ID:                 f.Poliza.ID,
+			CompaniaID:         c.ID,
+			CompaniaDGS:        c.CodigoDgs,
+			CompaniaNombre:     c.Nombre,
+			CompaniaEtiqueta:   c.Etiqueta,
+			RamoCodigo:         f.RamoCodigo,
+			RamoNombre:         f.RamoNombre,
+			RamoEtiqueta:       f.RamoEtiqueta,
+			DatosSalud:         f.DatosSalud,
+			Numero:             f.Poliza.NumeroPoliza,
+			Certificado:        f.Poliza.Certificado,
+			Estado:             f.Poliza.Estado,
+			FechaEfecto:        f.Poliza.FechaEfecto.Time,
+			FechaEfectoInicial: f.Poliza.FechaEfectoInicial.Time,
+			NuevaProduccion:    f.Poliza.NuevaProduccion,
+			FechaVencimiento:   fechaBD(f.Poliza.FechaVencimiento),
+			FormaPago:          f.Poliza.FormaPago.String,
+			PrimaTotal:         importeBD(f.Poliza.PrimaTotal),
+			VaultCarpeta:       f.Poliza.VaultCarpeta.String,
+			Actualizado:        f.Poliza.ActualizadoEn.Time,
+			Tomador:            tomador,
+			Intervinientes:     []ports.IntervinienteVault{{Rol: string(domain.RolTomador), Cliente: tomador}},
+		})
 	}
 	return n, nil
 }

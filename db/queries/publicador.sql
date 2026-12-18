@@ -133,9 +133,15 @@ SELECT 'SINIESTRO', s.id, 'UPSERT' FROM siniestro s WHERE s.poliza_id = $1;
 SELECT * FROM compania WHERE id = $1;
 
 -- name: ListPolizasCompania :many
--- Pólizas de una compañía, para su nota de desglose por ramos.
-SELECT p.id
+-- Pólizas de una compañía con su ramo y su tomador (el primero por
+-- documento, si hubiera varios), en una sola consulta, para su nota de
+-- desglose por ramos.
+SELECT DISTINCT ON (p.numero_poliza, p.certificado, p.id)
+       sqlc.embed(p), r.codigo AS ramo_codigo, r.nombre AS ramo_nombre, r.etiqueta AS ramo_etiqueta,
+       r.datos_salud, sqlc.embed(t)
 FROM poliza p
 JOIN ramo r ON r.id = p.ramo_id
+JOIN poliza_interviniente pi ON pi.poliza_id = p.id AND pi.rol = 'TOMADOR'
+JOIN cliente t ON t.id = pi.cliente_id
 WHERE p.compania_id = $1
-ORDER BY r.codigo, p.numero_poliza, p.certificado NULLS FIRST;
+ORDER BY p.numero_poliza, p.certificado NULLS FIRST, p.id, t.documento;
