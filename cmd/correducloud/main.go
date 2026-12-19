@@ -454,7 +454,12 @@ func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.
 			log.InfoContext(ctx, "wiki para la IA local generada", "dir", c.ia.Dir, "privacidad", c.ia.Privacidad,
 				"ficheros", res.Ficheros, "clientes", res.Clientes, "polizas", res.Polizas,
 				"escritos", res.Escritos, "iguales", res.Iguales, "borrados", res.Borrados)
-			if err != nil {
+			switch {
+			case errors.Is(err, app.ErrCorpusVacio):
+				// Instalación nueva o BD equivocada: no se toca la wiki, y no
+				// es un fallo que deba repetir la réplica de los demás canales.
+				log.WarnContext(ctx, "wiki para la IA local sin generar", "dir", c.ia.Dir, "motivo", err.Error())
+			case err != nil:
 				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))
 			}
 			continue

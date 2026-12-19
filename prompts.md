@@ -497,7 +497,7 @@ quiero generar un nuevo canal de publicacion  IA_LOCAL , sera en una carpeta loc
 - Minimización LOPD/RGPD (`IA_LOCAL_PRIVACIDAD`):
   - `minimizada`: DNI/NIE, teléfonos y emails enmascarados, solo población y provincia, solo el año de nacimiento;
   - `seudonimizada`: personas físicas solo por código;
-  - siempre: sin IBAN, adjuntos, mensajes ni descripciones de siniestros, y sin riesgo ni detalle de siniestros en los ramos de salud.
+  - siempre: sin IBAN, adjuntos, mensajes, descripciones de siniestros ni descripción del riesgo, y sin producto ni datos de siniestros por póliza en los ramos de salud; textos de las compañías escapados para Markdown.
 - Escritura con las salvaguardas de la versión Markdown: marca `.correducloud-ia`, solo lo que cambia, ficheros `0600`, poda, `-forzar` y comprobación de que no se solapa con el vault.
 - **Comprobación.** Con la cartera de ejemplo salen 156 ficheros (44 clientes y 70 pólizas). Los totales por compañía cuadran con la BD, no hay ningún enlace roto y no aparece ningún documento ni contacto completo de persona física.
 

@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
 	"github.com/jocirugeda/CorreduCloud/internal/render"
@@ -65,6 +68,11 @@ func (e *ExportadorIA) Exportar(ctx context.Context) (ResumenIA, error) {
 	if err := prepararDestino(dir, MarcaIALocal, ErrDestinoAjenoIA, "canal IA_LOCAL"); err != nil {
 		return res, err
 	}
+	// Temporales de una generación interrumpida: ocultos (podarDestino no los
+	// ve) y con datos personales.
+	if err := borrarTemporales(dir); err != nil {
+		return res, err
+	}
 	generado, resumen := render.WikiIA(corpus, e.Privacidad)
 	res.ResumenWikiIA = resumen
 	salida := make(map[string]string, len(generado))
@@ -112,6 +120,20 @@ func (e *ExportadorIA) Exportar(ctx context.Context) (ResumenIA, error) {
 	}
 	res.Borrados, err = podarDestino(dir, salida)
 	return res, err
+}
+
+// borrarTemporales borra los ficheros .correducloud-*.tmp que deja
+// escribirSiCambia si el proceso se interrumpe.
+func borrarTemporales(dir string) error {
+	return filepath.WalkDir(dir, func(abs string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() && strings.HasPrefix(d.Name(), ".correducloud-") && strings.HasSuffix(d.Name(), ".tmp") {
+			return os.Remove(abs)
+		}
+		return nil
+	})
 }
 
 func (e *ExportadorIA) ruta() (string, error) {

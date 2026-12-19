@@ -58,11 +58,17 @@ Toledo (Toledo). Interviene en 3 pólizas (vigentes: 3) y es tomador de 3 póliz
 | Teléfonos y emails | enmascarados (`******789`, `m***@dominio`) | no (solo cuántos hay) |
 | Domicilio | población y provincia | provincia |
 | Fecha de nacimiento | año | no |
-| Descripción del riesgo | sí, salvo ramos de salud | no |
+| Descripción del riesgo | no (puede llevar direcciones o matrículas) | no |
 | Personas jurídicas | nombre y CIF completos | nombre y CIF completos |
 | Siniestros | estado, fechas e importes; sin descripción | igual |
-| Ramos de salud (`datos_salud`) | sin riesgo; siniestros solo contados | igual |
+| Ramos de salud (`datos_salud`) | sin producto ni datos de siniestros por póliza (solo cuentan en los totales de compañía, ramo y cartera) | igual |
 | IBAN, ficheros EIAC, adjuntos, mensajes | nunca | nunca |
+
+Los textos de las compañías (nombres, números, productos) se escapan para
+Markdown: no pueden crear enlaces, énfasis ni encabezados.
+
+Las direcciones solo se reducen a población y provincia si siguen la forma
+«[vía, ]CP población (provincia)». Si no, no se muestra nada de ellas.
 
 `AGENTS.md` recoge estas reglas e indica a la IA que no reidentifique a
 nadie, que no especule sobre la salud de nadie y que remita a la aplicación
@@ -143,7 +149,7 @@ Preguntas que la wiki responde bien:
 | Mensaje | Causa y solución |
 |---|---|
 | `el directorio de la wiki IA_LOCAL tiene ficheros que no son suyos (falta .correducloud-ia)` | `IA_LOCAL_DIR` tiene contenido que no generó CorreduCloud. Usa una carpeta vacía. |
-| `la cartera está vacía (sin clientes ni pólizas)` | `DB_DSN` apunta a una base vacía o equivocada. No se toca la wiki. |
+| `la cartera está vacía (sin clientes ni pólizas)` | `DB_DSN` apunta a una base vacía o equivocada. No se toca la wiki. En el worker es solo un aviso, para no repetir la réplica de los demás canales. |
 | `la réplica borraría más de la mitad de los ficheros del destino` | La cartera ha encogido mucho de golpe. Si es correcto, repite con `export-ia -forzar`. |
 | `IA_LOCAL_DIR (…) y … no pueden estar uno dentro del otro` | La wiki y el vault, la versión Markdown o el buzón se podarían entre sí. Usa otra carpeta. |
 | `IA_LOCAL_PRIVACIDAD debe ser minimizada o seudonimizada` | Valor mal escrito. |

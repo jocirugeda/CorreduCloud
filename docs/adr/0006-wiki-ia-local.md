@@ -66,20 +66,22 @@ tienen tres problemas:
 4. **Minimización de datos personales** (`IA_LOCAL_PRIVACIDAD`):
    - **Siempre:** sin IBAN ni datos bancarios, sin ficheros EIAC originales,
      sin adjuntos y sin mensajes de siniestro. Las descripciones de los
-     siniestros no se incluyen (pueden tener lesiones o datos de terceros).
-     En los ramos con `datos_salud` no hay descripción del riesgo, y de sus
-     siniestros solo consta cuántos hay. Las personas jurídicas aparecen con
-     nombre y CIF completos (no son datos personales).
+     siniestros no se incluyen (pueden tener lesiones o datos de terceros), ni
+     la descripción del riesgo (suele llevar direcciones o matrículas). En las
+     pólizas de los ramos con `datos_salud` no constan el producto ni ningún
+     dato de siniestros, ni siquiera cuántos: junto al nombre revelaría
+     sucesos de salud; solo cuentan en los totales agregados. Las personas
+     jurídicas aparecen con nombre y CIF completos (no son datos personales).
+     Los textos de las compañías se escapan para Markdown.
    - **`minimizada` (por defecto):** las personas físicas con su nombre,
      porque la correduría pregunta por sus clientes. El DNI/NIE va
      enmascarado al estilo de la AEPD (cuatro cifras a la vista: `***4567**`),
      y los teléfonos y emails, enmascarados. Del domicilio solo constan la
-     población y la provincia, sin vía ni código postal, y de la fecha de
-     nacimiento, el año.
+     población y la provincia, sin vía ni código postal (si la dirección no
+     tiene la forma reconocida, nada), y de la fecha de nacimiento, el año.
    - **`seudonimizada`:** las personas físicas solo aparecen por su código
      `CLI-…`, sin nombre, documento, contactos ni nacimiento. Del domicilio
-     solo consta la provincia. No hay descripción del riesgo de ninguna póliza
-     (matrículas y direcciones identifican). Sirve para análisis de la
+     solo consta la provincia. Sirve para análisis de la
      cartera sin identificar a nadie; la tabla de correspondencia está en la
      base de datos, no en la wiki.
 5. **Escritura** como la versión Markdown (`app.ExportadorIA`):
@@ -120,6 +122,8 @@ tienen tres problemas:
   recoger este tratamiento en su registro de actividades.
 - Las preguntas relativas al tiempo («vence pronto») dependen de que la IA
   conozca la fecha de hoy; `AGENTS.md` se lo indica.
+- Los ramos sin `datos_salud` en el catálogo (autos, decesos, asistencia)
+  se tratan como no sanitarios; sus siniestros salen sin descripción.
 - Una cartera muy grande genera índices grandes (`clientes/INDICE.md` con
   una fila por cliente). Si llega a ser un problema, se podrá partir por
   inicial.

@@ -104,6 +104,7 @@ type wikiIA struct {
 }
 
 func nuevaWikiIA(c ports.CorpusIA, priv PrivacidadIA) *wikiIA {
+	c = escaparCorpus(c)
 	w := &wikiIA{
 		c: c, priv: priv, out: map[string][]byte{},
 		clientes: map[uuid.UUID]*ports.PersonaAgenda{},
@@ -133,6 +134,50 @@ func nuevaWikiIA(c ports.CorpusIA, priv PrivacidadIA) *wikiIA {
 	w.codPoliza = CodigosCortos(idsP, PrefijoPolizaIA)
 	return w
 }
+
+// escaparCorpus devuelve una copia del corpus con los textos libres que
+// vienen de las compañías (nombres, números, productos…) escapados para
+// Markdown (estados, roles y tipos son valores cerrados de la BD): un nombre como «[x](http://…)» o «**URGENTE**» no se convierte en
+// un enlace ni en énfasis. Los contactos y documentos no se escapan: se
+// enmascaran y se muestran como código.
+func escaparCorpus(c ports.CorpusIA) ports.CorpusIA {
+	c.Clientes = slices.Clone(c.Clientes)
+	for i := range c.Clientes {
+		cl := &c.Clientes[i].Cliente
+		cl.Nombre, cl.Apellido1, cl.Apellido2 = textoMD(cl.Nombre), textoMD(cl.Apellido1), textoMD(cl.Apellido2)
+	}
+	c.Polizas = slices.Clone(c.Polizas)
+	for i := range c.Polizas {
+		p := &c.Polizas[i]
+		for _, f := range []*string{&p.CompaniaDGS, &p.CompaniaNombre, &p.RamoCodigo, &p.RamoNombre, &p.Numero,
+			&p.Certificado, &p.Producto, &p.FormaPago} {
+			*f = textoMD(*f)
+		}
+		p.Recibos = slices.Clone(p.Recibos)
+		for j := range p.Recibos {
+			r := &p.Recibos[j]
+			r.Numero = textoMD(r.Numero) // estado y tipo: valores cerrados de la BD
+		}
+		p.Siniestros = slices.Clone(p.Siniestros)
+		for j := range p.Siniestros {
+			sn := &p.Siniestros[j]
+			sn.Numero = textoMD(sn.Numero)
+		}
+	}
+	return c
+}
+
+// textoMD es s sin caracteres de control y con los caracteres especiales de
+// Markdown escapados.
+func textoMD(s string) string {
+	return escaparMD.Replace(limpio(s))
+}
+
+var escaparMD = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "[", `\[`, "]", `\]`, "<", `\<`, ">", `\>`,
+	"#", `\#`, "|", `\|`, "`", "\\`")
+
+var desescaparMD = strings.NewReplacer(`\\`, `\`, `\*`, "*", `\_`, "_", `\[`, "[", `\]`, "]", `\<`, "<", `\>`, ">",
+	`\#`, "#", `\|`, "|", "\\`", "`")
 
 func (w *wikiIA) fecha(t time.Time) {
 	if t.After(w.datosA) {
@@ -195,7 +240,10 @@ func enlace(texto, desde, destino string) string {
 	return "[" + escaparEnlace(texto) + "](" + sube + destino + ")"
 }
 
+// escaparEnlace quita del texto de un enlace los corchetes y barras que
+// queden sin escapar.
 func escaparEnlace(s string) string {
+	s = strings.NewReplacer(`\[`, "(", `\]`, ")", `\|`, "/").Replace(s)
 	return strings.NewReplacer("[", "(", "]", ")", "|", "/").Replace(s)
 }
 
@@ -293,23 +341,36 @@ func EnmascararEmail(email string) string {
 // LocalidadIA reduce una dirección de contacto («CL MAYOR 1, 28001 MADRID
 // (MADRID) ESPAÑA») a la población y la provincia («MADRID (MADRID)»), o
 // solo a la provincia: sin vía, número ni código postal.
+//
+// Solo reconoce la forma que genera la ingesta: «[vía, ]CP población
+// (provincia)[ país]», o «[vía, ]CP población» sin provincia. Si no la
+// reconoce devuelve "": nunca devuelve la dirección de entrada, que podría
+// ser la calle.
 func LocalidadIA(direccion string, soloProvincia bool) string {
 	d := strings.TrimSpace(direccion)
-	if i := strings.LastIndex(d, ", "); i >= 0 {
-		d = d[i+2:]
-	}
-	// Código postal al principio.
-	if campos := strings.Fields(d); len(campos) > 0 && esCodigoPostal(campos[0]) {
-		d = strings.TrimSpace(strings.TrimPrefix(d, campos[0]))
-	}
-	poblacion, provincia := d, ""
-	if i := strings.Index(d, "("); i >= 0 {
+	poblacion, provincia := "", ""
+	if i := strings.LastIndex(d, "("); i >= 0 {
 		if j := strings.Index(d[i:], ")"); j > 0 {
-			poblacion, provincia = strings.TrimSpace(d[:i]), strings.TrimSpace(d[i+1:i+j])
+			provincia = strings.TrimSpace(d[i+1 : i+j])
+			antes := strings.TrimSpace(d[:i])
+			if k := strings.LastIndex(antes, ","); k >= 0 {
+				antes = strings.TrimSpace(antes[k+1:])
+			}
+			poblacion = poblacionTrasCP(antes)
 		}
+	} else {
+		tramo := d
+		if k := strings.LastIndex(d, ","); k >= 0 {
+			tramo = strings.TrimSpace(d[k+1:])
+		}
+		poblacion = poblacionTrasCP(tramo)
 	}
-	if nombre, ok := provinciasINE[strings.TrimLeft(provincia, "0")]; ok {
+	// La provincia es un código INE o el texto entre paréntesis tras «CP
+	// población»; cualquier otro paréntesis («(bajo)») es parte de la vía.
+	if nombre, ok := provinciasINE[strings.TrimLeft(provincia, "0")]; ok && provincia != "" {
 		provincia = nombre // EIAC suele traer el código INE de la provincia
+	} else if poblacion == "" || strings.ContainsAny(provincia, "0123456789") {
+		provincia = ""
 	}
 	if soloProvincia {
 		return limpio(provincia)
@@ -318,9 +379,23 @@ func LocalidadIA(direccion string, soloProvincia bool) string {
 	case provincia == "":
 		return limpio(poblacion)
 	case poblacion == "":
-		return limpio("(" + provincia + ")")
+		return limpio(provincia)
 	}
 	return limpio(poblacion + " (" + provincia + ")")
+}
+
+// poblacionTrasCP devuelve la población de «CP población»: "" si no empieza
+// por un código postal o si lo que sigue tiene cifras (sería una vía).
+func poblacionTrasCP(s string) string {
+	campos := strings.Fields(s)
+	if len(campos) < 2 || !esCodigoPostal(campos[0]) {
+		return ""
+	}
+	resto := strings.Join(campos[1:], " ")
+	if strings.ContainsAny(resto, "0123456789") {
+		return ""
+	}
+	return resto
 }
 
 // provinciasINE son los nombres de las provincias por su código INE (sin
@@ -355,7 +430,7 @@ func (w *wikiIA) localidad(p *ports.PersonaAgenda) string {
 	for _, ct := range p.Contactos {
 		if ct.Tipo == string(domain.ContactoDireccion) {
 			if l := LocalidadIA(ct.Valor, w.seudonimizada()); l != "" {
-				return l
+				return textoMD(l)
 			}
 		}
 	}
@@ -378,11 +453,11 @@ func limpio(s string) string {
 
 // celdaIA es un texto apto para una celda de tabla Markdown.
 func celdaIA(s string) string {
-	s = limpio(s)
+	s = limpio(s) // los textos de terceros ya vienen escapados (escaparCorpus)
 	if s == "" {
 		return "—"
 	}
-	return strings.ReplaceAll(s, "|", "\\|")
+	return s
 }
 
 // codigo pone s entre comillas invertidas, para que los asteriscos de un dato
@@ -394,8 +469,9 @@ func codigo(s string) string {
 	return "`" + strings.ReplaceAll(s, "`", "'") + "`"
 }
 
+// yamlStr es s como cadena YAML, sin el escapado de Markdown (escaparCorpus).
 func yamlStr(s string) string {
-	b, _ := json.Marshal(limpio(s)) // JSON es YAML válido
+	b, _ := json.Marshal(desescaparMD.Replace(limpio(s))) // JSON es YAML válido
 	return string(b)
 }
 
@@ -647,7 +723,7 @@ func (w *wikiIA) contactosIA(d *documento, p *ports.PersonaAgenda) {
 		case domain.ContactoTelefono:
 			d.linea("- Teléfono: %s%s", codigo(EnmascararTelefono(ct.Valor)), principal)
 		case domain.ContactoDireccion:
-			if l := LocalidadIA(ct.Valor, false); l != "" {
+			if l := textoMD(LocalidadIA(ct.Valor, false)); l != "" {
 				d.linea("- Dirección en: %s%s", l, principal)
 			}
 		}
@@ -678,10 +754,13 @@ func (w *wikiIA) indiceClientes(roles map[uuid.UUID]map[uuid.UUID][]string) {
 	d.linea("|---|---|---|---|---|---|")
 	for _, p := range orden {
 		cod := w.codCliente[p.Cliente.ID]
-		vig := 0
+		total, vig := 0, 0
 		for id := range roles[p.Cliente.ID] {
-			if pz, ok := w.polizas[id]; ok && pz.Estado == string(domain.PolizaVigente) {
-				vig++
+			if pz, ok := w.polizas[id]; ok {
+				total++
+				if pz.Estado == string(domain.PolizaVigente) {
+					vig++
+				}
 			}
 		}
 		persona := "física"
@@ -689,7 +768,7 @@ func (w *wikiIA) indiceClientes(roles map[uuid.UUID]map[uuid.UUID][]string) {
 			persona = "jurídica"
 		}
 		d.linea("| %s | %s | %s | %s | %s | %d (%d) |", enlace(cod, rel, rutaClienteIA(cod)), celdaIA(w.nombreIA(p)),
-			persona, codigo(celdaIA(w.documentoIA(p.Cliente))), celdaIA(w.localidad(p)), len(roles[p.Cliente.ID]), vig)
+			persona, codigo(celdaIA(w.documentoIA(p.Cliente))), celdaIA(w.localidad(p)), total, vig)
 	}
 	w.out[rel] = d.Bytes()
 }
@@ -739,10 +818,6 @@ func (w *wikiIA) fichasPolizas() {
 func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	cod := w.codPoliza[p.ID]
 	rel := rutaPolizaIA(cod)
-	riesgo := ""
-	if !p.DatosSalud && !w.seudonimizada() {
-		riesgo = limpio(p.DescripcionRiesgo)
-	}
 	var cobrados, pendientes, devueltos int
 	var primaRecibos, comision domain.Importe
 	for _, r := range p.Recibos {
@@ -787,7 +862,7 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 		"fecha_vencimiento", fechaYAML(p.FechaVencimiento),
 		"prima_total", importeYAML(p.PrimaTotal),
 		"recibos", strconv.Itoa(len(p.Recibos)),
-		"siniestros", strconv.Itoa(len(p.Siniestros)),
+		"siniestros", siniestrosYAML(p),
 	)
 	d.linea("# Póliza %s — %s, %s", referenciaIA(p), limpio(p.CompaniaNombre), limpio(p.RamoNombre))
 	d.linea("")
@@ -803,11 +878,12 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	if p.PrimaTotal != nil {
 		fmt.Fprintf(&resumen, "; prima total %s €", p.PrimaTotal.String())
 	}
-	fmt.Fprintf(&resumen, ". Tiene %s (%d cobrados, %d pendientes, %d devueltos) y %s.",
-		plural(len(p.Recibos), "recibo", "recibos"), cobrados, pendientes, devueltos,
-		plural(len(p.Siniestros), "siniestro", "siniestros"))
+	fmt.Fprintf(&resumen, ". Tiene %s (%d cobrados, %d pendientes, %d devueltos)",
+		plural(len(p.Recibos), "recibo", "recibos"), cobrados, pendientes, devueltos)
 	if p.DatosSalud {
-		resumen.WriteString(" Ramo con datos de salud: sin descripción del riesgo ni detalle de siniestros.")
+		resumen.WriteString(". Ramo con datos de salud: sin producto ni información de siniestros.")
+	} else {
+		fmt.Fprintf(&resumen, " y %s.", plural(len(p.Siniestros), "siniestro", "siniestros"))
 	}
 	d.linea("**Resumen:** %s", resumen.String())
 	d.linea("")
@@ -816,11 +892,8 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	d.linea("")
 	d.linea("- Compañía: %s (DGS %s)", enlace(limpio(p.CompaniaNombre), rel, rutaCompaniaIA(p.CompaniaDGS)), celdaIA(p.CompaniaDGS))
 	d.linea("- Ramo: %s (código %s)", enlace(limpio(p.RamoNombre), rel, rutaRamoIA(p.RamoCodigo)), celdaIA(p.RamoCodigo))
-	if p.Producto != "" {
+	if p.Producto != "" && !p.DatosSalud {
 		d.linea("- Producto: %s", limpio(p.Producto))
-	}
-	if riesgo != "" {
-		d.linea("- Riesgo: %s", riesgo)
 	}
 	d.linea("- Estado: %s", p.Estado)
 	if p.FormaPago != "" {
@@ -867,11 +940,12 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	d.linea("## Siniestros")
 	d.linea("")
 	switch {
+	case p.DatosSalud:
+		// Ni siquiera cuántos: junto al nombre del asegurado revelaría
+		// sucesos de salud (art. 9 RGPD).
+		d.linea("No se incluye información de siniestros: es un ramo con datos de salud (art. 9 RGPD).")
 	case len(p.Siniestros) == 0:
 		d.linea("Sin siniestros.")
-	case p.DatosSalud:
-		d.linea("%s. El detalle no se incluye: es un ramo con datos de salud (art. 9 RGPD).",
-			plural(len(p.Siniestros), "siniestro", "siniestros"))
 	default:
 		d.linea("| Siniestro | Estado | Ocurrencia | Apertura | Cierre | Reserva | Pagado |")
 		d.linea("|---|---|---|---|---|---|---|")
@@ -884,6 +958,15 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	}
 	d.linea("")
 	w.out[rel] = d.Bytes()
+}
+
+// siniestrosYAML es el número de siniestros de una póliza, salvo en los ramos
+// de salud (no consta).
+func siniestrosYAML(p *ports.PolizaIA) string {
+	if p.DatosSalud {
+		return ""
+	}
+	return strconv.Itoa(len(p.Siniestros))
 }
 
 func fechaYAML(t *time.Time) string {
@@ -1532,13 +1615,14 @@ func (w *wikiIA) agents() {
 	reglas := []string{
 		"No hay IBAN, cuentas ni datos bancarios, ni los ficheros EIAC originales, ni los adjuntos de los siniestros.",
 		"Las descripciones de los siniestros y los mensajes con las compañías no se incluyen (pueden tener datos de salud o de terceros).",
-		"En los ramos con datos de salud no hay descripción del riesgo, y de sus siniestros solo consta cuántos hay.",
+		"No hay descripción del riesgo de ninguna póliza (puede llevar direcciones o matrículas).",
+		"En los ramos con datos de salud no hay producto ni ninguna información de siniestros por póliza; en los resúmenes solo cuentan en los totales.",
 		"Las personas jurídicas aparecen con su nombre y su CIF completos: no son datos personales.",
 	}
 	if w.seudonimizada() {
 		reglas = append(reglas,
 			"Las personas físicas están **seudonimizadas**: solo aparecen por su código `CLI-…`, sin nombre, documento, contactos ni fecha de nacimiento.",
-			"De su domicilio solo consta la provincia, y no hay descripción del riesgo de ninguna póliza (puede identificar a la persona: matrículas, direcciones).")
+			"De su domicilio solo consta la provincia.")
 	} else {
 		reglas = append(reglas,
 			"De las personas físicas consta el nombre, pero el DNI/NIE está enmascarado (solo cuatro cifras, al estilo de la AEPD: `***4567**`).",

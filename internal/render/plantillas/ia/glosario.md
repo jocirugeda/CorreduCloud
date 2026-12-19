@@ -13,7 +13,7 @@ en la wiki de cartera de CorreduCloud.
   `C0058` o `M0083`.
 - **Ramo**: tipo de seguro (autos, hogar, vida…), con el código del estándar
   EIAC. Los ramos **de salud** tratan datos de categoría especial (art. 9
-  RGPD): sus fichas no tienen descripción del riesgo ni detalle de siniestros.
+  RGPD): sus pólizas no muestran el producto ni datos de siniestros.
 
 ## Pólizas
 

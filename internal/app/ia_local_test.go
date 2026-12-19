@@ -62,6 +62,12 @@ func TestExportadorIA(t *testing.T) {
 		t.Errorf("permisos de AGENTS.md: %v (quiero 0600: lleva datos personales)", info.Mode().Perm())
 	}
 
+	// Un temporal de una generación interrumpida se borra.
+	tmp := filepath.Join(dir, "clientes", ".correducloud-123.tmp")
+	if err := os.WriteFile(tmp, []byte("datos"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	// Sin cambios no se reescribe nada.
 	res, err = e.Exportar(ctx)
 	if err != nil {
@@ -69,6 +75,9 @@ func TestExportadorIA(t *testing.T) {
 	}
 	if res.Escritos != 0 || res.Iguales != res.Ficheros || res.Borrados != 0 {
 		t.Errorf("segunda generación: %+v", res)
+	}
+	if _, err := os.Stat(tmp); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("el temporal sigue: %v", err)
 	}
 
 	// Lo que sale de la cartera se borra.
