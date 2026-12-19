@@ -224,6 +224,40 @@ func TestPublicacionVault(t *testing.T) {
 		t.Errorf("tarjetas: %d", len(ts))
 	}
 
+	// Canal IA_LOCAL: toda la cartera, y ningún documento completo de una
+	// persona física en la wiki.
+	corpus, err := postgres.NewRepository(tx).CorpusIA(ctx)
+	if err != nil {
+		t.Fatalf("corpus IA: %v", err)
+	}
+	if len(corpus.Clientes) != len(agenda) {
+		t.Errorf("corpus IA: %d clientes, %d en la agenda", len(corpus.Clientes), len(agenda))
+	}
+	recibos, siniestros := 0, 0
+	for _, p := range corpus.Polizas {
+		recibos += len(p.Recibos)
+		siniestros += len(p.Siniestros)
+	}
+	for que, n := range map[string]int{
+		`SELECT count(*) FROM poliza`: len(corpus.Polizas), `SELECT count(*) FROM recibo`: recibos,
+		`SELECT count(*) FROM siniestro`: siniestros,
+	} {
+		if want := contar(t, ctx, tx, que); n != want {
+			t.Errorf("corpus IA: %s = %d, leídos %d", que, want, n)
+		}
+	}
+	wiki, _ := render.WikiIA(corpus, render.PrivacidadMinimizada)
+	for _, p := range corpus.Clientes {
+		if p.Cliente.TipoPersona == "J" {
+			continue
+		}
+		for rel, datos := range wiki {
+			if strings.Contains(string(datos), p.Cliente.Documento) {
+				t.Errorf("wiki IA: %s contiene el documento completo de una persona física", rel)
+			}
+		}
+	}
+
 	if rotos := enlacesRotos(t, dirVault); len(rotos) > 0 {
 		t.Errorf("wikilinks sin destino: %v", rotos)
 	}

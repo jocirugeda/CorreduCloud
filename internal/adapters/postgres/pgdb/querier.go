@@ -91,6 +91,7 @@ type Querier interface {
 	ListIncidenciasByFichero(ctx context.Context, ficheroID uuid.UUID) ([]IncidenciaIngestum, error)
 	// Intervenciones de todas las pólizas, con lo que la agenda muestra de ellas.
 	ListIntervencionesAgenda(ctx context.Context) ([]ListIntervencionesAgendaRow, error)
+	ListIntervinientesIA(ctx context.Context) ([]PolizaInterviniente, error)
 	ListIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesPolizaRow, error)
 	ListIntervinientesVault(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesVaultRow, error)
 	ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID) ([]MovimientoPoliza, error)
@@ -107,7 +108,12 @@ type Querier interface {
 	// documento, si hubiera varios), en una sola consulta, para su nota de
 	// desglose por ramos.
 	ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]ListPolizasCompaniaRow, error)
+	// Canal IA_LOCAL (ADR 0006): lectura en bloque de la cartera para la wiki de
+	// la IA local. Se leen en una misma instantánea (REPEATABLE READ).
+	// Todas las pólizas con su compañía y su ramo.
+	ListPolizasIA(ctx context.Context) ([]ListPolizasIARow, error)
 	ListRamos(ctx context.Context) ([]Ramo, error)
+	ListRecibosIA(ctx context.Context) ([]Recibo, error)
 	ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) ([]Recibo, error)
 	ListRecibosPendientesTomador(ctx context.Context, clienteID uuid.UUID) ([]Recibo, error)
 	ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Recibo, error)
@@ -122,6 +128,7 @@ type Querier interface {
 	// Siniestros de una compañía con un número dado (el número es único por
 	// póliza, no por compañía).
 	ListSiniestrosByNumero(ctx context.Context, arg ListSiniestrosByNumeroParams) ([]ListSiniestrosByNumeroRow, error)
+	ListSiniestrosIA(ctx context.Context) ([]Siniestro, error)
 	ListSiniestrosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Siniestro, error)
 	// Pólizas vigentes que vencen en [desde, hasta]. Usa el índice parcial
 	// poliza_vencimiento_vigente_idx.

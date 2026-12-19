@@ -19,23 +19,33 @@ var _ ports.AgendaRepo = (*Repository)(nil)
 // intervenciones en una misma instantánea (REPEATABLE READ), para que la
 // agenda no mezcle dos ingestas.
 func (r *Repository) Agenda(ctx context.Context) ([]ports.PersonaAgenda, error) {
-	// Con un pool, transacción propia de solo lectura; dentro de otra
-	// transacción (tests), un savepoint que comparte su instantánea.
-	var tx pgx.Tx
-	var err error
-	if b, ok := r.db.(interface {
-		BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
-	}); ok {
-		tx, err = b.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	} else {
-		tx, err = r.db.Begin(ctx)
-	}
+	tx, err := r.abrirLectura(ctx)
 	if err != nil {
 		return nil, infra(err, "agenda: abrir transacción")
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // solo lectura
-	q := pgdb.New(tx)
+	out, err := personasAgenda(ctx, pgdb.New(tx))
+	if err != nil {
+		return nil, err
+	}
+	return out, tx.Commit(ctx)
+}
 
+// abrirLectura abre una transacción de solo lectura con una instantánea
+// estable (REPEATABLE READ). Dentro de otra transacción (tests), un
+// savepoint que comparte su instantánea.
+func (r *Repository) abrirLectura(ctx context.Context) (pgx.Tx, error) {
+	if b, ok := r.db.(interface {
+		BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
+	}); ok {
+		return b.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	}
+	return r.db.Begin(ctx)
+}
+
+// personasAgenda lee los clientes de la agenda con sus contactos e
+// intervenciones.
+func personasAgenda(ctx context.Context, q *pgdb.Queries) ([]ports.PersonaAgenda, error) {
 	clientes, err := q.ListClientesAgenda(ctx)
 	if err != nil {
 		return nil, infra(err, "agenda: clientes")
@@ -78,7 +88,7 @@ func (r *Repository) Agenda(ctx context.Context) ([]ports.PersonaAgenda, error) 
 		})
 		principalesDeContacto(&p.Cliente, p.Contactos)
 	}
-	return out, tx.Commit(ctx)
+	return out, nil
 }
 
 // principalesDeContacto rellena email, teléfono (móvil antes que fijo) y

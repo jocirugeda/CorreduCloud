@@ -71,7 +71,7 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 	if info, err := os.Stat(filepath.Join(vault, ".obsidian")); err != nil || !info.IsDir() {
 		return res, fmt.Errorf("%w (%s)", ErrNoEsVault, vault)
 	}
-	if err := prepararDestino(dir); err != nil {
+	if err := prepararDestino(dir, MarcaMarkdownPuro, ErrDestinoAjeno, "export-markdown"); err != nil {
 		return res, err
 	}
 
@@ -273,12 +273,13 @@ func dentroODebajo(p, base string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// prepararDestino crea Dir con su marca, o comprueba que la lleva.
-func prepararDestino(dir string) error {
-	marca := filepath.Join(dir, MarcaMarkdownPuro)
+// prepararDestino crea dir con su marca (nombre de fichero), o comprueba que
+// la lleva; ajeno es el error si dir tiene otro contenido.
+func prepararDestino(dir, nombreMarca string, ajeno error, generador string) error {
+	marca := filepath.Join(dir, nombreMarca)
 	if info, err := os.Lstat(marca); err == nil {
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%w (%s no es un fichero)", ErrDestinoAjeno, marca)
+			return fmt.Errorf("%w (%s no es un fichero)", ajeno, marca)
 		}
 		return nil
 	}
@@ -291,9 +292,9 @@ func prepararDestino(dir string) error {
 	case err != nil:
 		return err
 	case len(entradas) > 0:
-		return fmt.Errorf("%w (%s)", ErrDestinoAjeno, dir)
+		return fmt.Errorf("%w (%s)", ajeno, dir)
 	}
-	return os.WriteFile(marca, []byte("Generado por CorreduCloud (export-markdown). Se borra y reescribe solo.\n"), 0o600)
+	return os.WriteFile(marca, []byte("Generado por CorreduCloud ("+generador+"). Se borra y reescribe solo.\n"), 0o600)
 }
 
 // listarVisibles devuelve las carpetas y ficheros regulares no ocultos de

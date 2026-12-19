@@ -481,6 +481,26 @@ actualiza la documentaciona para incluir la publicacion en Nextcloud
   - el README principal: tecnología, diagrama de despliegue y seguridad;
   - `deploy/nextcloud/README.md`: agenda CardDAV, app Contactos y paneles en `markEiac`.
 
+**Prompt 25** (canal IA_LOCAL: wiki de la cartera para una IA local, Claude Code):
+
+```
+quiero generar un nuevo canal de publicacion  IA_LOCAL , sera en una carpeta local  , en esta carpeta quiero generar una wiki para que una IA local pueda responder preguntas sobre todo lo acumulado en CorreduCloud , de forma que se respete la LOPD , se debera incluir un AGENTS.md  para guiar sobre el contenido de la informacion , la idea es optimizar la distribucion de la informacion para la IA local
+```
+
+*Resultado:*
+
+- Canal local `ia_local` (ADR 0006). Con `IA_LOCAL_DIR`, el subcomando `export-ia` y el worker generan desde la BD (una instantánea `REPEATABLE READ`) una wiki en Markdown:
+  - `AGENTS.md`: contenido, cómo responder y reglas de protección de datos;
+  - `INDICE.md` y `glosario.md`;
+  - `resumen/` con las cifras ya calculadas: cartera, recibos por año, vencimientos, recibos pendientes y siniestros;
+  - una ficha por compañía, ramo, cliente (`CLI-…`) y póliza (`POL-…`), cada una con cabecera YAML y un resumen en lenguaje natural.
+- Minimización LOPD/RGPD (`IA_LOCAL_PRIVACIDAD`):
+  - `minimizada`: DNI/NIE, teléfonos y emails enmascarados, solo población y provincia, solo el año de nacimiento;
+  - `seudonimizada`: personas físicas solo por código;
+  - siempre: sin IBAN, adjuntos, mensajes ni descripciones de siniestros, y sin riesgo ni detalle de siniestros en los ramos de salud.
+- Escritura con las salvaguardas de la versión Markdown: marca `.correducloud-ia`, solo lo que cambia, ficheros `0600`, poda, `-forzar` y comprobación de que no se solapa con el vault.
+- **Comprobación.** Con la cartera de ejemplo salen 156 ficheros (44 clientes y 70 pólizas). Los totales por compañía cuadran con la BD, no hay ningún enlace roto y no aparece ningún documento ni contacto completo de persona física.
+
 ---
 
 ### 7. Pull Requests

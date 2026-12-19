@@ -37,6 +37,11 @@ type Config struct {
 	// entonces el canal contactos entra en los canales por defecto: la
 	// agenda publica datos personales y debe activarse a sabiendas.
 	ContactosConfigurados bool
+
+	// Wiki de la cartera para una IA local (canal IA_LOCAL, ADR 0006). Sin
+	// IA_LOCAL_DIR no se genera.
+	IALocalDir        string // IA_LOCAL_DIR: directorio local donde se genera
+	IALocalPrivacidad string // IA_LOCAL_PRIVACIDAD: minimizada (por defecto) o seudonimizada
 }
 
 // ReplicaNextcloud indica si está configurada la réplica del vault en Nextcloud.
@@ -47,6 +52,16 @@ const (
 	CanalObsidian  = "obsidian"  // el vault tal cual, en NEXTCLOUD_DIR
 	CanalMarkdown  = "markdown"  // la versión Markdown puro, en NEXTCLOUD_MD_DIR
 	CanalContactos = "contactos" // la agenda de contactos, por CardDAV en NEXTCLOUD_CONTACTOS_LIBRETA
+)
+
+// CanalIALocal es el canal local de la wiki para la IA (IA_LOCAL_DIR): no se
+// replica en Nextcloud, así que no es un valor de NEXTCLOUD_CANALES.
+const CanalIALocal = "ia_local"
+
+// Niveles de IA_LOCAL_PRIVACIDAD.
+const (
+	PrivacidadMinimizada    = "minimizada"
+	PrivacidadSeudonimizada = "seudonimizada"
 )
 
 // CanalesNextcloud devuelve los canales que se replican: los de
@@ -111,6 +126,12 @@ func LoadConfig() (Config, error) {
 
 		NextcloudContactosLibreta: valorOr("NEXTCLOUD_CONTACTOS_LIBRETA", "correducloud"),
 		NextcloudContactosGrupo:   strings.TrimSpace(os.Getenv("NEXTCLOUD_CONTACTOS_GRUPO")),
+
+		IALocalDir:        os.Getenv("IA_LOCAL_DIR"),
+		IALocalPrivacidad: strings.ToLower(strings.TrimSpace(valorOr("IA_LOCAL_PRIVACIDAD", PrivacidadMinimizada))),
+	}
+	if c.IALocalPrivacidad != PrivacidadMinimizada && c.IALocalPrivacidad != PrivacidadSeudonimizada {
+		return c, fmt.Errorf("%w: IA_LOCAL_PRIVACIDAD debe ser %s o %s", ErrConfig, PrivacidadMinimizada, PrivacidadSeudonimizada)
 	}
 	c.ContactosConfigurados = strings.TrimSpace(os.Getenv("NEXTCLOUD_CONTACTOS_LIBRETA")) != ""
 	mb, err := strconv.ParseInt(valorOr("EIAC_MAX_MB", "100"), 10, 64)
@@ -135,6 +156,7 @@ func (c Config) Requerir(nombres ...string) error {
 		"NEXTCLOUD_DIR":      c.NextcloudDir,
 		"MARKDOWN_DIR":       c.MarkdownDir,
 		"NEXTCLOUD_MD_DIR":   c.NextcloudMDDir,
+		"IA_LOCAL_DIR":       c.IALocalDir,
 	}
 	var faltan []error
 	for _, n := range nombres {

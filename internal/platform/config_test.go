@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"errors"
 	"slices"
 	"testing"
 )
@@ -28,5 +29,24 @@ func TestCanalesNextcloud(t *testing.T) {
 	// Sin NEXTCLOUD_CONTACTOS_LIBRETA, contactos no entra por defecto.
 	if got, _ := (Config{DBDSN: "postgres://x"}).CanalesNextcloud(); !slices.Equal(got, []string{CanalObsidian}) {
 		t.Errorf("contactos sin configurar: %v", got)
+	}
+}
+
+func TestPrivacidadIALocal(t *testing.T) {
+	t.Setenv("EIAC_MAX_MB", "")
+	for valor, want := range map[string]string{
+		"":               PrivacidadMinimizada,
+		" Seudonimizada": PrivacidadSeudonimizada,
+		"minimizada":     PrivacidadMinimizada,
+	} {
+		t.Setenv("IA_LOCAL_PRIVACIDAD", valor)
+		cfg, err := LoadConfig()
+		if err != nil || cfg.IALocalPrivacidad != want {
+			t.Errorf("IA_LOCAL_PRIVACIDAD=%q: %q, %v (quiero %q)", valor, cfg.IALocalPrivacidad, err, want)
+		}
+	}
+	t.Setenv("IA_LOCAL_PRIVACIDAD", "ninguna")
+	if _, err := LoadConfig(); !errors.Is(err, ErrConfig) {
+		t.Errorf("IA_LOCAL_PRIVACIDAD inválida: %v", err)
 	}
 }
