@@ -501,6 +501,23 @@ quiero generar un nuevo canal de publicacion  IA_LOCAL , sera en una carpeta loc
 - Escritura con las salvaguardas de la versión Markdown: marca `.correducloud-ia`, solo lo que cambia, ficheros `0600`, poda, `-forzar` y comprobación de que no se solapa con el vault.
 - **Comprobación.** Con la cartera de ejemplo salen 156 ficheros (44 clientes y 70 pólizas). Los totales por compañía cuadran con la BD, no hay ningún enlace roto y no aparece ningún documento ni contacto completo de persona física.
 
+**Prompt 26** (regenerar y publicar por todos los canales, Claude Code):
+
+```
+regenera la documentacion y  vuelve a publicar  por todos los canales incluyendo Ia_local
+```
+
+*Resultado:*
+
+- Cartera de ejemplo reconstruida desde cero, con BD nueva: 16 ficheros EIAC ingeridos y 507 eventos publicados en el vault, sin fallos.
+- Publicada en el Nextcloud local por los cuatro canales:
+  - `obsidian`: 521 ficheros en `eiac`;
+  - `markdown`: 521 ficheros en `/MarkdownEIAC`, con 9100 enlaces y ninguno sin resolver;
+  - `contactos`: 44 tarjetas en la libreta `correducloud`, compartida con `correduria`;
+  - `ia_local`: 156 ficheros en `ia-local-ejemplo`.
+- La BD nueva cambia todos los UUID. Por eso las salvaguardas de `contactos` e `ia_local` detuvieron la sustitución completa, y hubo que repetirla con `-forzar`.
+- Una pasada final del worker deja todo igual, sin fallos.
+
 ---
 
 ### 7. Pull Requests
