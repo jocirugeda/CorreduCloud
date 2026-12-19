@@ -44,9 +44,9 @@ Las variables van en el `.env` de CorreduCloud (plantilla en [.env.example](../.
 | `NEXTCLOUD_USER` | — | Usuario de servicio, sin privilegios de administración. |
 | `NEXTCLOUD_PASSWORD` | — | **Contraseña de aplicación** del usuario de servicio (no la de inicio de sesión). |
 | `NEXTCLOUD_DIR` | `eiac` | Carpeta del canal `obsidian`. |
-| `MARKDOWN_DIR` | — | Directorio local donde se genera la versión Markdown, fuera de `VAULT_DIR`. Con él, la versión Markdown se genera siempre, aunque no se replique. |
+| `MARKDOWN_DIR` | — | Directorio local donde se genera la versión Markdown, fuera de `VAULT_DIR`. Con él, el `worker` y `publish-nextcloud` sin `-canal` generan la versión Markdown aunque no se replique (también sin `NEXTCLOUD_URL`, en el worker); `export-markdown` la genera siempre. `-canal obsidian` no la genera. |
 | `NEXTCLOUD_MD_DIR` | `markEiac` | Carpeta del canal `markdown`. No puede solaparse con `NEXTCLOUD_DIR`. |
-| `NEXTCLOUD_CONTACTOS_LIBRETA` | `correducloud` | URI de la libreta del canal `contactos`. **Definirla activa el canal** (con `DB_DSN`). |
+| `NEXTCLOUD_CONTACTOS_LIBRETA` | `correducloud` | URI de la libreta del canal `contactos`. Definirla añade el canal a los canales por defecto (con `DB_DSN`). El canal también se activa con `NEXTCLOUD_CANALES=contactos` o `-canal contactos`, y entonces usa este valor por defecto. |
 | `NEXTCLOUD_CONTACTOS_GRUPO` | — | Grupo de Nextcloud con el que se comparte la libreta **de solo lectura**. Vacío: no se comparte. |
 | `NEXTCLOUD_CANALES` | ver abajo | Canales que se publican, separados por comas: `obsidian`, `markdown`, `contactos`. |
 
@@ -111,15 +111,16 @@ correducloud publish-nextcloud -canal markdown
 NEXTCLOUD_CONTACTOS_LIBRETA=correducloud correducloud publish-nextcloud -canal contactos
 ```
 
-Con `http`, CorreduCloud solo avisa de que la contraseña viaja sin cifrar cuando el host no es local.
+Con `http`, CorreduCloud avisa de que la contraseña viaja sin cifrar salvo si el host es local. Cuentan como locales: `localhost`, las IP de loopback y privadas (por ejemplo `192.168.x.x`) y los nombres sin punto (por ejemplo, un contenedor `nextcloud` de la misma red de Docker).
 
 ## Salvaguardas
 
 | Situación | Qué hace | Cómo forzar |
 |---|---|---|
-| `VAULT_DIR` sin `.obsidian/` o sin ficheros | No replica el canal `obsidian` (`ErrNoEsVault`, `ErrVaultVacio`) | Corrige `VAULT_DIR` |
+| Directorio de origen sin su marca (`.obsidian/` en el canal `obsidian`, `.correducloud-markdown` en el canal `markdown`) o sin ficheros | No replica ese canal (`ErrNoEsVault`, `ErrVaultVacio`) | Corrige `VAULT_DIR` o `MARKDOWN_DIR` (o ejecuta `export-markdown`) |
 | `MARKDOWN_DIR` con ficheros ajenos (sin la marca `.correducloud-markdown`) o dentro del vault | No genera ni replica el canal `markdown` | Usa un directorio vacío |
 | La réplica borraría más de la mitad de los ficheros remotos (y más de 20) | Se detiene sin tocar nada (`ErrBorradoMasivo`) | `-forzar` |
+| Regenerar `MARKDOWN_DIR` borraría más de la mitad de sus ficheros (y más de 20) | No genera ni replica el canal `markdown` (`ErrBorradoMasivo`) | `-forzar` |
 | La agenda no tiene personas pero la libreta tiene tarjetas propias | No borra nada (`ErrAgendaVacia`) | `-forzar` |
 | La sincronización borraría más de la mitad de las tarjetas propias (y al menos 5) | Se detiene (`ErrBorradoMasivoContactos`) | `-forzar`, que además vuelve a subir todas las tarjetas |
 | `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` solapadas | Error de configuración | Usa carpetas distintas |
@@ -144,7 +145,7 @@ En los logs, cada canal deja una línea de resumen:
 Una segunda pasada sin cambios debe dar `subidos: 0` y `subidas: 0`. Desde la línea de comandos:
 
 ```bash
-# Ficheros del canal markdown
+# Entradas del primer nivel del canal markdown (el recuento incluye la propia carpeta: resta 1)
 curl -s -u "$NEXTCLOUD_USER:$NEXTCLOUD_PASSWORD" -X PROPFIND -H 'Depth: 1' \
   "$NEXTCLOUD_URL/remote.php/dav/files/$NEXTCLOUD_USER/markEiac/" | grep -c '<d:response>'
 # Tarjeta de un cliente (UID correducloud-<uuid del cliente>)
@@ -172,5 +173,5 @@ curl -s -u "$NEXTCLOUD_USER:$NEXTCLOUD_PASSWORD" -X PROPFIND -H 'Depth: 0' -H 'C
 
 - El usuario de servicio solo escribe en sus carpetas (`eiac`, `markEiac`) y en su libreta. Compártelas **en solo lectura** y solo con el grupo autorizado: el vault contiene datos de salud y la agenda contiene datos personales (documento, teléfonos, emails y pólizas).
 - Fuera del entorno local, usa siempre `https`.
-- La compartición de la libreta se reafirma en cada sincronización. Para dejar de compartirla, quita `NEXTCLOUD_CONTACTOS_GRUPO`. Si solo se retira la compartición en Nextcloud, la siguiente sincronización la vuelve a crear.
+- Con `NEXTCLOUD_CONTACTOS_GRUPO` definida, la compartición de la libreta se reafirma en cada sincronización: si solo se retira en Nextcloud, la siguiente sincronización la vuelve a crear. Para dejar de compartirla hay que hacer las dos cosas: quitar la variable, que solo deja de reafirmarla y **no revoca** lo ya compartido, y retirar la compartición en Nextcloud (app Contactos › libreta › Compartir).
 - Las carpetas y la libreta se pueden reconstruir en cualquier momento desde el vault y la base de datos (`publish-nextcloud -forzar`). No hace falta incluirlas en las copias de seguridad.

@@ -46,4 +46,4 @@ F6 («Contactos unificados») une en un solo cliente, por NIF/CIF/NIE, todo lo q
 - La libreta es de solo lectura para el equipo. Las ediciones del dueño en tarjetas propias se mantienen hasta que cambian los datos de la persona en CorreduCloud; entonces se sustituyen. Para datos propios, mejor crear tarjetas aparte.
 - Cada sincronización relee la agenda entera y la lista de la libreta (sin descargar las tarjetas). Para cientos o pocos miles de personas es barato. Si crece mucho, se puede pasar a `sync-collection` (RFC 6578).
 - Las tarjetas no llevan datos de salud: solo identidad (con el documento), contacto y pólizas. Las ve todo el grupo con el que se comparte la libreta, así que hay que elegir ese grupo con criterio.
-- Con grupo, la compartición se reafirma en cada pasada. Si un administrador la quita, vuelve a aparecer: para dejar de compartir hay que quitar `NEXTCLOUD_CONTACTOS_GRUPO`.
+- Con grupo, la compartición se reafirma en cada pasada: si un administrador la quita, vuelve a aparecer. Para dejar de compartir hay que quitar `NEXTCLOUD_CONTACTOS_GRUPO` y además retirar la compartición en Nextcloud. Quitar la variable no revoca lo ya compartido.
