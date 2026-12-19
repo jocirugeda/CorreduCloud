@@ -94,6 +94,13 @@ func (r *Repository) FichaCliente(ctx context.Context, id uuid.UUID) (ports.Fich
 		)
 	})
 
+	if f.Contactos, err = contactosVault(ctx, q, id); err != nil {
+		return ports.FichaClienteVault{}, err
+	}
+	if f.Relacionados, err = relacionadosVault(ctx, q, id, polizas); err != nil {
+		return ports.FichaClienteVault{}, err
+	}
+
 	recibos, err := q.ListRecibosPendientesTomador(ctx, id)
 	if err != nil {
 		return ports.FichaClienteVault{}, infra(err, "recibos pendientes del cliente %s", id)
@@ -238,6 +245,51 @@ func (r *Repository) Informe(ctx context.Context, id uuid.UUID) (ports.InformeVa
 		})
 	}
 	return inf, nil
+}
+
+// Compania implementa ports.PublicacionRepo.
+func (r *Repository) Compania(ctx context.Context, id uuid.UUID) (ports.NotaCompaniaVault, error) {
+	q := pgdb.New(r.db)
+	c, err := q.GetCompaniaVault(ctx, id)
+	if err != nil {
+		return ports.NotaCompaniaVault{}, noEncontrado(err, "compañía %s", id)
+	}
+	n := ports.NotaCompaniaVault{Compania: ports.CompaniaVault{
+		ID: c.ID, DGS: c.CodigoDgs, Nombre: c.Nombre, Etiqueta: c.Etiqueta, Actualizado: c.ActualizadoEn.Time,
+	}}
+	// Una sola consulta: la nota solo muestra la póliza, su ramo y su tomador.
+	filas, err := q.ListPolizasCompania(ctx, id)
+	if err != nil {
+		return ports.NotaCompaniaVault{}, infra(err, "pólizas de la compañía %s", id)
+	}
+	for _, f := range filas {
+		tomador := clienteVault(f.Cliente)
+		n.Polizas = append(n.Polizas, ports.PolizaVault{
+			ID:                 f.Poliza.ID,
+			CompaniaID:         c.ID,
+			CompaniaDGS:        c.CodigoDgs,
+			CompaniaNombre:     c.Nombre,
+			CompaniaEtiqueta:   c.Etiqueta,
+			RamoCodigo:         f.RamoCodigo,
+			RamoNombre:         f.RamoNombre,
+			RamoEtiqueta:       f.RamoEtiqueta,
+			DatosSalud:         f.DatosSalud,
+			Numero:             f.Poliza.NumeroPoliza,
+			Certificado:        f.Poliza.Certificado,
+			Estado:             f.Poliza.Estado,
+			FechaEfecto:        f.Poliza.FechaEfecto.Time,
+			FechaEfectoInicial: f.Poliza.FechaEfectoInicial.Time,
+			NuevaProduccion:    f.Poliza.NuevaProduccion,
+			FechaVencimiento:   fechaBD(f.Poliza.FechaVencimiento),
+			FormaPago:          f.Poliza.FormaPago.String,
+			PrimaTotal:         importeBD(f.Poliza.PrimaTotal),
+			VaultCarpeta:       f.Poliza.VaultCarpeta.String,
+			Actualizado:        f.Poliza.ActualizadoEn.Time,
+			Tomador:            tomador,
+			Intervinientes:     []ports.IntervinienteVault{{Rol: string(domain.RolTomador), Cliente: tomador}},
+		})
+	}
+	return n, nil
 }
 
 // NotaPublicada implementa ports.PublicacionRepo.
@@ -398,6 +450,83 @@ func contactosPrincipales(ctx context.Context, q *pgdb.Queries, c *ports.Cliente
 	return nil
 }
 
+// contactosVault son todos los datos de contacto de un cliente, por tipo y
+// con el principal primero.
+func contactosVault(ctx context.Context, q *pgdb.Queries, id uuid.UUID) ([]ports.ContactoVault, error) {
+	contactos, err := q.ListContactosCliente(ctx, id)
+	if err != nil {
+		return nil, infra(err, "contactos del cliente %s", id)
+	}
+	out := make([]ports.ContactoVault, 0, len(contactos))
+	for _, ct := range contactos {
+		out = append(out, ports.ContactoVault{Tipo: ct.Tipo, Valor: ct.Valor, Principal: ct.Principal})
+	}
+	slices.SortStableFunc(out, func(a, b ports.ContactoVault) int {
+		return cmp.Compare(rangoTipoContacto(a.Tipo), rangoTipoContacto(b.Tipo))
+	})
+	return out, nil
+}
+
+// rangoTipoContacto ordena los contactos: teléfonos, email y dirección.
+func rangoTipoContacto(tipo string) int {
+	switch domain.TipoContacto(tipo) {
+	case domain.ContactoMovil:
+		return 0
+	case domain.ContactoTelefono:
+		return 1
+	case domain.ContactoEmail:
+		return 2
+	}
+	return 3
+}
+
+// relacionadosVault son las personas que comparten alguna póliza con el
+// cliente (todas están en polizas, las del cliente): las tomadoras primero.
+func relacionadosVault(ctx context.Context, q *pgdb.Queries, id uuid.UUID, polizas map[uuid.UUID]ports.PolizaVault) ([]ports.RelacionadoVault, error) {
+	filas, err := q.ListRelacionadosCliente(ctx, id)
+	if err != nil {
+		return nil, infra(err, "personas relacionadas con el cliente %s", id)
+	}
+	indice := map[uuid.UUID]int{}
+	var out []ports.RelacionadoVault
+	for _, fl := range filas {
+		i, ok := indice[fl.ClienteID]
+		if !ok {
+			c, err := q.GetCliente(ctx, fl.ClienteID)
+			if err != nil {
+				return nil, noEncontrado(err, "cliente %s", fl.ClienteID)
+			}
+			r := ports.RelacionadoVault{Cliente: clienteVault(c)}
+			if err := contactosPrincipales(ctx, q, &r.Cliente); err != nil {
+				return nil, err
+			}
+			i = len(out)
+			indice[fl.ClienteID] = i
+			out = append(out, r)
+		}
+		out[i].Vinculos = append(out[i].Vinculos, ports.VinculoVault{Poliza: polizas[fl.PolizaID], Roles: fl.Roles})
+	}
+	for i := range out {
+		slices.SortFunc(out[i].Vinculos, func(a, b ports.VinculoVault) int {
+			return cmp.Compare(render.NombrePoliza(a.Poliza), render.NombrePoliza(b.Poliza))
+		})
+	}
+	slices.SortFunc(out, func(a, b ports.RelacionadoVault) int {
+		return cmp.Or(
+			-cmp.Compare(boolInt(a.EsTomador()), boolInt(b.EsTomador())),
+			cmp.Compare(render.NombreCliente(a.Cliente), render.NombreCliente(b.Cliente)),
+		)
+	})
+	return out, nil
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func polizaVault(ctx context.Context, q *pgdb.Queries, id uuid.UUID) (ports.PolizaVault, error) {
 	f, err := q.GetPolizaVault(ctx, id)
 	if err != nil {
@@ -405,6 +534,7 @@ func polizaVault(ctx context.Context, q *pgdb.Queries, id uuid.UUID) (ports.Poli
 	}
 	p := ports.PolizaVault{
 		ID:                 f.Poliza.ID,
+		CompaniaID:         f.Poliza.CompaniaID,
 		CompaniaDGS:        f.CompaniaDgs,
 		CompaniaNombre:     f.CompaniaNombre,
 		CompaniaEtiqueta:   f.CompaniaEtiqueta,

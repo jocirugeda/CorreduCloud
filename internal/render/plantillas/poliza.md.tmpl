@@ -4,6 +4,7 @@ tipo: poliza
 id: {{$p.ID}}
 cliente: {{enlace (nombreCliente $p.Tomador)}}
 compania: {{q $p.CompaniaNombre}}
+compania_nota: {{enlace (companiaPoliza $p)}}
 compania_dgs: {{$p.CompaniaDGS}}
 ramo: {{q $p.RamoNombre}}
 grupo_ramo: {{q (grupoRamo $p.RamoCodigo)}}
@@ -29,7 +30,7 @@ datos_salud: {{$p.DatosSalud}}
 | | |
 |---|---|
 | Tomador | [[{{nombreCliente $p.Tomador}}]] |
-| Compañía | {{celda $p.CompaniaNombre}} ({{$p.CompaniaDGS}}) |
+| Compañía | [[{{companiaPoliza $p}}]] |
 | Ramo | {{celda $p.RamoNombre}} |
 | Número | {{celda $p.Numero}}{{if $p.Certificado}} · certificado {{celda $p.Certificado}}{{end}} |
 {{- if $p.Producto}}

@@ -128,28 +128,52 @@ func vallaDe(linea string) string {
 
 // sinFrontMatter quita el bloque de propiedades inicial (--- … ---).
 func sinFrontMatter(texto string) string {
-	if !strings.HasPrefix(texto, "---\n") {
-		return texto
+	if fin, ok := finFrontMatter(texto); ok {
+		return texto[fin:]
 	}
-	resto := texto[len("---\n"):]
-	for off := 0; off <= len(resto); {
-		fin := strings.IndexByte(resto[off:], '\n')
-		linea := resto[off:]
+	return texto
+}
+
+// frontMatter devuelve el YAML del bloque de propiedades inicial.
+func frontMatter(texto string) (string, bool) {
+	fin, ok := finFrontMatter(texto)
+	if !ok {
+		return "", false
+	}
+	yamlTexto := texto[len("---\n"):fin]
+	// Sin la línea de cierre.
+	yamlTexto = strings.TrimRight(yamlTexto, "\n")
+	if i := strings.LastIndexByte(yamlTexto, '\n'); i >= 0 {
+		return yamlTexto[:i+1], true
+	}
+	return "", true
+}
+
+// finFrontMatter da dónde acaba el bloque (--- … ---) que abre el texto,
+// tras la línea de cierre.
+func finFrontMatter(texto string) (int, bool) {
+	if !strings.HasPrefix(texto, "---\n") {
+		return 0, false
+	}
+	inicio := len("---\n")
+	for off := inicio; off <= len(texto); {
+		fin := strings.IndexByte(texto[off:], '\n')
+		linea := texto[off:]
 		if fin >= 0 {
-			linea = resto[off : off+fin]
+			linea = texto[off : off+fin]
 		}
 		if strings.TrimRight(linea, " \t") == "---" {
 			if fin < 0 {
-				return ""
+				return len(texto), true
 			}
-			return resto[off+fin+1:]
+			return off + fin + 1, true
 		}
 		if fin < 0 {
 			break
 		}
 		off += fin + 1
 	}
-	return texto // sin cierre: no es front matter
+	return 0, false // sin cierre: no es front matter
 }
 
 func convertirLinea(linea, ruta string, resolver ResolverNota, res *ResumenMarkdownPuro) string {
@@ -297,26 +321,25 @@ func partes(p string) []string {
 }
 
 // InicioMarkdownPuro genera la portada de la versión Markdown: sustituye al
-// Inicio.md del vault, cuyos paneles (Bases) y etiquetas son de Obsidian, por
-// índices de clientes e informes de ingesta con enlaces relativos. Las rutas
-// son relativas a la raíz y se ordenan como llegan.
-func InicioMarkdownPuro(clientes, informes []string) []byte {
+// Inicio.md del vault, cuyos paneles embebidos y etiquetas son de Obsidian,
+// por índices de paneles, clientes e informes de ingesta con enlaces
+// relativos. Las rutas son relativas a la raíz y se ordenan como llegan.
+func InicioMarkdownPuro(clientes, informes, paneles []string) []byte {
 	var b bytes.Buffer
 	b.WriteString("# CorreduCloud\n\n")
-	b.WriteString("> **Información.** Versión en Markdown de la cartera de la correduría, generada por CorreduCloud a partir de la base de datos. Se regenera sola: no la edites. Los paneles de vencimientos, recibos pendientes, siniestros abiertos y la declaración a la DGSFP solo están en el vault de Obsidian.\n\n")
-	fmt.Fprintf(&b, "## Clientes (%d)\n\n", len(clientes))
-	for _, c := range clientes {
-		fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(c), ".md")), RutaRelativa(".", c))
+	b.WriteString("> **Información.** Versión en Markdown de la cartera de la correduría, generada por CorreduCloud a partir de la base de datos. Se regenera sola: no la edites. Los paneles (vencimientos, recibos pendientes, siniestros abiertos, declaración a la DGSFP…) son tablas a fecha de la última publicación.\n\n")
+	lista := func(titulo string, rutas []string, vacio string) {
+		fmt.Fprintf(&b, "## %s (%d)\n\n", titulo, len(rutas))
+		for _, r := range rutas {
+			fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(r), ".md")), RutaRelativa(".", r))
+		}
+		if len(rutas) == 0 {
+			b.WriteString(vacio + "\n")
+		}
+		b.WriteString("\n")
 	}
-	if len(clientes) == 0 {
-		b.WriteString("Sin clientes publicados.\n")
-	}
-	fmt.Fprintf(&b, "\n## Informes de ingesta (%d)\n\n", len(informes))
-	for _, i := range informes {
-		fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(i), ".md")), RutaRelativa(".", i))
-	}
-	if len(informes) == 0 {
-		b.WriteString("Sin informes.\n")
-	}
-	return b.Bytes()
+	lista("Paneles", paneles, "Sin paneles.")
+	lista("Clientes", clientes, "Sin clientes publicados.")
+	lista("Informes de ingesta", informes, "Sin informes.")
+	return append(bytes.TrimRight(b.Bytes(), "\n"), '\n')
 }

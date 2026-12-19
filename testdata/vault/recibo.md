@@ -4,6 +4,7 @@ id: 00000000-0000-0000-0000-00000000b001
 poliza: "[[MAPFRE-0960123456 (auto)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Responsabilidad civil en vehículos terrestres automóviles"
 grupo_ramo: "No Vida"
 tipo_persona: fisica

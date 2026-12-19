@@ -41,6 +41,7 @@ type Querier interface {
 	GetClienteByDocumento(ctx context.Context, documento string) (Cliente, error)
 	GetCompania(ctx context.Context, id uuid.UUID) (Companium, error)
 	GetCompaniaByCodigoDGS(ctx context.Context, codigoDgs string) (Companium, error)
+	GetCompaniaVault(ctx context.Context, id uuid.UUID) (Companium, error)
 	GetDocumentoByVaultPath(ctx context.Context, vaultPath string) (Documento, error)
 	GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error)
 	GetFicheroEIAC(ctx context.Context, id uuid.UUID) (FicheroEiac, error)
@@ -75,8 +76,12 @@ type Querier interface {
 	// Rastro de un cliente para el derecho de acceso (RGPD).
 	ListAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Auditorium, error)
 	ListAuditoriaRegistro(ctx context.Context, arg ListAuditoriaRegistroParams) ([]Auditorium, error)
+	// Clientes de la agenda: los que intervienen en alguna póliza, sin los
+	// fusionados en otro.
+	ListClientesAgenda(ctx context.Context) ([]Cliente, error)
 	ListCompaniasActivas(ctx context.Context) ([]Companium, error)
 	ListComunicacionesCliente(ctx context.Context, arg ListComunicacionesClienteParams) ([]Comunicacion, error)
+	ListContactosAgenda(ctx context.Context) ([]ContactoCliente, error)
 	ListContactosCliente(ctx context.Context, clienteID uuid.UUID) ([]ContactoCliente, error)
 	ListDocumentosCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Documento, error)
 	ListDocumentosNotaSiniestro(ctx context.Context, notaSiniestroID pgtype.Int8) ([]Documento, error)
@@ -84,6 +89,9 @@ type Querier interface {
 	ListEtiquetasDocumento(ctx context.Context, documentoID uuid.UUID) ([]Etiquetum, error)
 	ListFicherosEIAC(ctx context.Context, arg ListFicherosEIACParams) ([]FicheroEiac, error)
 	ListIncidenciasByFichero(ctx context.Context, ficheroID uuid.UUID) ([]IncidenciaIngestum, error)
+	// Intervenciones de todas las pólizas, con lo que la agenda muestra de ellas.
+	ListIntervencionesAgenda(ctx context.Context) ([]ListIntervencionesAgendaRow, error)
+	ListIntervinientesIA(ctx context.Context) ([]PolizaInterviniente, error)
 	ListIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesPolizaRow, error)
 	ListIntervinientesVault(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesVaultRow, error)
 	ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID) ([]MovimientoPoliza, error)
@@ -96,10 +104,23 @@ type Querier interface {
 	ListObjetosEIAC(ctx context.Context, arg ListObjetosEIACParams) ([]ListObjetosEIACRow, error)
 	// Pólizas de un cliente con cualquier rol, para la ficha 360º.
 	ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) ([]ListPolizasClienteRow, error)
+	// Pólizas de una compañía con su ramo y su tomador (el primero por
+	// documento, si hubiera varios), en una sola consulta, para su nota de
+	// desglose por ramos.
+	ListPolizasCompania(ctx context.Context, companiaID uuid.UUID) ([]ListPolizasCompaniaRow, error)
+	// Canal IA_LOCAL (ADR 0006): lectura en bloque de la cartera para la wiki de
+	// la IA local. Se leen en una misma instantánea (REPEATABLE READ).
+	// Todas las pólizas con su compañía y su ramo.
+	ListPolizasIA(ctx context.Context) ([]ListPolizasIARow, error)
 	ListRamos(ctx context.Context) ([]Ramo, error)
+	ListRecibosIA(ctx context.Context) ([]Recibo, error)
 	ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) ([]Recibo, error)
 	ListRecibosPendientesTomador(ctx context.Context, clienteID uuid.UUID) ([]Recibo, error)
 	ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Recibo, error)
+	// Contactos unificados (F6): ficha del cliente y agenda CardDAV de Nextcloud.
+	// Personas que comparten alguna póliza con un cliente, con sus roles en cada
+	// una.
+	ListRelacionadosCliente(ctx context.Context, clienteID uuid.UUID) ([]ListRelacionadosClienteRow, error)
 	// Pólizas en las que participa un cliente, con sus roles.
 	ListRolesCliente(ctx context.Context, clienteID uuid.UUID) ([]ListRolesClienteRow, error)
 	ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, error)
@@ -107,6 +128,7 @@ type Querier interface {
 	// Siniestros de una compañía con un número dado (el número es único por
 	// póliza, no por compañía).
 	ListSiniestrosByNumero(ctx context.Context, arg ListSiniestrosByNumeroParams) ([]ListSiniestrosByNumeroRow, error)
+	ListSiniestrosIA(ctx context.Context) ([]Siniestro, error)
 	ListSiniestrosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Siniestro, error)
 	// Pólizas vigentes que vencen en [desde, hasta]. Usa el índice parcial
 	// poliza_vencimiento_vigente_idx.

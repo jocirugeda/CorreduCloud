@@ -50,19 +50,25 @@ NEXTCLOUD_DIR=eiac
 # Versión Markdown puro: se genera en MARKDOWN_DIR (fuera de VAULT_DIR) y se replica en NEXTCLOUD_MD_DIR
 MARKDOWN_DIR=./data/markdown
 NEXTCLOUD_MD_DIR=markEiac
-# NEXTCLOUD_CANALES=markdown   # solo uno de los canales (obsidian, markdown)
+# Agenda de contactos por CardDAV (necesita DB_DSN y la app Contactos; definir la libreta la activa)
+NEXTCLOUD_CONTACTOS_LIBRETA=correducloud
+# NEXTCLOUD_CONTACTOS_GRUPO=correduria   # comparte la libreta de solo lectura con este grupo
+# NEXTCLOUD_CANALES=markdown   # solo algunos canales (obsidian, markdown, contactos)
 ```
 
 ```bash
 correducloud publish-nextcloud              # una réplica de cada canal y termina
 correducloud publish-nextcloud -canal markdown  # solo la versión Markdown
+correducloud publish-nextcloud -canal contactos # solo la agenda CardDAV (ADR 0005)
 correducloud export-markdown                # solo genera MARKDOWN_DIR, sin Nextcloud
 correducloud publish-nextcloud -vigilar     # cada 5 min (-intervalo)
 correducloud publish-nextcloud -forzar      # aunque borre más de la mitad del destino
 correducloud worker                         # con NEXTCLOUD_URL, replica al arrancar y tras publicar (y genera MARKDOWN_DIR)
 ```
 
-La réplica sube solo lo que cambió (compara el SHA-1 que Nextcloud guarda de cada fichero), crea las carpetas que faltan y borra de `eiac/` lo que ya no está en el vault. No toca nada fuera de esa carpeta (las rutas y `NEXTCLOUD_DIR` se validan). No replica un directorio sin `.obsidian/` y se detiene si fuese a borrar más de la mitad de los ficheros remotos, salvo con `-forzar`. La versión Markdown se regenera antes de replicarla y solo se escribe en un `MARKDOWN_DIR` vacío o generado por CorreduCloud (marca `.correducloud-markdown`). Usa un solo proceso de réplica (el `worker` con `NEXTCLOUD_URL` o `publish-nextcloud -vigilar`, no los dos). Detalle en [docs/publicador.md](../../docs/publicador.md#réplica-en-nextcloud).
+La réplica sube solo lo que cambió (compara el SHA-1 que Nextcloud guarda de cada fichero), crea las carpetas que faltan y borra de `eiac/` lo que ya no está en el vault. No toca nada fuera de esa carpeta (las rutas y `NEXTCLOUD_DIR` se validan). No replica un directorio sin `.obsidian/` y se detiene si fuese a borrar más de la mitad de los ficheros remotos, salvo con `-forzar`. La versión Markdown se regenera antes de replicarla y solo se escribe en un `MARKDOWN_DIR` vacío o generado por CorreduCloud (marca `.correducloud-markdown`). Usa un solo proceso de réplica (el `worker` con `NEXTCLOUD_URL` o `publish-nextcloud -vigilar`, no los dos). Detalle en [docs/publicador.md](../../docs/publicador.md#réplica-en-nextcloud) y guía de operación en [docs/nextcloud.md](../../docs/nextcloud.md).
+
+La agenda CardDAV usa el servidor DAV de Nextcloud, que viene incluido. Para verla en el navegador hace falta la app Contactos: `docker compose exec -u www-data nextcloud php occ app:install contacts`. Con `NEXTCLOUD_CONTACTOS_GRUPO=correduria` la libreta se comparte en solo lectura con el mismo grupo de lectores.
 
 ## Producción
 
@@ -75,7 +81,7 @@ La réplica sube solo lo que cambió (compara el SHA-1 que Nextcloud guarda de c
 
 - Markdown Wiki 0.1.x solo resuelve enlaces Markdown relativos a ficheros `.md`.
   - En `eiac`, los `[[wikilinks]]`, las propiedades YAML y los paneles `.base` del vault se ven como texto. Por eso existe `markEiac`.
-  - En `markEiac` todo navega, pero no hay paneles; la portada tiene índices de clientes e informes. Los enlaces a adjuntos (PDF) no se abren desde el wiki, sino desde la app Archivos.
+  - En `markEiac` todo navega y los paneles se ven como tablas (con sus datos en el momento de la generación, no como vistas dinámicas). La portada tiene índices de clientes e informes. Los enlaces a adjuntos (PDF) no se abren desde el wiki, sino desde la app Archivos.
   - Obsidian sigue siendo la interfaz completa.
 - La réplica es serie (un `PROPFIND` por carpeta): unos 30 s sin cambios para un vault de 240 ficheros y 190 carpetas.
 - La versión mínima de Nextcloud para Markdown Wiki 0.1.2 es la 31.

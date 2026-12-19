@@ -401,6 +401,123 @@ quiero una version alternativa de la publicacion en NextxCloud generando oros fi
 - las marcas con su tipo;
 - la generación de la versión Markdown con independencia de `NEXTCLOUD_CANALES`;
 - `compartir.sh`, que ahora valida la carpeta y tolera que aún no exista.
+
+**Prompt 19** (volcado a un Nextcloud local, Claude Code):
+
+```
+quiero que generes un volcado contra una instancia de nextcloud   con URL   user: admin  pwd: ***  y ruta para los ficheros markdown /MarkdownEIAC dentro de Nextcloud
+```
+
+```
+its a local instance la URL htto://localhost:81
+```
+
+*Resultado:* `publish-nextcloud -canal markdown` con `NEXTCLOUD_MD_DIR=MarkdownEIAC` contra el Nextcloud 35 local (`http://localhost:81`, usuario `admin`): 227 ficheros en 128 carpetas, sin fallos. Sin cambios de código.
+
+**Prompt 20** (paneles en Markdown puro, Claude Code):
+
+```
+quiero que en el volcado a nextcloud adaptes todos los paneles a markdown puro y los publiques tambien
+```
+
+*Resultado:* `render.PanelMarkdown` evalúa cada panel `.base` (filtros, vistas, orden, agrupación, resúmenes y fórmulas, con un evaluador propio de expresiones de Bases) sobre las propiedades de las notas y lo publica en la versión Markdown como `Paneles/<Panel>.md`, con tablas y enlaces relativos. La portada enlaza los paneles. Con el vault de ejemplo salen 12 paneles, 21 vistas y 1439 enlaces, ninguno sin resolver; las cifras de "Vencimientos" y "Volumen por entidad" cuadran con un cálculo independiente sobre las notas.
+
+**Prompt 21** (datos de prueba de varios ejercicios y paneles DGSFP por año, Claude Code):
+
+```
+quiero que generes mayor cantidad de ficheros de prueba con polizas que tengan recibos en multiples años 20024.20025 y 2026   , y quiero que por cada año del que se disponga de recibos generes un panel DGSFP por año , en el que se  recoja la informacion desglosada de cada año manteniendo la estructura
+```
+
+*Resultado:* generador `scripts/gen_eiac_ejemplo.py` (`make ejemplo-eiac`) y juego `testdata/eiac/ejemplo`, validado con el XSD V06. Contiene 67 pólizas de 6 compañías, 24 clientes y 345 recibos (71 de 2024, 130 de 2025 y 144 de 2026), con nueva producción, anulaciones con extorno, un recibo anulado y devueltos en cada ejercicio, más pendientes y un retenido en 2026. El publicador escribe, para cada año con recibos, los seis paneles DGSFP con el año fijo en `Paneles/DGSFP/<año>/`, con la nota índice `DGSFP <año>.md` (`render.PanelesDGSFPAnio`). La versión Markdown puro los convierte en tablas. Vault de ejemplo regenerado: 497 eventos sin fallos y paneles de 2024, 2025 y 2026. Los totales de primas y comisiones por ejercicio y tipo de persona cuadran con la base de datos.
+
+**Prompt 22** (F6: agenda CardDAV en Nextcloud y contactos relacionados, Claude Code):
+
+```
+en las funcionalidad F6 Contactos unificados , quiero que en el caso de la publicacion en Nextcloud , se haga la integracion CardDAV  con Nextcloud , dando de alta y sincronizando los contactos , agrupando en la ficha del cleinte una lista de los contactos relacionados , elegiendo como contacto principal el que sea tomador de las polizas ,  para probar la funcionalidad quiero que se generen datos en que para un mismo NIF/CIF/NIE se generen distintos contactos telefonos , email etc , y contactos relacionados ( asegurados ,, etc )  todos ellos deberan estr realcionados con el cliente
+```
+
+*Resultado:*
+
+- **Ficha del cliente.** Lista todos los contactos, con el principal marcado (el que consta como tomador), y las personas relacionadas: tomadores primero, con su relación, las pólizas compartidas y su teléfono y email. Un evento `CLIENTE` regenera también las fichas relacionadas.
+- **Canal `contactos`** (ADR 0005). Sincroniza por CardDAV una libreta de Nextcloud con una tarjeta vCard por persona:
+  - todos sus teléfonos y emails, con `pref` en los principales;
+  - un grupo por tomador;
+  - `RELATED` con las personas relacionadas y una nota con sus pólizas.
+  
+  Sube solo lo que cambia y borra solo tarjetas propias, con salvaguardas de agenda vacía y borrado masivo. La libreta se puede compartir de solo lectura con un grupo.
+- **Datos de prueba.** El generador añade personas con varios teléfonos, emails y domicilios según la póliza y la compañía, y asegurados, conductores y beneficiarios con sus datos de contacto.
+- **Prueba en vivo.** Contra el Nextcloud local, 44 tarjetas. La segunda pasada no sube nada.
+
+
+**Prompt 23** (panel y notas de compañías, Claude Code):
+
+```
+quiero añadir un pane nuevo de Compañias , con un listado de todas aquellas que tengan polizas en el sistema , y luego por cada compañia un fichero markdown , en el que este el desglose por ramos de las polizas de esa compañia , en el resto de las paginas el nombre de la compañia sera un enlace al documento de desglose de polizas para esa compañia , que enlazaran a los datos de esa poliza
+```
+
+*Resultado:*
+
+- **Nota por compañía.** `Compañías/<Nombre> (<DGS>).md`, solo para las compañías con pólizas, con el desglose por ramos: un resumen y una sección por ramo con enlaces a cada póliza y a su tomador. Se registra como agregado `COMPANIA` (migración 000014) y se regenera con cada evento de póliza.
+- **Panel "Compañías".** Lista las compañías con su número de pólizas, las vigentes, la prima vigente y los ramos.
+- **Enlaces.** El nombre de la compañía enlaza a su nota en la tabla de la póliza y en la tabla de pólizas de la ficha. Pólizas, recibos y siniestros llevan además la propiedad `compania_nota`, que es la columna de compañía de los paneles.
+- **Comprobación.** En el vault de ejemplo salen 6 compañías, con totales que cuadran con la BD. La versión Markdown se publicó en `/MarkdownEIAC`: 520 notas y 9100 enlaces, ninguno sin resolver.
+
+
+**Prompt 24** (documentación de la publicación en Nextcloud, Claude Code):
+
+```
+actualiza la documentaciona para incluir la publicacion en Nextcloud
+```
+
+*Resultado:*
+
+- Nueva guía de operación `docs/nextcloud.md`. Recoge:
+  - los canales `obsidian`, `markdown` y `contactos`, y qué ve cada usuario en Nextcloud;
+  - las variables de configuración y los comandos (worker y `publish-nextcloud`);
+  - el primer volcado contra un Nextcloud local;
+  - las salvaguardas, la comprobación del resultado, los problemas frecuentes (401, redirecciones, antivirus 415, app Contactos) y la seguridad.
+- Actualizados:
+  - `docs/README.md`: índice, ADR 0003-0005, estado de la implementación, estructura y comandos;
+  - el README principal: tecnología, diagrama de despliegue y seguridad;
+  - `deploy/nextcloud/README.md`: agenda CardDAV, app Contactos y paneles en `markEiac`.
+
+**Prompt 25** (canal IA_LOCAL: wiki de la cartera para una IA local, Claude Code):
+
+```
+quiero generar un nuevo canal de publicacion  IA_LOCAL , sera en una carpeta local  , en esta carpeta quiero generar una wiki para que una IA local pueda responder preguntas sobre todo lo acumulado en CorreduCloud , de forma que se respete la LOPD , se debera incluir un AGENTS.md  para guiar sobre el contenido de la informacion , la idea es optimizar la distribucion de la informacion para la IA local
+```
+
+*Resultado:*
+
+- Canal local `ia_local` (ADR 0006). Con `IA_LOCAL_DIR`, el subcomando `export-ia` y el worker generan desde la BD (una instantánea `REPEATABLE READ`) una wiki en Markdown:
+  - `AGENTS.md`: contenido, cómo responder y reglas de protección de datos;
+  - `INDICE.md` y `glosario.md`;
+  - `resumen/` con las cifras ya calculadas: cartera, recibos por año, vencimientos, recibos pendientes y siniestros;
+  - una ficha por compañía, ramo, cliente (`CLI-…`) y póliza (`POL-…`), cada una con cabecera YAML y un resumen en lenguaje natural.
+- Minimización LOPD/RGPD (`IA_LOCAL_PRIVACIDAD`):
+  - `minimizada`: DNI/NIE, teléfonos y emails enmascarados, solo población y provincia, solo el año de nacimiento;
+  - `seudonimizada`: personas físicas solo por código;
+  - siempre: sin IBAN, adjuntos, mensajes, descripciones de siniestros ni descripción del riesgo, y sin producto ni datos de siniestros por póliza en los ramos de salud; textos de las compañías escapados para Markdown.
+- Escritura con las salvaguardas de la versión Markdown: marca `.correducloud-ia`, solo lo que cambia, ficheros `0600`, poda, `-forzar` y comprobación de que no se solapa con el vault.
+- **Comprobación.** Con la cartera de ejemplo salen 156 ficheros (44 clientes y 70 pólizas). Los totales por compañía cuadran con la BD, no hay ningún enlace roto y no aparece ningún documento ni contacto completo de persona física.
+
+**Prompt 26** (regenerar y publicar por todos los canales, Claude Code):
+
+```
+regenera la documentacion y  vuelve a publicar  por todos los canales incluyendo Ia_local
+```
+
+*Resultado:*
+
+- Cartera de ejemplo reconstruida desde cero, con BD nueva: 16 ficheros EIAC ingeridos y 507 eventos publicados en el vault, sin fallos.
+- Publicada en el Nextcloud local por los cuatro canales:
+  - `obsidian`: 521 ficheros en `eiac`;
+  - `markdown`: 521 ficheros en `/MarkdownEIAC`, con 9100 enlaces y ninguno sin resolver;
+  - `contactos`: 44 tarjetas en la libreta `correducloud`, compartida con `correduria`;
+  - `ia_local`: 156 ficheros en `ia-local-ejemplo`.
+- La BD nueva cambia todos los UUID. Por eso las salvaguardas de `contactos` e `ia_local` detuvieron la sustitución completa, y hubo que repetirla con `-forzar`.
+- Una pasada final del worker deja todo igual, sin fallos.
+
 ---
 
 ### 7. Pull Requests

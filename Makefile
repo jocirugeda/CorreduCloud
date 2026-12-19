@@ -14,7 +14,7 @@ LINT    := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(LINT_
 SQLC    := docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/src -w /src sqlc/sqlc:$(SQLC_VERSION)
 
 .PHONY: help db-up db-down migrate-up migrate-down migrate-new seed sqlc sqlc-vet \
-        build run test lint fmt fetch-xsd nc-up nc-down publish-nextcloud export-markdown
+        build run test lint fmt fetch-xsd nc-up nc-down publish-nextcloud export-markdown export-ia ejemplo-eiac
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -36,6 +36,13 @@ publish-nextcloud: ## Replica el vault y la versión Markdown en Nextcloud (NEXT
 
 export-markdown: ## Genera la versión Markdown puro del vault (MARKDOWN_DIR)
 	go run ./cmd/correducloud export-markdown
+
+export-ia: ## Genera la wiki de la cartera para la IA local (IA_LOCAL_DIR, DB_DSN)
+	go run ./cmd/correducloud export-ia
+
+ejemplo-eiac: ## Regenera testdata/eiac/ejemplo (cartera sintética 2024-2026)
+	rm -rf testdata/eiac/.ejemplo.tmp && python3 -I scripts/gen_eiac_ejemplo.py testdata/eiac/.ejemplo.tmp && \
+	rm -rf testdata/eiac/ejemplo && mv testdata/eiac/.ejemplo.tmp testdata/eiac/ejemplo
 
 migrate-up: ## Aplica todas las migraciones
 	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_DSN)" up

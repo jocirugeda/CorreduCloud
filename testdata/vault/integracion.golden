@@ -53,10 +53,23 @@ Clientes/X1234567L - Smith, John/Pólizas/ALLIANZ-HOG-0001 (otros_danos_a_los_bi
 Clientes/X1234567L - Smith, John/Pólizas/ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)/ALLIANZ-HOG-0001 (otros_danos_a_los_bienes).md
 Clientes/X1234567L - Smith, John/Pólizas/ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)/Documentos
 Clientes/X1234567L - Smith, John/X1234567L - Smith, John.md
+Compañías
+Compañías/ALLIANZ (C0109).md
+Compañías/MAPFRE ESPAÑA (C0058).md
+Compañías/MUTUA MADRILEÑA (M0083).md
 Inicio.md
 Paneles
 Paneles/Clientes.base
+Paneles/Compañías.base
 Paneles/DGSFP
+Paneles/DGSFP/2026
+Paneles/DGSFP/2026/Cartera por ramo 2026.base
+Paneles/DGSFP/2026/DGSFP 2026.md
+Paneles/DGSFP/2026/Distribución de cartera 2026.base
+Paneles/DGSFP/2026/Distribución territorial 2026.base
+Paneles/DGSFP/2026/Pólizas colectivas 2026.base
+Paneles/DGSFP/2026/Pólizas por entidad 2026.base
+Paneles/DGSFP/2026/Volumen por entidad 2026.base
 Paneles/DGSFP/Cartera por ramo.base
 Paneles/DGSFP/Distribución de cartera.base
 Paneles/DGSFP/Distribución territorial.base
@@ -92,6 +105,12 @@ fecha_nacimiento: 1975-12-01
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[87654321X - Ruiz, Pedro]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
 actualizado: <hora>
@@ -110,11 +129,25 @@ tags:
 | Documento | NIF 00000000T |
 | Nombre | Pérez Sanz, Lucía |
 
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal) | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[87654321X - Ruiz, Pedro]] | Beneficiario | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | MUTUA MADRILEÑA | Accidentes | Asegurado | Vigente |  |
+| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | [[MUTUA MADRILEÑA (M0083)]] | Accidentes | Asegurado | Vigente |  |
 
 ## Recibos pendientes
 
@@ -136,6 +169,15 @@ fecha_nacimiento: 1980-04-15
 email: "maria.garcia@example.com"
 telefono: "+34600000001"
 direccion: "Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP"
+telefonos:
+  - "+34600000001"
+  - "+34910000001"
+emails:
+  - "maria.garcia@example.com"
+relacionados:
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[87654321X - Ruiz, Pedro]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
@@ -160,12 +202,33 @@ tags:
 | Teléfono | +34600000001 |
 | Dirección | Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP |
 
+## Contactos
+
+Todos los datos de contacto que constan para el documento 12345678Z en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Móvil | +34600000001 | Sí |
+| Teléfono | +34910000001 | Sí |
+| Email | maria.garcia@example.com | Sí |
+| Dirección | Calle Mayor Número 1, 2º B, 28001 Madrid (28) ESP | Sí |
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[87654321X - Ruiz, Pedro]] | Conductor, Beneficiario | [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]], [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]] | MAPFRE ESPAÑA | Vehículos ferroviarios | Asegurado, Conductor, Tomador | Vigente | 2027-03-01 |
-| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | MUTUA MADRILEÑA | Accidentes | Tomador | Vigente |  |
+| [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]] | [[MAPFRE ESPAÑA (C0058)]] | Vehículos ferroviarios | Asegurado, Conductor, Tomador | Vigente | 2027-03-01 |
+| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | [[MUTUA MADRILEÑA (M0083)]] | Accidentes | Tomador | Vigente |  |
 
 ## Recibos pendientes
 
@@ -187,6 +250,7 @@ tipo: poliza
 id: <uuid>
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 compania_dgs: C0058
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
@@ -220,7 +284,7 @@ tags:
 | | |
 |---|---|
 | Tomador | [[12345678Z - García López, María]] |
-| Compañía | MAPFRE ESPAÑA (C0058) |
+| Compañía | [[MAPFRE ESPAÑA (C0058)]] |
 | Ramo | Vehículos ferroviarios |
 | Número | AUT-0001 |
 | Producto | Automóviles |
@@ -455,6 +519,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -595,6 +660,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -735,6 +801,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -875,6 +942,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -1012,6 +1080,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -1152,6 +1221,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
 tipo_persona: fisica
@@ -1291,6 +1361,7 @@ tipo: poliza
 id: <uuid>
 cliente: "[[12345678Z - García López, María]]"
 compania: "MUTUA MADRILEÑA"
+compania_nota: "[[MUTUA MADRILEÑA (M0083)]]"
 compania_dgs: M0083
 ramo: "Accidentes"
 grupo_ramo: "No Vida"
@@ -1324,7 +1395,7 @@ tags:
 | | |
 |---|---|
 | Tomador | [[12345678Z - García López, María]] |
-| Compañía | MUTUA MADRILEÑA (M0083) |
+| Compañía | [[MUTUA MADRILEÑA (M0083)]] |
 | Ramo | Accidentes |
 | Número | VID-0001 |
 | Producto | Vida |
@@ -1532,6 +1603,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 numero_siniestro: "S-AUT-0001-01"
 estado: ABIERTO
 fecha_ocurrencia: 2026-11-15
@@ -1752,6 +1824,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 numero_siniestro: "S-AUT-0001-02"
 estado: CERRADO
 fecha_ocurrencia: 2026-04-02
@@ -1894,6 +1967,12 @@ fecha_nacimiento: 1990-05-20
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[AB123456 - Müller, Anna]]"
 polizas:
   - "[[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]]"
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
@@ -1915,12 +1994,26 @@ tags:
 | Documento | NIF 87654321X |
 | Nombre | Ruiz, Pedro |
 
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal), Asegurado, Conductor | [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]], [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[AB123456 - Müller, Anna]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]] | MAPFRE ESPAÑA | Vehículos ferroviarios | Conductor | Vigente | 2027-03-01 |
-| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | MUTUA MADRILEÑA | Accidentes | Beneficiario | Vigente |  |
+| [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]] | [[MAPFRE ESPAÑA (C0058)]] | Vehículos ferroviarios | Conductor | Vigente | 2027-03-01 |
+| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | [[MUTUA MADRILEÑA (M0083)]] | Accidentes | Beneficiario | Vigente |  |
 
 ## Recibos pendientes
 
@@ -1942,6 +2035,12 @@ fecha_nacimiento:
 email:
 telefono:
 direccion:
+telefonos:
+emails:
+relacionados:
+  - "[[12345678Z - García López, María]]"
+  - "[[00000000T - Pérez Sanz, Lucía]]"
+  - "[[87654321X - Ruiz, Pedro]]"
 polizas:
   - "[[MUTUA_MADRILEÑA-VID-0001 (accidentes)]]"
 actualizado: <hora>
@@ -1960,11 +2059,25 @@ tags:
 | Documento | PAS AB123456 |
 | Nombre | Müller, Anna |
 
+## Contactos
+
+Ninguno.
+
+### Personas relacionadas
+
+Personas que comparten pólizas con este cliente. El tomador de cada póliza es su contacto principal.
+
+| Persona | Relación | Pólizas | Teléfono | Email |
+|---|---|---|---|---|
+| [[12345678Z - García López, María]] | Tomador (contacto principal) | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | +34600000001 | maria.garcia@example.com |
+| [[00000000T - Pérez Sanz, Lucía]] | Asegurado | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+| [[87654321X - Ruiz, Pedro]] | Beneficiario | [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] |  |  |
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | MUTUA MADRILEÑA | Accidentes | Asegurado | Vigente |  |
+| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | [[MUTUA MADRILEÑA (M0083)]] | Accidentes | Asegurado | Vigente |  |
 
 ## Recibos pendientes
 
@@ -1986,6 +2099,9 @@ fecha_nacimiento:
 email:
 telefono:
 direccion: "Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP"
+telefonos:
+emails:
+relacionados:
 polizas:
   - "[[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]]"
 actualizado: <hora>
@@ -2005,11 +2121,23 @@ tags:
 | Nombre | Transportes Ejemplo, S.L. |
 | Dirección | Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP |
 
+## Contactos
+
+Todos los datos de contacto que constan para el documento B12345674 en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Dirección | Calle Polígono Sur Nave 3, 41001 Sevilla (41) ESP | Sí |
+
+### Personas relacionadas
+
+Ninguna.
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]] | MAPFRE ESPAÑA | Vehículos ferroviarios | Tomador | Vigente | 2027-11-01 |
+| [[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]] | [[MAPFRE ESPAÑA (C0058)]] | Vehículos ferroviarios | Tomador | Vigente | 2027-11-01 |
 
 ## Recibos pendientes
 
@@ -2027,6 +2155,7 @@ tipo: poliza
 id: <uuid>
 cliente: "[[B12345674 - Transportes Ejemplo, S.L]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 compania_dgs: C0058
 ramo: "Vehículos ferroviarios"
 grupo_ramo: "No Vida"
@@ -2059,7 +2188,7 @@ tags:
 | | |
 |---|---|
 | Tomador | [[B12345674 - Transportes Ejemplo, S.L]] |
-| Compañía | MAPFRE ESPAÑA (C0058) |
+| Compañía | [[MAPFRE ESPAÑA (C0058)]] |
 | Ramo | Vehículos ferroviarios |
 | Número | AUT-0002 |
 | Producto | Automóviles |
@@ -2229,6 +2358,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]]"
 cliente: "[[B12345674 - Transportes Ejemplo, S.L]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 numero_siniestro: "S-AUT-0002-01"
 estado: ABIERTO
 fecha_ocurrencia: 2026-05-01
@@ -2353,6 +2483,7 @@ id: <uuid>
 poliza: "[[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]]"
 cliente: "[[B12345674 - Transportes Ejemplo, S.L]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 numero_siniestro: "S-AUT-0002-02"
 estado: RECHAZADO
 fecha_ocurrencia: 2026-08-10
@@ -2466,6 +2597,7 @@ tipo: poliza
 id: <uuid>
 cliente: "[[X1234567L - Smith, John]]"
 compania: "ALLIANZ"
+compania_nota: "[[ALLIANZ (C0109)]]"
 compania_dgs: C0109
 ramo: "Otros daños a los bienes"
 grupo_ramo: "No Vida"
@@ -2499,7 +2631,7 @@ tags:
 | | |
 |---|---|
 | Tomador | [[X1234567L - Smith, John]] |
-| Compañía | ALLIANZ (C0109) |
+| Compañía | [[ALLIANZ (C0109)]] |
 | Ramo | Otros daños a los bienes |
 | Número | HOG-0001 |
 | Producto | Multirriesgo hogar |
@@ -2704,6 +2836,10 @@ fecha_nacimiento:
 email: "john.smith@example.com"
 telefono:
 direccion: "Calle del Mar Número 7, 46001 Valencia (46) ESP"
+telefonos:
+emails:
+  - "john.smith@example.com"
+relacionados:
 polizas:
   - "[[ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)]]"
 actualizado: <hora>
@@ -2724,11 +2860,24 @@ tags:
 | Email | john.smith@example.com |
 | Dirección | Calle del Mar Número 7, 46001 Valencia (46) ESP |
 
+## Contactos
+
+Todos los datos de contacto que constan para el documento X1234567L en las pólizas y ficheros EIAC. El principal de cada tipo es el que figura cuando es tomador.
+
+| Tipo | Valor | Principal |
+|---|---|---|
+| Email | john.smith@example.com | Sí |
+| Dirección | Calle del Mar Número 7, 46001 Valencia (46) ESP | Sí |
+
+### Personas relacionadas
+
+Ninguna.
+
 ## Pólizas
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)]] | ALLIANZ | Otros daños a los bienes | Tomador | Anulada | 2027-06-15 |
+| [[ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)]] | [[ALLIANZ (C0109)]] | Otros daños a los bienes | Tomador | Anulada | 2027-06-15 |
 
 ## Recibos pendientes
 
@@ -2738,10 +2887,140 @@ Ninguno.
 
 Ninguno.
 
+==> Compañías/ALLIANZ (C0109).md <==
+---
+tipo: compania
+id: <uuid>
+compania: "ALLIANZ"
+compania_dgs: C0109
+num_polizas: 1
+polizas_vigentes: 0
+prima_vigente: 0.00
+ramos:
+  - "Otros daños a los bienes"
+actualizado: <hora>
+tags:
+  - compania/ALLIANZ
+  - tipo_doc/ficha
+---
+
+# ALLIANZ (C0109)
+
+> [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
+
+| | |
+|---|---|
+| Compañía | ALLIANZ |
+| Código DGS | C0109 |
+| Pólizas | 1 (0 vigentes) |
+| Prima total vigente | 0.00 |
+
+## Desglose por ramo
+
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
+
+| Ramo | Código | Pólizas | Vigentes | Prima vigente |
+|---|---|---:|---:|---:|
+| Otros daños a los bienes | 291 | 1 | 0 | 0.00 |
+| **Total** | | 1 | 0 | 0.00 |
+
+## Otros daños a los bienes (291)
+
+| Póliza | Tomador | Estado | Efecto | Vencimiento | Prima total |
+|---|---|---|---|---|---:|
+| [[ALLIANZ-HOG-0001 (otros_danos_a_los_bienes)]] | [[X1234567L - Smith, John]] | Anulada | 2026-06-15 | 2027-06-15 | 320.75 |
+
+==> Compañías/MAPFRE ESPAÑA (C0058).md <==
+---
+tipo: compania
+id: <uuid>
+compania: "MAPFRE ESPAÑA"
+compania_dgs: C0058
+num_polizas: 2
+polizas_vigentes: 2
+prima_vigente: 1650.30
+ramos:
+  - "Vehículos ferroviarios"
+actualizado: <hora>
+tags:
+  - compania/MAPFRE
+  - tipo_doc/ficha
+---
+
+# MAPFRE ESPAÑA (C0058)
+
+> [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
+
+| | |
+|---|---|
+| Compañía | MAPFRE ESPAÑA |
+| Código DGS | C0058 |
+| Pólizas | 2 (2 vigentes) |
+| Prima total vigente | 1650.30 |
+
+## Desglose por ramo
+
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
+
+| Ramo | Código | Pólizas | Vigentes | Prima vigente |
+|---|---|---:|---:|---:|
+| Vehículos ferroviarios | 241 | 2 | 2 | 1650.30 |
+| **Total** | | 2 | 2 | 1650.30 |
+
+## Vehículos ferroviarios (241)
+
+| Póliza | Tomador | Estado | Efecto | Vencimiento | Prima total |
+|---|---|---|---|---|---:|
+| [[MAPFRE-AUT-0001 (vehiculos_ferroviarios)]] | [[12345678Z - García López, María]] | Vigente | 2026-03-01 | 2027-03-01 | 450.30 |
+| [[MAPFRE-AUT-0002 (vehiculos_ferroviarios)]] | [[B12345674 - Transportes Ejemplo, S.L]] | Vigente | 2026-11-01 | 2027-11-01 | 1200.00 |
+
+==> Compañías/MUTUA MADRILEÑA (M0083).md <==
+---
+tipo: compania
+id: <uuid>
+compania: "MUTUA MADRILEÑA"
+compania_dgs: M0083
+num_polizas: 1
+polizas_vigentes: 1
+prima_vigente: 89.99
+ramos:
+  - "Accidentes"
+actualizado: <hora>
+tags:
+  - compania/MUTUA_MADRILEÑA
+  - tipo_doc/ficha
+---
+
+# MUTUA MADRILEÑA (M0083)
+
+> [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
+
+| | |
+|---|---|
+| Compañía | MUTUA MADRILEÑA |
+| Código DGS | M0083 |
+| Pólizas | 1 (1 vigentes) |
+| Prima total vigente | 89.99 |
+
+## Desglose por ramo
+
+Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
+
+| Ramo | Código | Pólizas | Vigentes | Prima vigente |
+|---|---|---:|---:|---:|
+| Accidentes | 211 | 1 | 1 | 89.99 |
+| **Total** | | 1 | 1 | 89.99 |
+
+## Accidentes (211)
+
+| Póliza | Tomador | Estado | Efecto | Vencimiento | Prima total |
+|---|---|---|---|---|---:|
+| [[MUTUA_MADRILEÑA-VID-0001 (accidentes)]] | [[12345678Z - García López, María]] | Vigente | 2026-09-01 |  | 89.99 |
+
 ==> Inicio.md <==
 # CorreduCloud
 
-> [!info] Vault generado por CorreduCloud a partir de la base de datos de la correduría. Las notas de `Clientes/` y `_EIAC/` se regeneran solas: no las edites. Los ficheros propios van en las carpetas `Documentación/` de cada cliente y `Documentos/` de cada póliza, que el back-end no toca.
+> [!info] Vault generado por CorreduCloud a partir de la base de datos de la correduría. Las notas de `Clientes/`, `Compañías/` y `_EIAC/` se regeneran solas: no las edites. Los ficheros propios van en las carpetas `Documentación/` de cada cliente y `Documentos/` de cada póliza, que el back-end no toca.
 
 ## Paneles
 
@@ -2750,6 +3029,7 @@ Ninguno.
 - [[Recibos pendientes.base|Recibos pendientes]]: recibos pendientes de cobro o devueltos.
 - [[Siniestros abiertos.base|Siniestros abiertos]]: siniestros abiertos o en trámite.
 - [[Clientes.base|Clientes]]: todos los clientes, con email y teléfono.
+- [[Compañías.base|Compañías]]: compañías con pólizas en cartera; cada una enlaza a su nota de `Compañías/` con el desglose por ramos y sus pólizas.
 - [[Informes de ingesta.base|Informes de ingesta]]: ficheros EIAC recibidos y sus incidencias.
 
 ## Declaración anual a la DGSFP
@@ -2763,6 +3043,20 @@ Paneles con los datos de cartera que piden los módulos de la declaración anual
 - [[Cartera por ramo.base|Cartera por ramo]] (D_MOD22_23_DISTRIBUCION_CARTERA_RAMOS): primas y comisiones por ramo.
 - [[Distribución territorial.base|Distribución territorial]] (D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA): por comunidad autónoma del tomador.
 
+Por ejercicio: para cada año con recibos, la carpeta `Paneles/DGSFP/<año>/` tiene los mismos paneles con ese año fijo y una nota índice ("DGSFP 2025", "DGSFP 2024"…).
+
 ## Etiquetas
 
 Las notas llevan etiquetas anidadas: `#compania/…`, `#ramo/…`, `#estado/…`, `#anio/…` y `#tipo_doc/…`. Búscalas en el panel de etiquetas.
+
+==> Paneles/DGSFP/2026/DGSFP 2026.md <==
+# Declaración a la DGSFP 2026
+
+> [!info] Paneles de la declaración anual de mediadores con los datos del ejercicio 2026: recibos con efecto en 2026 (sin anular) y pólizas en vigor o de nueva producción en 2026. Cada panel tiene vistas para personas físicas (PF) y jurídicas (PJ), agrupadas y con totales. Las pólizas en vigor son una aproximación (alta hasta el fin del ejercicio y vigentes hoy o con vencimiento posterior): la nota no guarda la fecha de anulación.
+
+- [[Cartera por ramo 2026.base|Cartera por ramo]]
+- [[Distribución de cartera 2026.base|Distribución de cartera]]
+- [[Distribución territorial 2026.base|Distribución territorial]]
+- [[Pólizas colectivas 2026.base|Pólizas colectivas]]
+- [[Pólizas por entidad 2026.base|Pólizas por entidad]]
+- [[Volumen por entidad 2026.base|Volumen por entidad]]

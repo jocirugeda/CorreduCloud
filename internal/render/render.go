@@ -34,6 +34,8 @@ var plantillas = template.Must(template.New("").Funcs(template.FuncMap{
 	"nombrePersona":   NombrePersona,
 	"nombreCliente":   NombreCliente,
 	"nombrePoliza":    NombrePoliza,
+	"nombreCompania":  NombreCompania,
+	"companiaPoliza":  NombreCompaniaPoliza,
 	"nombreRecibo":    NombreRecibo,
 	"nombreSiniestro": NombreSiniestro,
 	"tipoPersona":     TipoPersona,
@@ -42,6 +44,9 @@ var plantillas = template.Must(template.New("").Funcs(template.FuncMap{
 	"reciboNP":        ReciboNuevaProduccion,
 	"datosEIAC":       DatosEIAC,
 	"objetosEIAC":     ObjetosEIAC,
+	"tipoContacto":    TipoContacto,
+	"telefono":        func(tipo string) bool { return tipo == "MOVIL" || tipo == "TEL" },
+	"relacion":        Relacion,
 }).ParseFS(fsPlantillas, "plantillas/*.md.tmpl"))
 
 // Nota es una nota generada.
@@ -112,6 +117,9 @@ func Cliente(f ports.FichaClienteVault) (Nota, error) {
 	}
 	for _, s := range f.SiniestrosAbiertos {
 		ts = append(ts, s.Actualizado)
+	}
+	for _, r := range f.Relacionados {
+		ts = append(ts, r.Cliente.Actualizado)
 	}
 	return ejecutar("cliente.md.tmpl", NombreCliente(f.Cliente), EtiquetasCliente(f), ultima(ts...), f)
 }

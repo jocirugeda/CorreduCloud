@@ -10,7 +10,7 @@ Cómo pasan los datos de PostgreSQL al vault de Obsidian (PENDIENTES 3.7, ticket
 | `correducloud worker` | `DB_DSN`, `VAULT_DIR` | Consume la outbox sin parar: tras una pasada con el lote lleno sigue; si no, espera `-intervalo` (5 s por defecto). Termina con SIGINT/SIGTERM. |
 | `correducloud worker -una-vez` | ídem | Vacía la outbox y termina (útil tras una carga o en cron). |
 | `correducloud export-markdown` | `VAULT_DIR`, `MARKDOWN_DIR` | Genera la versión Markdown puro del vault en `MARKDOWN_DIR`. Ver [Versión en Markdown puro](#versión-en-markdown-puro). |
-| `correducloud publish-nextcloud` | `VAULT_DIR`, `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_PASSWORD`, `NEXTCLOUD_DIR`; canal markdown: `MARKDOWN_DIR`, `NEXTCLOUD_MD_DIR` | Replica en Nextcloud cada canal de `NEXTCLOUD_CANALES` y termina: `obsidian` (el vault en `NEXTCLOUD_DIR`) y `markdown` (genera la versión Markdown y la replica en `NEXTCLOUD_MD_DIR`). Con `-canal`, solo uno; con `-vigilar`, cada `-intervalo` (5 min por defecto). Ver [Réplica en Nextcloud](#réplica-en-nextcloud). |
+| `correducloud publish-nextcloud` | `VAULT_DIR`, `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_PASSWORD`, `NEXTCLOUD_DIR`; canal markdown: `MARKDOWN_DIR`, `NEXTCLOUD_MD_DIR`; canal contactos: `DB_DSN`, `NEXTCLOUD_CONTACTOS_LIBRETA`, `NEXTCLOUD_CONTACTOS_GRUPO` | Publica en Nextcloud cada canal de `NEXTCLOUD_CANALES` y termina. `obsidian` replica el vault en `NEXTCLOUD_DIR`. `markdown` genera la versión Markdown y la replica en `NEXTCLOUD_MD_DIR`. `contactos` sincroniza la agenda por CardDAV ([Agenda de contactos](#agenda-de-contactos-carddav)). Con `-canal`, solo uno; con `-vigilar`, cada `-intervalo` (5 min por defecto). Ver [Réplica en Nextcloud](#réplica-en-nextcloud). |
 
 Con `NEXTCLOUD_URL` definida, `worker` replica además los canales en Nextcloud (también con `-una-vez`, al vaciar la outbox). Con `MARKDOWN_DIR` genera la versión Markdown aunque no haya Nextcloud.
 
@@ -34,11 +34,12 @@ ingesta (misma transacción que los datos)          worker
 
    | Evento | Notas que regenera |
    |---|---|
-   | `CLIENTE` | Ficha del cliente |
-   | `POLIZA` | Nota de la póliza y fichas de todos sus intervinientes |
+   | `CLIENTE` | Ficha del cliente y fichas de sus personas relacionadas: un nivel, porque muestran sus contactos. Si una falla, el evento se reintenta. Con más de 200 no hay cascada. |
+   | `POLIZA` | Nota de la póliza, nota de su compañía (`Compañías/`, desglose por ramos) y fichas de todos sus intervinientes |
    | `RECIBO` | Nota del recibo, de su póliza y fichas de los intervinientes |
    | `SINIESTRO` | Nota del siniestro (con sus mensajes y adjuntos), de su póliza y fichas de los intervinientes |
    | `FICHERO` | Informe de ingesta en `_EIAC/Informes/` |
+   | `COMPANIA` | Nota de la compañía (republicación); sin pólizas, se retira |
    | `DELETE`, o un agregado que ya no existe | Retira su nota (si un usuario la editó, la conserva como copia) |
 
    En una misma pasada cada nota se genera una sola vez: los datos se leen después de reservar los eventos.
@@ -99,14 +100,15 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
 | Propiedades YAML y etiquetas | Se quitan; los datos ya están en el cuerpo de cada nota |
 | `[[Nota]]`, `[[Nota\|alias]]`, `[[Nota#Encabezado]]` | `[Nota](ruta/relativa/Nota.md)`, `[alias](…)`, `[…](….md#encabezado)`: la ruta es relativa a la carpeta de la nota y cada segmento va codificado (`%20`, `%28`, `%C3%B3`…) |
 | `![[adjunto.pdf]]`, `![[foto.jpg]]` | `[adjunto.pdf](…)`, `![foto.jpg](…)` |
-| Enlace sin destino publicado (panel `.base`, nota retirada) | Texto |
+| Enlace sin destino publicado (nota retirada) | Texto |
+| `[[Panel.base]]` | Enlace a la nota del panel (`Panel.md`) |
 | `> [!warning] Texto` (también anidados, `>> [!note]`) | `> **Aviso.** Texto` |
 | `![[foto.png\|200]]` (tamaño) | `![foto.png](…)` |
 | `[[Nota#^bloque]]` (ancla de bloque) | `[Nota](….md)`, sin ancla |
 | Comentarios `%%…%%` | Se quitan |
 | Código: bloques con valla (``` o ~~~, de cualquier longitud, cerrados según CommonMark) y en línea | Sin cambios |
-| Paneles `.base` | No se publican |
-| `Inicio.md` | Portada propia con índices de clientes e informes de ingesta (`render.InicioMarkdownPuro`) |
+| Paneles `.base` | Nota `.md` con el mismo nombre y tablas con sus datos (ver abajo) |
+| `Inicio.md` | Portada propia con índices de paneles, clientes e informes de ingesta (`render.InicioMarkdownPuro`) |
 | Adjuntos y documentación de usuarios | Copiados tal cual |
 
 - Los wikilinks se resuelven como en Obsidian: por nombre de fichero (las notas sin `.md`), sin distinguir mayúsculas si no hay coincidencia exacta y, si hay varias, la de la misma carpeta.
@@ -124,6 +126,65 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
 - Sin bloqueo entre procesos: usa un solo proceso que genere y replique (el `worker` o `publish-nextcloud -vigilar`).
 - Las rutas de enlace cuyo primer segmento lleva `:` se prefijan con `./`, para que no se lean como esquema de URL.
 
+### Paneles en Markdown puro
+
+`render.PanelMarkdown` evalúa cada panel `.base` sobre las propiedades (front matter) de todas las notas del vault y lo publica como `Paneles/<Panel>.md`, una foto a la fecha de la exportación (`today()` es ese día; `ExportadorMarkdown.Ahora` lo fija en los tests).
+
+| Del panel | En la nota |
+|---|---|
+| Comentarios `#` iniciales del `.base` | Párrafo de explicación (p. ej. la casilla de la DGSFP) |
+| `filters` del panel y de cada vista (`and`, `or`, `not`) | Se aplican y se listan en la nota |
+| Cada vista (`views`) | `## Nombre (filas)`; las que no son `table` también se muestran como tabla |
+| `order` | Columnas; `file.name` es el enlace a la nota y los wikilinks de las propiedades son enlaces relativos |
+| `properties.<p>.displayName` | Título de columna (si no, el de la propiedad, con tildes para las de CorreduCloud) |
+| `sort`, `limit` | Orden (colación española; vacíos al final) y límite |
+| `groupBy` | Tabla "Resumen por …" (filas y resúmenes por grupo, con total) y una tabla por grupo |
+| `summaries` (`Sum`, `Average`, `Min`, `Max`, `Median`, `Range`, `Stddev`, `Filled`, `Empty`, `Unique`, `Checked`, `Unchecked`, `Earliest`, `Latest`) | Fila de resumen de cada tabla, con los decimales de los datos |
+| `formulas` (`formula.x`) | Se evalúan |
+
+- El evaluador (`render/bases_expr.go`) admite:
+  - propiedades (`x`, `note.x`, `note["x"]`), `file.name`/`basename`/`path`/`folder`/`ext` y `formula.x`;
+  - literales, `! && || == != < <= > >= + - * / %` y paréntesis;
+  - fechas: `today()`, `now()`, `date()`, `.year`/`.month`/`.day`…, fecha ± `"60d"`/`"1 year"`;
+  - funciones `if`, `min`, `max` y `number`;
+  - métodos `contains`, `startsWith`, `endsWith`, `isEmpty`, `lower`, `upper`, `trim`, `toString` y `length`.
+- Una comparación con una propiedad ausente o de otro tipo no se cumple, como en Obsidian. Una fecha escrita como texto (`"2025-03-01"` entre comillas) se compara y se descompone (`.year`) como fecha.
+- Una nota cuyo filtro da error (un dato con otro tipo, p. ej. una lista donde se espera una fecha) no aparece. La vista sigue con las demás y avisa de cuántas notas se excluyeron y por qué, nombrando la primera.
+- `Stddev` es la desviación típica poblacional (entre N). `Average`, `Median` y `Stddev` llevan al menos 2 decimales, y el resto los de los datos. El separador decimal es el punto, como en las notas.
+- La salida es determinista (fórmulas y resúmenes en orden), para no volver a subir paneles que no cambian. Los encabezados de grupo y los avisos van en una sola línea, y las expresiones tienen un tope de anidamiento.
+- Lo que no reconoce (otra función, un filtro distinto de `and`/`or`/`not`, YAML inválido) **no se adivina**: la vista o el panel muestran `> **Aviso.** …`, la exportación lo registra (`AvisosPaneles`) y no se publican datos dudosos.
+- Si ya existe una nota con el nombre del panel, también solo con otras mayúsculas, gana la nota: el panel no se publica (aviso en el log) y `[[Panel.base]]` queda como texto.
+
+## Agenda de contactos (CardDAV)
+
+Canal `contactos` ([ADR 0005](adr/0005-agenda-carddav.md)). Se activa al incluirlo en `NEXTCLOUD_CANALES` o al definir `NEXTCLOUD_CONTACTOS_LIBRETA`. Es una libreta CardDAV del usuario de Nextcloud (`NEXTCLOUD_CONTACTOS_LIBRETA`, por defecto `correducloud`, que se muestra como «Clientes CorreduCloud»). Lleva una tarjeta vCard 3.0 por persona que interviene en alguna póliza:
+
+- todos sus teléfonos, emails y domicilios, con `TYPE=pref` en los principales (los que constan cuando es tomadora);
+- un grupo «Tomador <documento> - <nombre>» por cada tomador de sus pólizas;
+- `RELATED` con las personas relacionadas;
+- una nota con sus pólizas y roles.
+
+Cada pasada:
+
+1. Lee la agenda de la BD en una instantánea.
+2. Crea la libreta si no existe. Con `NEXTCLOUD_CONTACTOS_GRUPO` la comparte de solo lectura con ese grupo.
+3. Lista las tarjetas (solo `UID` y huella `X-CORREDUCLOUD-SHA`).
+4. Sube las que faltan o han cambiado y borra las propias de personas que ya no están.
+
+Solo toca tarjetas con UID `correducloud-…`. Con la agenda vacía no borra nada. Borrar más de la mitad de las tarjetas propias (y al menos 5) requiere `-forzar`, que además vuelve a subir todas las tarjetas.
+
+```bash
+DB_DSN=… NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… correducloud publish-nextcloud -canal contactos
+```
+
+## Wiki para la IA local
+
+Con `IA_LOCAL_DIR`, el worker regenera tras cada pasada con cambios la wiki de
+la cartera para una IA local (canal `ia_local`, [ADR 0006](adr/0006-wiki-ia-local.md)).
+También la genera el subcomando `export-ia`. Se lee de la base de datos, no del
+vault, con los datos personales minimizados según `IA_LOCAL_PRIVACIDAD`. Guía
+de operación: [ia-local.md](ia-local.md).
+
 ## Código
 
 | Pieza | Dónde |
@@ -134,8 +195,10 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
 | Repositorio | `internal/adapters/postgres/publicacion.go`, `db/queries/publicador.sql`, `ReservarOutbox` en `outbox.sql` |
 | Escritura en el vault | `internal/adapters/vault/notas.go` |
 | Versión Markdown puro (`ExportadorMarkdown`; conversión `MarkdownPuro`, `InicioMarkdownPuro`, `RutaRelativa`) | `internal/app/markdown_puro.go`, `internal/render/markdown_puro.go` |
+| Paneles en Markdown puro (`PanelMarkdown`, `LeerNotaPanel`; evaluador de expresiones de Bases) | `internal/render/paneles.go`, `internal/render/bases_expr.go` |
 | Canales (`montarCanales`, `publicarCanales`; `Config.CanalesNextcloud`) | `cmd/correducloud/main.go`, `internal/platform/config.go` |
 | Réplica en Nextcloud (`Replicador`; puerto `DestinoReplica`; cliente WebDAV) | `internal/app/replica.go`, `internal/ports/replica.go`, `internal/adapters/nextcloud/webdav.go` |
+| Agenda de contactos (`SincronizadorContactos`; puertos `AgendaRepo`, `AgendaContactos`; `TarjetasAgenda`; cliente CardDAV `Libreta`; consulta `Agenda`) | `internal/app/contactos.go`, `internal/ports/agenda.go`, `internal/render/vcard.go`, `internal/adapters/nextcloud/carddav.go`, `internal/adapters/postgres/agenda.go`, `db/queries/contactos.sql` |
 | Subcomandos | `cmd/correducloud/main.go` |
 
 ## Tests
@@ -146,7 +209,11 @@ Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.m
 | `internal/adapters/vault` | Escritura sin cambios (sin tocar la carpeta), actualización, copias editadas, rutas fuera del vault, retirada, movimiento de carpetas, bootstrap. |
 | `internal/app` | Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío, directorio sin `.obsidian/`, borrado masivo y `Forzar`; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
 | `internal/render` (`markdown_puro_test.go`) | Conversión: sin front matter ni etiquetas, wikilinks con alias (también `\|` en tablas), encabezados, embebidos de PDF e imagen, enlaces sin destino como texto, callouts, código intacto, escapes y codificación de rutas, portada; vallas largas o con texto, tildes, callouts anidados, tamaño de imagen, ancla de bloque, comentarios `%%`, `:` en el primer segmento. |
-| `internal/app` (`markdown_puro_test.go`) | Exportación: borrado masivo y `Forzar`, `MARKDOWN_DIR` por enlace simbólico al vault, marca que no es fichero, `.obsidian` que no es carpeta; ficheros generados, sin `.base` ni ocultos, segunda pasada sin escrituras, retirada con poda de carpetas, fichero que pasa a carpeta, réplica con la marca; directorio ajeno, anidado o vault sin `.obsidian/`. |
-| `internal/platform` | `NEXTCLOUD_CANALES`. |
+| `internal/render` (`paneles_test.go`, `bases_expr_test.go`) | Paneles: filtros del panel y de la vista, `and`/`or`, notas editadas excluidas, columnas con enlaces relativos y alias, `displayName`, orden descendente, agrupación con resumen por grupo y total, `Sum`/`Average`/`Checked`, `limit`, vista no tabla, escapes de celdas, avisos (YAML roto, filtro desconocido, expresión mal formada, función desconocida, sin vistas). Expresiones: propiedades, `file.*`, fechas y duraciones, aritmética, nulos, listas, métodos, fórmulas, errores de sintaxis y de evaluación; front matter. |
+| `internal/app` (`markdown_puro_test.go`) | Exportación: borrado masivo y `Forzar`, `MARKDOWN_DIR` por enlace simbólico al vault, marca que no es fichero, `.obsidian` que no es carpeta; ficheros generados, panel `.base` convertido en nota con su tabla y en la portada, sin ocultos, segunda pasada sin escrituras, retirada con poda de carpetas, fichero que pasa a carpeta, réplica con la marca; directorio ajeno, anidado o vault sin `.obsidian/`. |
+| `internal/platform` | `NEXTCLOUD_CANALES` (con `contactos` por defecto si hay `DB_DSN`). |
+| `internal/render` (`vcard_test.go`) | Tarjetas: contactos con `pref`, grupos por tomador, `RELATED` con el tomador primero, persona jurídica, escapes, plegado a 75 octetos sin partir UTF-8, huella determinista que cambia con los datos, una línea por póliza en la nota. |
+| `internal/app` (`contactos_test.go`) | Sincronización: alta, sin cambios no sube nada, sustitución en su `href`, borrado de personas que ya no están, tarjetas del usuario intactas, agenda vacía, borrado masivo y `Forzar`, fallo parcial. Cascada de fichas relacionadas (`publicador_test.go`). |
+| `internal/adapters/nextcloud` (`carddav_test.go`) | Libreta contra un CardDAV falso: creación con `MKCOL` extendido y nombre visible, compartición de solo lectura, `REPORT`, `PUT` con `If-None-Match`, `DELETE`; rechaza `href` fuera de la libreta y nombres de libreta inválidos. |
 | `internal/adapters/nextcloud` | Cliente WebDAV contra un Nextcloud falso (`httptest`, *hrefs* codificados como Sabre, solo `Depth` 0/1, `OC-Checksum`): nombres con caracteres especiales, carpeta anidada, réplica incremental, no toca lo que hay fuera de la carpeta, carpeta y rutas con `.`/`..` o vacías, URL con credenciales o sin esquema, no sigue redirecciones, credenciales incorrectas, mensaje de error. |
-| `internal/adapters/postgres` (`TestPublicacionVault`, con BD) | Ingesta de los ficheros de prueba, publicación y comparación del vault con `testdata/vault/integracion.golden`; republicar sin cambios no cambia ficheros ni auditoría; renombrado de la tomadora. |
+| `internal/adapters/postgres` (`TestPublicacionVault`, con BD) | Ingesta de los ficheros de prueba, publicación y comparación del vault con `testdata/vault/integracion.golden`; republicar sin cambios no cambia ficheros ni auditoría; renombrado de la tomadora. Agenda de contactos: una persona por interviniente, con contactos e intervenciones. |

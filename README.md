@@ -117,7 +117,7 @@ Hasta disponer de esos contratos, el captador está diseñado pero no implementa
 | F3 | **Deduplicación de clientes** | Identificación del cliente por documento (NIF/NIE/CIF normalizado), con fusión asistida cuando hay coincidencias dudosas (nombre + fecha de nacimiento + dirección). |
 | F4 | **Publicación en un vault de Obsidian** | Árbol de carpetas por cliente (`Clientes/{NIF} - {Nombre}/Pólizas/{Compañía}-{Nº póliza} ({ramo})/…`) con una nota Markdown por entidad, generada y actualizada automáticamente, enlazada con wikilinks. |
 | F5 | **Propiedades y etiquetas** | Propiedades YAML en cada nota (compañía, ramo, estado, fechas, importes) y etiquetas anidadas de Obsidian por compañía, ramo, estado (vigente, anulada, pendiente de cobro, siniestro abierto), año y tipo de documento, para búsquedas y filtros. |
-| F6 | **Contactos unificados** | La ficha de cada cliente lleva sus datos de contacto principales como propiedades; el panel "Clientes" (Bases) hace de libreta. |
+| F6 | **Contactos unificados** | Un cliente por NIF/CIF/NIE con todos sus teléfonos, emails y domicilios. Son principales los que constan cuando es tomador. La ficha lista además las personas relacionadas: tomadores, asegurados, conductores y beneficiarios de sus pólizas. En Nextcloud, el canal `contactos` sincroniza por CardDAV una libreta con una tarjeta por persona, agrupadas por tomador ([ADR 0005](docs/adr/0005-agenda-carddav.md)). |
 | F7 | **Vencimientos y recibos** | Paneles Bases "Vencimientos" (pólizas vigentes que vencen en 60 días) y "Recibos pendientes", ordenados por fecha. Exportación `.ics` con alarmas como mejora futura. |
 | F8 | **Siniestros** | Expediente por siniestro con estado, fechas, notas de tramitación (V07.1 "Emisión de mensaje") y documentación vinculada. |
 | F9 | **Repositorio documental** | Los documentos ajenos a EIAC (condicionados, DNI, correos, partes) se guardan en las carpetas `Documentos/` y `Documentación/`, que el back-end nunca toca. La búsqueda se hace con la búsqueda de Obsidian (nombres, contenido, propiedades y etiquetas). |
@@ -133,7 +133,7 @@ El usuario trabaja en **Obsidian** (escritorio o móvil), una aplicación de not
 
 **Recorrido principal:**
 
-1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Nueva producción", "Recibos pendientes", "Siniestros abiertos" y "Clientes" (vistas Bases) y los últimos informes de ingesta.
+1. **Inicio**: la nota `Inicio.md` enlaza los paneles "Vencimientos", "Nueva producción", "Recibos pendientes", "Siniestros abiertos", "Clientes" y "Compañías" (vistas Bases; cada compañía enlaza a su nota de `Compañías/`, con sus pólizas desglosadas por ramo) y los últimos informes de ingesta.
 2. **Búsqueda de cliente**: con el selector rápido (`Ctrl/Cmd+O`) se escribe el NIF o el nombre y se abre la ficha del cliente.
 3. **Carpeta del cliente**:
    ```
@@ -311,7 +311,8 @@ sequenceDiagram
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
 | **Publicador** | Go, plantillas `text/template` (`internal/render`), `os` (escritura atómica); worker de outbox ([docs/publicador.md](docs/publicador.md)) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
-| **Réplica en Nextcloud** *(segundo canal, [ADR 0003](docs/adr/0003-publicacion-nextcloud.md))* | Go `net/http`, WebDAV de Nextcloud (`PROPFIND`/`MKCOL`/`PUT`/`DELETE`, `OC-Checksum`); Nextcloud 34 en Docker con la app Markdown Wiki ([deploy/nextcloud/](deploy/nextcloud/README.md)) | Replica el vault en la carpeta `eiac` de un usuario de servicio, subiendo solo lo que cambió y borrando lo que sobra. Replica también su versión en Markdown puro (sin propiedades, etiquetas ni wikilinks, con enlaces relativos; [ADR 0004](docs/adr/0004-version-markdown-puro.md)) en `markEiac`. Ambas carpetas se comparten en solo lectura con el grupo de lectores, que las consultan en el navegador con Markdown Wiki (raíz `markEiac`). `correducloud publish-nextcloud`, `export-markdown` o el worker con `NEXTCLOUD_URL`/`MARKDOWN_DIR`. |
+| **Réplica en Nextcloud** *(segundo canal, [ADR 0003](docs/adr/0003-publicacion-nextcloud.md))* | Go `net/http`, WebDAV de Nextcloud (`PROPFIND`/`MKCOL`/`PUT`/`DELETE`, `OC-Checksum`); Nextcloud 34 en Docker con la app Markdown Wiki ([deploy/nextcloud/](deploy/nextcloud/README.md)) | Replica el vault en la carpeta `eiac` de un usuario de servicio, subiendo solo lo que cambió y borrando lo que sobra. Replica también su versión en Markdown puro (sin propiedades, etiquetas ni wikilinks, con enlaces relativos y los paneles como tablas; [ADR 0004](docs/adr/0004-version-markdown-puro.md)) en `markEiac`. Ambas carpetas se comparten en solo lectura con el grupo de lectores, que las consultan en el navegador con Markdown Wiki (raíz `markEiac`). Con `DB_DSN` y `NEXTCLOUD_CONTACTOS_LIBRETA`, sincroniza además por **CardDAV** la agenda de contactos: una vCard por persona, agrupadas por tomador ([ADR 0005](docs/adr/0005-agenda-carddav.md)). `correducloud publish-nextcloud`, `export-markdown` o el worker con `NEXTCLOUD_URL`/`MARKDOWN_DIR`. Guía de operación: [docs/nextcloud.md](docs/nextcloud.md). |
+| **Wiki para la IA local** *(canal `ia_local`, [ADR 0006](docs/adr/0006-wiki-ia-local.md))* | Go, Markdown con cabecera YAML | Genera desde la BD, en una carpeta local (`IA_LOCAL_DIR`), una wiki de toda la cartera para que una IA que se ejecuta en la correduría responda preguntas: `AGENTS.md` con el contenido, cómo responder y las reglas de protección de datos; resúmenes ya calculados (cartera, años, vencimientos, recibos pendientes, siniestros) y una ficha por compañía, ramo, cliente y póliza. Los datos personales van minimizados (`IA_LOCAL_PRIVACIDAD=minimizada`: documentos y contactos enmascarados; `seudonimizada`: personas físicas solo por código) y sin datos de salud. `correducloud export-ia` o el worker con `IA_LOCAL_DIR`. Guía: [docs/ia-local.md](docs/ia-local.md). |
 | **API REST** | Go `net/http` (`chi`), OpenAPI 3 | Consultas de estado de ingesta, subida manual de ficheros, reprocesado y búsqueda de clientes. Uso administrativo e integraciones futuras. |
 | **Observabilidad** | `log/slog` (JSON), Prometheus `/metrics`, Grafana opcional | Métricas de ficheros procesados, errores y latencia de publicación. |
 
@@ -322,7 +323,7 @@ Estructura basada en el *Standard Go Project Layout* con capas hexagonales:
 ```
 correducloud/
 ├── cmd/
-│   └── correducloud/          # main: subcomandos ingest | worker | publish-nextcloud | export-markdown | bootstrap-vault | serve | reprocess (| capture, planificado)
+│   └── correducloud/          # main: subcomandos ingest | worker | publish-nextcloud | export-markdown | export-ia | bootstrap-vault | serve | reprocess (| capture, planificado)
 ├── internal/
 │   ├── domain/                # Entidades y reglas de negocio puras (Cliente, Poliza, Recibo, Siniestro)
 │   ├── app/                   # Casos de uso: Buzon (sondeo de EIAC_INBOX), Ingesta.IngestFile, Publicador, Replicador,
@@ -338,7 +339,7 @@ correducloud/
 │   │   ├── postgres/          # Implementación Repository (sqlc + pgx)
 │   │   ├── xsd/               # Validador XSD (xmllint)
 │   │   ├── vault/             # Escritura del vault de Obsidian (notas, propiedades, Bases)
-│   │   ├── nextcloud/         # Cliente WebDAV de la réplica del vault en Nextcloud
+│   │   ├── nextcloud/         # Clientes WebDAV (réplica del vault) y CardDAV (agenda de contactos) de Nextcloud
 │   │   └── httpapi/           # Handlers REST + middleware auth
 │   ├── render/                # Nombres, etiquetas y plantillas de notas (plantillas/) y paneles Bases (estaticos/)
 │   └── platform/              # config, logging, métricas
@@ -384,7 +385,7 @@ flowchart TB
     end
 
     PUESTOS["Puestos con Obsidian"]
-    NC["Nextcloud + Markdown Wiki<br/>eiac (vault) · markEiac (Markdown puro)<br/>solo lectura"]
+    NC["Nextcloud + Markdown Wiki<br/>eiac (vault) · markEiac (Markdown puro)<br/>libreta CardDAV de clientes<br/>solo lectura"]
     NAV["Lectores (navegador)"]
     BCK[("Backup externo S3<br/>restic cifrado")]
 
@@ -392,14 +393,14 @@ flowchart TB
     CAPT -->|"HTTPS saliente + certificado<br/>pendientes · descarga · acuse"| CIMA
     CIMA -.->|"ficheros EIAC (alternativa)"| SFTP
     VAULT -.->|"distribución fuera de alcance"| PUESTOS
-    BE -->|"réplica WebDAV (ADR 0003)"| NC
+    BE -->|"réplica WebDAV (ADR 0003/0004)<br/>agenda CardDAV (ADR 0005)"| NC
     NAV -->|"HTTPS"| NC
     PG -->|"pg_dump + restic"| BCK
     VAULT -->|"restic diario"| BCK
 ```
 
 - **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`; el captador CIMA se añadirá como servicio `capture` que comparte con `backend` el volumen `EIAC_INBOX`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
-- **Nextcloud (segundo canal, opcional):** Docker Compose propio en [`deploy/nextcloud/`](deploy/nextcloud/README.md) (Nextcloud 34, PostgreSQL, Redis, cron) que instala y configura Markdown Wiki con la carpeta `eiac` como raíz; el back-end replica el vault en ella por WebDAV ([ADR 0003](docs/adr/0003-publicacion-nextcloud.md)).
+- **Nextcloud (segundo canal, opcional):** Docker Compose propio en [`deploy/nextcloud/`](deploy/nextcloud/README.md) (Nextcloud 34, PostgreSQL, Redis, cron) que instala y configura Markdown Wiki con la carpeta `markEiac` como raíz. El back-end replica en Nextcloud el vault (`eiac`) y su versión Markdown puro (`markEiac`) por WebDAV, y sincroniza la agenda de contactos por CardDAV (ADR [0003](docs/adr/0003-publicacion-nextcloud.md), [0004](docs/adr/0004-version-markdown-puro.md) y [0005](docs/adr/0005-agenda-carddav.md); guía en [docs/nextcloud.md](docs/nextcloud.md)).
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 - **CI/CD (GitHub Actions):**
   1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL) y un vault en un directorio temporal.
@@ -415,7 +416,8 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 - **Vault:** un vault no tiene permisos por carpeta: quien lo abre lo ve entero. Los datos de salud van en el mismo vault, marcados con la propiedad `datos_salud` ([obsidian-vault.md](docs/obsidian-vault.md) 6.2). El control de acceso depende del mecanismo de distribución, que queda fuera de alcance.
 - **Puestos:** cada equipo con una copia del vault guarda datos personales en local. Su cifrado queda fuera del alcance del proyecto ([obsidian-vault.md](docs/obsidian-vault.md) 6.3).
 - **Back-end → vault:** el proceso escribe solo bajo `VAULT_DIR`, con un usuario del sistema sin otros permisos.
-- **Réplica en Nextcloud:** el back-end entra con un usuario de servicio sin privilegios de administración y una contraseña de aplicación, y solo escribe en su carpeta `eiac`, que se comparte en solo lectura con el grupo de lectores autorizados (contiene datos de salud). La contraseña no aparece en logs ni errores.
+- **Réplica en Nextcloud:** el back-end entra con un usuario de servicio sin privilegios de administración y una contraseña de aplicación, y solo escribe en sus carpetas (`eiac`, `markEiac`) y en su libreta de contactos. Todo se comparte en solo lectura con el grupo de lectores autorizados: las carpetas contienen datos de salud y la libreta contiene datos personales. La agenda solo se publica si se activa expresamente (`NEXTCLOUD_CONTACTOS_LIBRETA`). La contraseña no aparece en logs ni errores.
+- **Wiki para la IA local:** se genera solo en una carpeta local con permisos `0600`, para una IA que se ejecuta en la correduría. Lleva los datos personales minimizados (RGPD art. 5.1.c): DNI/NIE, teléfonos y emails enmascarados, domicilio reducido a población y provincia, sin IBAN, adjuntos ni descripciones de siniestros, sin descripción del riesgo, y sin producto ni datos de siniestros por póliza en los ramos de salud. Con `IA_LOCAL_PRIVACIDAD=seudonimizada`, las personas físicas solo aparecen por código. Su `AGENTS.md` prohíbe a la IA reidentificar a nadie o especular sobre su salud ([ADR 0006](docs/adr/0006-wiki-ia-local.md)).
 - **API admin:** tokens Bearer con *scopes* (`ingest:write`, `clients:read`), almacenados con hash (argon2id), lista blanca de IPs y *rate limiting*.
 - **Secretos:** solo por variables de entorno o *Docker secrets*, nunca en el repositorio. `gitleaks` se ejecuta en CI.
 - **Cifrado en reposo:** volúmenes cifrados (LUKS) y backups cifrados con restic.

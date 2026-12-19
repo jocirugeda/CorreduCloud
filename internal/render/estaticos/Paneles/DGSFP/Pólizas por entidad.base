@@ -23,7 +23,7 @@ views:
       - file.name
       - note.numero_poliza
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.estado
       - note.fecha_efecto_inicial
@@ -47,7 +47,7 @@ views:
       - file.name
       - note.numero_poliza
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.estado
       - note.fecha_efecto_inicial
@@ -68,7 +68,7 @@ views:
       - file.name
       - note.numero_poliza
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.estado
       - note.fecha_efecto_inicial
@@ -89,7 +89,7 @@ views:
       - file.name
       - note.numero_poliza
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.estado
       - note.fecha_efecto_inicial

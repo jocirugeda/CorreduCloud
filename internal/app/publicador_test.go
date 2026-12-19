@@ -93,7 +93,14 @@ func (r *pubFalso) FichaCliente(_ context.Context, id uuid.UUID) (ports.FichaCli
 	}
 	f := ports.FichaClienteVault{Cliente: *c}
 	if rol, ok := r.roles[id]; ok {
-		f.Polizas = []ports.PolizaClienteVault{{Poliza: r.polizaActual(), Roles: []string{rol}}}
+		pol := r.polizaActual()
+		f.Polizas = []ports.PolizaClienteVault{{Poliza: pol, Roles: []string{rol}}}
+		for otro, rolOtro := range r.roles {
+			if otro != id {
+				f.Relacionados = append(f.Relacionados, ports.RelacionadoVault{Cliente: *r.clientes[otro],
+					Vinculos: []ports.VinculoVault{{Poliza: pol, Roles: []string{rolOtro}}}})
+			}
+		}
 	}
 	return f, nil
 }
@@ -124,6 +131,16 @@ func (r *pubFalso) Recibo(_ context.Context, id uuid.UUID) (ports.ReciboVault, e
 
 func (r *pubFalso) Siniestro(context.Context, uuid.UUID) (ports.SiniestroVault, error) {
 	return ports.SiniestroVault{}, ports.ErrNoEncontrado
+}
+
+func (r *pubFalso) Compania(_ context.Context, id uuid.UUID) (ports.NotaCompaniaVault, error) {
+	if r.poliza == nil || r.poliza.CompaniaID != id {
+		return ports.NotaCompaniaVault{}, ports.ErrNoEncontrado
+	}
+	return ports.NotaCompaniaVault{
+		Compania: ports.CompaniaVault{ID: id, DGS: r.poliza.CompaniaDGS, Nombre: r.poliza.CompaniaNombre, Etiqueta: r.poliza.CompaniaEtiqueta},
+		Polizas:  []ports.PolizaVault{r.polizaActual()},
+	}, nil
 }
 
 func (r *pubFalso) Informe(context.Context, uuid.UUID) (ports.InformeVault, error) {
@@ -191,7 +208,7 @@ func nuevoPub() *pubFalso {
 		Nombre: "Pedro", Apellido1: "Ruiz"}
 	r := &pubFalso{
 		clientes: map[uuid.UUID]*ports.ClienteVault{maria.ID: maria, pedro.ID: pedro},
-		poliza: &ports.PolizaVault{ID: uuid.New(), CompaniaDGS: "C0058", CompaniaNombre: "MAPFRE ESPAÑA",
+		poliza: &ports.PolizaVault{ID: uuid.New(), CompaniaID: uuid.New(), CompaniaDGS: "C0058", CompaniaNombre: "MAPFRE ESPAÑA",
 			CompaniaEtiqueta: "compania/MAPFRE", RamoEtiqueta: "ramo/auto", Numero: "AUT-1",
 			Estado: "VIGENTE", FechaEfecto: dia("2026-03-01")},
 		roles:     map[uuid.UUID]string{maria.ID: "TOMADOR", pedro.ID: "CONDUCTOR"},
@@ -245,14 +262,34 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 		carpetaPol + "/Documentos",
 		carpetaPol + "/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
 		"Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md",
+		"Compañías/MAPFRE ESPAÑA (C0058).md",
 	} {
 		if !existe(t, dir, rel) {
 			t.Errorf("falta %s", rel)
 		}
 	}
-	// Recibo, póliza y dos fichas: cada nota una sola vez.
-	if len(repo.guardadas) != 4 {
+	// Recibo, póliza, compañía y dos fichas: cada nota una sola vez.
+	if len(repo.guardadas) != 5 {
 		t.Errorf("notas guardadas: %d", len(repo.guardadas))
+	}
+
+	// Paneles DGSFP del ejercicio del recibo (2026), con su índice; no se
+	// registran como notas publicadas y no se sobrescriben si se editan.
+	for _, rel := range []string{
+		"Paneles/DGSFP/2026/DGSFP 2026.md",
+		"Paneles/DGSFP/2026/Volumen por entidad 2026.base",
+		"Paneles/DGSFP/2026/Pólizas colectivas 2026.base",
+	} {
+		if !existe(t, dir, rel) {
+			t.Errorf("falta %s", rel)
+		}
+	}
+	if existe(t, dir, "Paneles/DGSFP/2025") {
+		t.Error("sin recibos de 2025 no hay paneles de 2025")
+	}
+	editado := filepath.Join(dir, "Paneles/DGSFP/2026/Volumen por entidad 2026.base")
+	if err := os.WriteFile(editado, []byte("editado"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	// Republicar sin cambios no escribe ni registra nada.
@@ -260,6 +297,36 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
 	if _, err := pub.Vaciar(ctx); err != nil || len(repo.guardadas) != 0 {
 		t.Errorf("republicar: %d notas guardadas, %v", len(repo.guardadas), err)
+	}
+	if b, err := os.ReadFile(editado); err != nil || string(b) != "editado" {
+		t.Errorf("el panel editado se conserva: %q, %v", b, err)
+	}
+}
+
+func TestPublicadorClienteRegeneraRelacionados(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+
+	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
+	if res, err := pub.Vaciar(ctx); err != nil || res.Publicados != 1 {
+		t.Fatalf("Vaciar: %+v, %v", res, err)
+	}
+	pedro := "Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md"
+	if !existe(t, dir, pedro) {
+		t.Fatalf("falta la ficha de la persona relacionada %s", pedro)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, carpetaMaria, "12345678Z - García López, María.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "[[87654321X - Ruiz, Pedro]]") {
+		t.Errorf("la ficha de María no enlaza a Pedro:\n%s", b)
+	}
+	// Cada ficha una sola vez, aunque ambas se relacionen entre sí.
+	if len(repo.guardadas) != 2 {
+		t.Errorf("notas guardadas: %d", len(repo.guardadas))
 	}
 }
 
@@ -321,11 +388,15 @@ func TestPublicadorEventoFallidoYRetirada(t *testing.T) {
 	repo.encolar(ports.AgregadoCliente, pedro)
 	repo.encolar(ports.AgregadoCliente, repo.maria().ID)
 	res, err := pub.Vaciar(ctx)
-	if err != nil || res.Publicados != 1 || res.Fallidos != 1 || !strings.Contains(repo.fallidos[1], "caída") {
+	// El de María también falla: su persona relacionada (Pedro) no se puede
+	// refrescar, y se reintentará.
+	if err != nil || res.Publicados != 0 || res.Fallidos != 2 || !strings.Contains(repo.fallidos[1], "caída") ||
+		!strings.Contains(repo.fallidos[2], "persona relacionada") {
 		t.Fatalf("evento fallido: %+v, %v, %v", res, err, repo.fallidos)
 	}
 
 	// El cliente desaparece: se retira su ficha.
+	delete(repo.fallar, pedro)
 	ficha := carpetaMaria + "/12345678Z - García López, María.md"
 	if !existe(t, dir, ficha) {
 		t.Fatal("falta la ficha")
@@ -415,5 +486,40 @@ func TestVigilarReplicaTrasPublicarYEspaciaLosReintentos(t *testing.T) {
 	}
 	if len(repo.guardadas) == 0 {
 		t.Error("el recibo encolado no se publicó")
+	}
+}
+
+// vaultSinPaneles falla al escribir los paneles fijos (EscribirSiNoExiste).
+type vaultSinPaneles struct{ vault.Store }
+
+func (vaultSinPaneles) EscribirSiNoExiste(context.Context, string, []byte) (bool, error) {
+	return false, errors.New("disco lleno")
+}
+
+func TestPublicadorPanelesDGSFPNoBloquean(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vaultSinPaneles{vault.Store{Dir: dir}}}
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	res, err := pub.Vaciar(ctx)
+	if err != nil || res.Publicados != 1 || res.Fallidos != 0 {
+		t.Fatalf("un fallo en los paneles no debe impedir publicar el recibo: %+v, %v", res, err)
+	}
+	if !existe(t, dir, carpetaPol+"/MAPFRE-AUT-1 (auto).md") {
+		t.Error("la póliza se regenera aunque fallen los paneles")
+	}
+
+	// Una fecha de efecto fuera de rango (errata) no crea carpetas.
+	repo2 := nuevoPub()
+	repo2.recibos[0].FechaEfecto = dia("2204-03-01")
+	dir2 := t.TempDir()
+	pub2 := &app.Publicador{Repo: repo2, Vault: vault.Store{Dir: dir2}}
+	repo2.encolar(ports.AgregadoRecibo, repo2.recibos[0].ID)
+	if _, err := pub2.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if existe(t, dir2, "Paneles/DGSFP/2204") {
+		t.Error("ejercicio fuera de rango: sin paneles")
 	}
 }

@@ -3,6 +3,7 @@ tipo: poliza
 id: 00000000-0000-0000-0000-00000000a001
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 compania_dgs: C0058
 ramo: "Responsabilidad civil en vehículos terrestres automóviles"
 grupo_ramo: "No Vida"
@@ -36,7 +37,7 @@ tags:
 | | |
 |---|---|
 | Tomador | [[12345678Z - García López, María]] |
-| Compañía | MAPFRE ESPAÑA (C0058) |
+| Compañía | [[MAPFRE ESPAÑA (C0058)]] |
 | Ramo | Responsabilidad civil en vehículos terrestres automóviles |
 | Número | 0960123456 |
 | Producto | Autos Plus |

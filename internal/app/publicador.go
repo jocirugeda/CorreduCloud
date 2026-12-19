@@ -64,7 +64,8 @@ func (p *Publicador) ProcesarUnaVez(ctx context.Context) (ResumenPublicacion, er
 	if err != nil {
 		return res, err
 	}
-	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}}
+	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}, anios: map[int]bool{},
+		fichas: map[uuid.UUID]*ports.FichaClienteVault{}}
 	for _, ev := range evs {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -210,7 +211,9 @@ type clave struct {
 type pasada struct {
 	p       *Publicador
 	hechos  map[clave]bool
-	movidas map[string]string // carpeta anterior → nueva
+	movidas map[string]string                      // carpeta anterior → nueva
+	anios   map[int]bool                           // ejercicios con los paneles DGSFP ya comprobados
+	fichas  map[uuid.UUID]*ports.FichaClienteVault // fichas ya escritas en la pasada
 }
 
 func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
@@ -220,7 +223,7 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 	var err error
 	switch ev.Agregado {
 	case ports.AgregadoCliente:
-		err = s.cliente(ctx, ev.AgregadoID)
+		err = s.clienteYRelacionados(ctx, ev.AgregadoID)
 	case ports.AgregadoPoliza:
 		err = s.poliza(ctx, ev.AgregadoID)
 	case ports.AgregadoRecibo:
@@ -229,6 +232,8 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 		err = s.siniestro(ctx, ev.AgregadoID)
 	case ports.AgregadoFichero:
 		err = s.informe(ctx, ev.AgregadoID)
+	case ports.AgregadoCompania:
+		err = s.compania(ctx, ev.AgregadoID)
 	default:
 		return fmt.Errorf("agregado desconocido %q", ev.Agregado)
 	}
@@ -241,34 +246,71 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 	return err
 }
 
-func (s *pasada) cliente(ctx context.Context, id uuid.UUID) error {
-	k := clave{ports.AgregadoCliente, id}
-	if s.hechos[k] {
+// clienteYRelacionados regenera la ficha de un cliente que ha cambiado y las
+// de las personas relacionadas con él (F6), que muestran sus contactos
+// principales. Solo un nivel: las de los relacionados de estos no cambian.
+func (s *pasada) clienteYRelacionados(ctx context.Context, id uuid.UUID) error {
+	f, err := s.fichaCliente(ctx, id)
+	if err != nil {
+		return err
+	}
+	// Las fichas de las personas relacionadas muestran los datos de contacto
+	// de este cliente: se refrescan. Si alguna falla, el evento falla y se
+	// reintenta (las ya escritas no se reescriben: no han cambiado). Con
+	// demasiadas (p. ej. el tomador de una colectiva grande) no se baja en
+	// cascada: cada una se refresca con los eventos de sus pólizas.
+	if len(f.Relacionados) > MaxCascadaRelacionados {
+		s.p.log().WarnContext(ctx, "demasiadas personas relacionadas: no se refrescan sus fichas en cascada",
+			"cliente", id, "relacionados", len(f.Relacionados), "max", MaxCascadaRelacionados)
 		return nil
+	}
+	var errs []error
+	for _, r := range f.Relacionados {
+		if _, err := s.fichaCliente(ctx, r.Cliente.ID); err != nil {
+			errs = append(errs, fmt.Errorf("ficha de la persona relacionada %s: %w", r.Cliente.Documento, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// MaxCascadaRelacionados limita las fichas relacionadas que regenera un
+// evento CLIENTE.
+const MaxCascadaRelacionados = 200
+
+func (s *pasada) cliente(ctx context.Context, id uuid.UUID) error {
+	_, err := s.fichaCliente(ctx, id)
+	return err
+}
+
+// fichaCliente escribe la ficha de un cliente (una vez por pasada) y la
+// devuelve.
+func (s *pasada) fichaCliente(ctx context.Context, id uuid.UUID) (*ports.FichaClienteVault, error) {
+	if f, ok := s.fichas[id]; ok {
+		return f, nil
 	}
 	f, err := s.p.Repo.FichaCliente(ctx, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	carpeta, err := s.carpetaCliente(ctx, f.Cliente)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	nota, err := render.Cliente(f)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	err = s.escribir(ctx, render.RutaNotaCarpeta(carpeta), nota, ports.NotaAGuardar{
 		Agregado: ports.AgregadoCliente, AgregadoID: id, Tipo: ports.DocumentoFicha, ClienteID: &id,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.p.Vault.AsegurarCarpeta(ctx, carpeta+"/"+render.SubcarpetaDocumentacion); err != nil {
-		return err
+		return nil, err
 	}
-	s.hechos[k] = true
-	return nil
+	s.fichas[id] = &f
+	return &f, nil
 }
 
 func (s *pasada) poliza(ctx context.Context, id uuid.UUID) error {
@@ -299,12 +341,46 @@ func (s *pasada) poliza(ctx context.Context, id uuid.UUID) error {
 	}
 	s.hechos[k] = true
 
+	// La nota de su compañía la lista en el desglose por ramos.
+	if err := s.compania(ctx, n.Poliza.CompaniaID); err != nil {
+		return fmt.Errorf("nota de la compañía %s: %w", n.Poliza.CompaniaDGS, err)
+	}
+
 	// Las fichas de los intervinientes listan la póliza.
 	for _, i := range n.Poliza.Intervinientes {
 		if err := s.cliente(ctx, i.Cliente.ID); err != nil {
 			return fmt.Errorf("ficha del %s %s: %w", strings.ToLower(i.Rol), i.Cliente.Documento, err)
 		}
 	}
+	return nil
+}
+
+// compania regenera la nota de una compañía (una vez por pasada): su cartera
+// desglosada por ramos. Sin pólizas, se retira.
+func (s *pasada) compania(ctx context.Context, id uuid.UUID) error {
+	k := clave{ports.AgregadoCompania, id}
+	if s.hechos[k] {
+		return nil
+	}
+	n, err := s.p.Repo.Compania(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(n.Polizas) == 0 {
+		s.hechos[k] = true
+		return s.retirar(ctx, ports.AgregadoCompania, id)
+	}
+	nota, err := render.Compania(n)
+	if err != nil {
+		return err
+	}
+	err = s.escribir(ctx, render.RutaCompania(n.Compania), nota, ports.NotaAGuardar{
+		Agregado: ports.AgregadoCompania, AgregadoID: id, Tipo: ports.DocumentoFicha,
+	})
+	if err != nil {
+		return err
+	}
+	s.hechos[k] = true
 	return nil
 }
 
@@ -333,7 +409,43 @@ func (s *pasada) recibo(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	s.hechos[k] = true
+	s.panelesDGSFP(ctx, r.FechaEfecto.Year())
 	return s.poliza(ctx, polizaID) // la póliza y la ficha del tomador listan el recibo
+}
+
+// Ejercicios con paneles DGSFP propios: de PrimerEjercicioDGSFP al año que
+// viene. Una fecha de efecto fuera (una errata) no crea carpetas.
+const PrimerEjercicioDGSFP = 1990
+
+// panelesDGSFP escribe, si no existen, los paneles DGSFP del ejercicio de
+// un recibo (render.PanelesDGSFPAnio): uno por cada año con recibos. Son un
+// extra: un fallo se registra y no impide publicar el recibo, su póliza ni
+// las fichas (se reintenta con el siguiente recibo de ese año).
+func (s *pasada) panelesDGSFP(ctx context.Context, anio int) {
+	if s.anios[anio] {
+		return
+	}
+	s.anios[anio] = true // una vez por pasada, también si falla
+	if anio < PrimerEjercicioDGSFP || anio > time.Now().Year()+1 {
+		s.p.log().WarnContext(ctx, "recibo con un ejercicio fuera de rango: sin paneles DGSFP", "ejercicio", anio)
+		return
+	}
+	ficheros, err := render.PanelesDGSFPAnio(anio)
+	if err != nil {
+		s.p.log().ErrorContext(ctx, "no se pudieron generar los paneles DGSFP", "ejercicio", anio, "error", err)
+		return
+	}
+	for _, f := range ficheros {
+		escrito, err := s.p.Vault.EscribirSiNoExiste(ctx, f.Path, f.Contenido)
+		if err != nil {
+			s.p.log().WarnContext(ctx, "no se pudo escribir un panel DGSFP: se reintentará con el próximo recibo del ejercicio",
+				"ejercicio", anio, "panel", f.Path, "error", err)
+			return
+		}
+		if escrito {
+			s.p.log().InfoContext(ctx, "panel DGSFP del ejercicio creado", "ejercicio", anio, "panel", f.Path)
+		}
+	}
 }
 
 func (s *pasada) siniestro(ctx context.Context, id uuid.UUID) error {

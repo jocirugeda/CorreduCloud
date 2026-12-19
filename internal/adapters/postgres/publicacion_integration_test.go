@@ -20,6 +20,7 @@ import (
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/vault"
 	"github.com/jocirugeda/CorreduCloud/internal/app"
 	"github.com/jocirugeda/CorreduCloud/internal/ports"
+	"github.com/jocirugeda/CorreduCloud/internal/render"
 )
 
 var updateVault = flag.Bool("update", false, "regenera testdata/vault/integracion.golden")
@@ -137,6 +138,9 @@ func republicarTodo(t *testing.T, ctx context.Context, tx pgx.Tx) {
 // (regenerar: TEST_DB_DSN=… go test ./internal/adapters/postgres -run TestPublicacionVault -update).
 // Después comprueba que republicar sin cambios no toca nada y el renombrado
 // de un cliente.
+// reIndiceDGSFP: la nota índice de los paneles DGSFP de un ejercicio.
+var reIndiceDGSFP = regexp.MustCompile(`^` + render.CarpetaDGSFP + `/(\d{4})/DGSFP (\d{4})\.md$`)
+
 func TestPublicacionVault(t *testing.T) {
 	ctx, tx := beginTx(t)
 	in := ingesta(t, tx)
@@ -192,6 +196,68 @@ func TestPublicacionVault(t *testing.T) {
 		t.Errorf("el vault no coincide con %s (regenerar con -update):\n%s", golden, got)
 	}
 
+	// Agenda de contactos (F6): las mismas personas que las fichas, con sus
+	// contactos e intervenciones.
+	agenda, err := postgres.NewRepository(tx).Agenda(ctx)
+	if err != nil || len(agenda) == 0 {
+		t.Fatalf("agenda: %d personas, %v", len(agenda), err)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(DISTINCT cliente_id) FROM poliza_interviniente`); n != len(agenda) {
+		t.Errorf("agenda: %d personas, %d intervinientes", len(agenda), n)
+	}
+	tomadora := false
+	for _, p := range agenda {
+		if p.Cliente.Documento != "12345678Z" {
+			continue
+		}
+		for _, iv := range p.Intervenciones {
+			tomadora = tomadora || iv.Rol == "TOMADOR"
+		}
+		if len(p.Contactos) == 0 || p.Cliente.Email == "" {
+			t.Errorf("agenda: María sin contactos: %+v", p)
+		}
+	}
+	if !tomadora {
+		t.Error("agenda: María no es tomadora")
+	}
+	if ts := render.TarjetasAgenda(agenda); len(ts) != len(agenda) {
+		t.Errorf("tarjetas: %d", len(ts))
+	}
+
+	// Canal IA_LOCAL: toda la cartera, y ningún documento completo de una
+	// persona física en la wiki.
+	corpus, err := postgres.NewRepository(tx).CorpusIA(ctx)
+	if err != nil {
+		t.Fatalf("corpus IA: %v", err)
+	}
+	if len(corpus.Clientes) != len(agenda) {
+		t.Errorf("corpus IA: %d clientes, %d en la agenda", len(corpus.Clientes), len(agenda))
+	}
+	recibos, siniestros := 0, 0
+	for _, p := range corpus.Polizas {
+		recibos += len(p.Recibos)
+		siniestros += len(p.Siniestros)
+	}
+	for que, n := range map[string]int{
+		`SELECT count(*) FROM poliza`: len(corpus.Polizas), `SELECT count(*) FROM recibo`: recibos,
+		`SELECT count(*) FROM siniestro`: siniestros,
+	} {
+		if want := contar(t, ctx, tx, que); n != want {
+			t.Errorf("corpus IA: %s = %d, leídos %d", que, want, n)
+		}
+	}
+	wiki, _ := render.WikiIA(corpus, render.PrivacidadMinimizada)
+	for _, p := range corpus.Clientes {
+		if p.Cliente.TipoPersona == "J" {
+			continue
+		}
+		for rel, datos := range wiki {
+			if strings.Contains(string(datos), p.Cliente.Documento) {
+				t.Errorf("wiki IA: %s contiene el documento completo de una persona física", rel)
+			}
+		}
+	}
+
 	if rotos := enlacesRotos(t, dirVault); len(rotos) > 0 {
 		t.Errorf("wikilinks sin destino: %v", rotos)
 	}
@@ -201,7 +267,9 @@ func TestPublicacionVault(t *testing.T) {
 	arbol, _, _ := strings.Cut(got, "\n\n")
 	md := 0
 	for _, l := range strings.Split(arbol, "\n") {
-		if strings.HasSuffix(l, ".md") && l != "Inicio.md" {
+		// Inicio y los índices de los paneles DGSFP por ejercicio son fijos,
+		// no notas de un agregado.
+		if strings.HasSuffix(l, ".md") && l != "Inicio.md" && !reIndiceDGSFP.MatchString(l) {
 			md++
 		}
 	}

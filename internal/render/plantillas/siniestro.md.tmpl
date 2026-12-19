@@ -5,6 +5,7 @@ id: {{$s.ID}}
 poliza: {{enlace (nombrePoliza $s.Poliza)}}
 cliente: {{enlace (nombreCliente $s.Poliza.Tomador)}}
 compania: {{q $s.Poliza.CompaniaNombre}}
+compania_nota: {{enlace (companiaPoliza $s.Poliza)}}
 numero_siniestro: {{q $s.Numero}}
 estado: {{$s.Estado}}
 fecha_ocurrencia: {{fecha $s.FechaOcurrencia}}

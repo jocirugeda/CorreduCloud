@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jocirugeda/CorreduCloud/internal/render"
 )
@@ -32,8 +33,11 @@ var ErrDestinoAjeno = errors.New("el directorio de la versión Markdown tiene fi
 //     etiquetas, enlaces relativos, sin callouts);
 //   - Inicio.md sustituido por render.InicioMarkdownPuro (índices de clientes
 //     e informes de ingesta);
+//   - los paneles .base (Bases de Obsidian) evaluados con
+//     render.PanelMarkdown sobre las propiedades de las notas y publicados
+//     como notas .md con tablas, a fecha de la exportación;
 //   - los demás ficheros (adjuntos, documentación de usuarios) copiados tal
-//     cual, salvo los paneles .base, que solo entiende Obsidian;
+//     cual;
 //   - sin ficheros ni carpetas ocultos.
 //
 // Solo escribe lo que cambia (escritura atómica) y borra de Dir lo que ya no
@@ -46,12 +50,15 @@ type ExportadorMarkdown struct {
 	// Forzar permite una exportación que borra más de la mitad de los
 	// ficheros de Dir (ErrBorradoMasivo, como en Replicador).
 	Forzar bool
+	// Ahora da la fecha de los paneles (today()); por defecto, time.Now.
+	Ahora func() time.Time
 }
 
 // ResumenExportacion cuenta lo hecho en una exportación.
 type ResumenExportacion struct {
 	Notas, Ficheros, Escritos, Iguales, Borrados int
 	Enlaces, SinResolver                         int
+	Paneles, FilasPaneles, AvisosPaneles         int
 }
 
 // Exportar deja Dir al día con el vault.
@@ -64,7 +71,7 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 	if info, err := os.Stat(filepath.Join(vault, ".obsidian")); err != nil || !info.IsDir() {
 		return res, fmt.Errorf("%w (%s)", ErrNoEsVault, vault)
 	}
-	if err := prepararDestino(dir); err != nil {
+	if err := prepararDestino(dir, MarcaMarkdownPuro, ErrDestinoAjeno, "export-markdown"); err != nil {
 		return res, err
 	}
 
@@ -81,10 +88,16 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 	// origen (copias).
 	salida := map[string]string{} // ruta → origen absoluto ("" si es nota generada)
 	generado := map[string][]byte{}
-	var clientes, informes []string
+	var clientes, informes, bases []string
+	var notas []render.NotaPanel
+	ahora := time.Now()
+	if e.Ahora != nil {
+		ahora = e.Ahora()
+	}
 	for _, rel := range ficheros {
 		switch {
 		case strings.EqualFold(path.Ext(rel), ".base"):
+			bases = append(bases, rel) // al final, con las propiedades de todas las notas
 			continue
 		case rel == "Inicio.md":
 			continue // se genera al final, con los índices
@@ -96,6 +109,7 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 			if err != nil {
 				return res, err
 			}
+			notas = append(notas, render.LeerNotaPanel(rel, datos, ahora.Location()))
 			md, r := render.MarkdownPuro(rel, datos, idx.resolver)
 			generado[rel], salida[rel] = md, ""
 			res.Notas++
@@ -112,9 +126,45 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 			res.Ficheros++
 		}
 	}
+	// Paneles: una nota por .base, salvo que ya haya una nota con ese nombre.
+	var paneles []string
+	ocupadas := map[string]bool{"inicio.md": true} // sin distinguir mayúsculas, como Nextcloud
+	for rel := range salida {
+		ocupadas[strings.ToLower(rel)] = true
+	}
+	for _, rel := range bases {
+		destino := render.RutaPanel(rel)
+		if ocupadas[strings.ToLower(destino)] {
+			e.log().WarnContext(ctx, "versión Markdown: panel sin publicar, ya hay una nota con su nombre",
+				"panel", rel, "nota", destino)
+			continue
+		}
+		datos, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(rel)))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return res, err
+		}
+		md, r := render.PanelMarkdown(rel, datos, notas, idx.resolver, ahora)
+		generado[destino], salida[destino] = md, ""
+		ocupadas[strings.ToLower(destino)] = true
+		paneles = append(paneles, destino)
+		res.Notas++
+		res.Paneles++
+		res.FilasPaneles += r.Filas
+		res.Enlaces += r.Enlaces
+		res.SinResolver += r.SinResolver
+		res.AvisosPaneles += len(r.Avisos)
+		for _, a := range r.Avisos {
+			e.log().WarnContext(ctx, "versión Markdown: panel incompleto", "panel", rel, "aviso", a)
+		}
+	}
+
 	sort.Strings(clientes)
 	sort.Sort(sort.Reverse(sort.StringSlice(informes))) // los más recientes primero
-	generado["Inicio.md"], salida["Inicio.md"] = render.InicioMarkdownPuro(clientes, informes), ""
+	sort.Strings(paneles)
+	generado["Inicio.md"], salida["Inicio.md"] = render.InicioMarkdownPuro(clientes, informes, paneles), ""
 	res.Notas++
 
 	// Un vault a medio montar vaciaría la copia local (y, con -forzar, la
@@ -223,12 +273,13 @@ func dentroODebajo(p, base string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// prepararDestino crea Dir con su marca, o comprueba que la lleva.
-func prepararDestino(dir string) error {
-	marca := filepath.Join(dir, MarcaMarkdownPuro)
+// prepararDestino crea dir con su marca (nombre de fichero), o comprueba que
+// la lleva; ajeno es el error si dir tiene otro contenido.
+func prepararDestino(dir, nombreMarca string, ajeno error, generador string) error {
+	marca := filepath.Join(dir, nombreMarca)
 	if info, err := os.Lstat(marca); err == nil {
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%w (%s no es un fichero)", ErrDestinoAjeno, marca)
+			return fmt.Errorf("%w (%s no es un fichero)", ajeno, marca)
 		}
 		return nil
 	}
@@ -241,9 +292,9 @@ func prepararDestino(dir string) error {
 	case err != nil:
 		return err
 	case len(entradas) > 0:
-		return fmt.Errorf("%w (%s)", ErrDestinoAjeno, dir)
+		return fmt.Errorf("%w (%s)", ajeno, dir)
 	}
-	return os.WriteFile(marca, []byte("Generado por CorreduCloud (export-markdown). Se borra y reescribe solo.\n"), 0o600)
+	return os.WriteFile(marca, []byte("Generado por CorreduCloud ("+generador+"). Se borra y reescribe solo.\n"), 0o600)
 }
 
 // listarVisibles devuelve las carpetas y ficheros regulares no ocultos de
@@ -387,9 +438,21 @@ type indiceNotas struct {
 
 func nuevoIndiceNotas(ficheros []string) *indiceNotas {
 	idx := &indiceNotas{exacto: map[string][]string{}, minusculas: map[string][]string{}}
+	existentes := map[string]bool{"inicio.md": true}
+	for _, rel := range ficheros {
+		existentes[strings.ToLower(rel)] = true
+	}
 	for _, rel := range ficheros {
 		if strings.EqualFold(path.Ext(rel), ".base") {
-			continue // no se publican: sus enlaces quedan como texto
+			// [[Panel.base]] lleva a la nota en que se convierte el panel, si
+			// se publica (no la hay ya con ese nombre: ver Exportar).
+			k := path.Base(rel)
+			if existentes[strings.ToLower(render.RutaPanel(rel))] {
+				continue
+			}
+			idx.exacto[k] = append(idx.exacto[k], render.RutaPanel(rel))
+			idx.minusculas[strings.ToLower(k)] = append(idx.minusculas[strings.ToLower(k)], render.RutaPanel(rel))
+			continue
 		}
 		base := path.Base(rel)
 		claves := []string{base}
