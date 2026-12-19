@@ -64,7 +64,8 @@ func (p *Publicador) ProcesarUnaVez(ctx context.Context) (ResumenPublicacion, er
 	if err != nil {
 		return res, err
 	}
-	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}, anios: map[int]bool{}}
+	s := &pasada{p: p, hechos: map[clave]bool{}, movidas: map[string]string{}, anios: map[int]bool{},
+		fichas: map[uuid.UUID]*ports.FichaClienteVault{}}
 	for _, ev := range evs {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -210,8 +211,9 @@ type clave struct {
 type pasada struct {
 	p       *Publicador
 	hechos  map[clave]bool
-	movidas map[string]string // carpeta anterior → nueva
-	anios   map[int]bool      // ejercicios con los paneles DGSFP ya comprobados
+	movidas map[string]string                      // carpeta anterior → nueva
+	anios   map[int]bool                           // ejercicios con los paneles DGSFP ya comprobados
+	fichas  map[uuid.UUID]*ports.FichaClienteVault // fichas ya escritas en la pasada
 }
 
 func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
@@ -221,7 +223,7 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 	var err error
 	switch ev.Agregado {
 	case ports.AgregadoCliente:
-		err = s.cliente(ctx, ev.AgregadoID)
+		err = s.clienteYRelacionados(ctx, ev.AgregadoID)
 	case ports.AgregadoPoliza:
 		err = s.poliza(ctx, ev.AgregadoID)
 	case ports.AgregadoRecibo:
@@ -242,34 +244,71 @@ func (s *pasada) publicar(ctx context.Context, ev ports.EventoOutbox) error {
 	return err
 }
 
-func (s *pasada) cliente(ctx context.Context, id uuid.UUID) error {
-	k := clave{ports.AgregadoCliente, id}
-	if s.hechos[k] {
+// clienteYRelacionados regenera la ficha de un cliente que ha cambiado y las
+// de las personas relacionadas con él (F6), que muestran sus contactos
+// principales. Solo un nivel: las de los relacionados de estos no cambian.
+func (s *pasada) clienteYRelacionados(ctx context.Context, id uuid.UUID) error {
+	f, err := s.fichaCliente(ctx, id)
+	if err != nil {
+		return err
+	}
+	// Las fichas de las personas relacionadas muestran los datos de contacto
+	// de este cliente: se refrescan. Si alguna falla, el evento falla y se
+	// reintenta (las ya escritas no se reescriben: no han cambiado). Con
+	// demasiadas (p. ej. el tomador de una colectiva grande) no se baja en
+	// cascada: cada una se refresca con los eventos de sus pólizas.
+	if len(f.Relacionados) > MaxCascadaRelacionados {
+		s.p.log().WarnContext(ctx, "demasiadas personas relacionadas: no se refrescan sus fichas en cascada",
+			"cliente", id, "relacionados", len(f.Relacionados), "max", MaxCascadaRelacionados)
 		return nil
+	}
+	var errs []error
+	for _, r := range f.Relacionados {
+		if _, err := s.fichaCliente(ctx, r.Cliente.ID); err != nil {
+			errs = append(errs, fmt.Errorf("ficha de la persona relacionada %s: %w", r.Cliente.Documento, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// MaxCascadaRelacionados limita las fichas relacionadas que regenera un
+// evento CLIENTE.
+const MaxCascadaRelacionados = 200
+
+func (s *pasada) cliente(ctx context.Context, id uuid.UUID) error {
+	_, err := s.fichaCliente(ctx, id)
+	return err
+}
+
+// fichaCliente escribe la ficha de un cliente (una vez por pasada) y la
+// devuelve.
+func (s *pasada) fichaCliente(ctx context.Context, id uuid.UUID) (*ports.FichaClienteVault, error) {
+	if f, ok := s.fichas[id]; ok {
+		return f, nil
 	}
 	f, err := s.p.Repo.FichaCliente(ctx, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	carpeta, err := s.carpetaCliente(ctx, f.Cliente)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	nota, err := render.Cliente(f)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	err = s.escribir(ctx, render.RutaNotaCarpeta(carpeta), nota, ports.NotaAGuardar{
 		Agregado: ports.AgregadoCliente, AgregadoID: id, Tipo: ports.DocumentoFicha, ClienteID: &id,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.p.Vault.AsegurarCarpeta(ctx, carpeta+"/"+render.SubcarpetaDocumentacion); err != nil {
-		return err
+		return nil, err
 	}
-	s.hechos[k] = true
-	return nil
+	s.fichas[id] = &f
+	return &f, nil
 }
 
 func (s *pasada) poliza(ctx context.Context, id uuid.UUID) error {

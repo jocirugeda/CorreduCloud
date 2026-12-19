@@ -75,8 +75,12 @@ type Querier interface {
 	// Rastro de un cliente para el derecho de acceso (RGPD).
 	ListAuditoriaCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Auditorium, error)
 	ListAuditoriaRegistro(ctx context.Context, arg ListAuditoriaRegistroParams) ([]Auditorium, error)
+	// Clientes de la agenda: los que intervienen en alguna póliza, sin los
+	// fusionados en otro.
+	ListClientesAgenda(ctx context.Context) ([]Cliente, error)
 	ListCompaniasActivas(ctx context.Context) ([]Companium, error)
 	ListComunicacionesCliente(ctx context.Context, arg ListComunicacionesClienteParams) ([]Comunicacion, error)
+	ListContactosAgenda(ctx context.Context) ([]ContactoCliente, error)
 	ListContactosCliente(ctx context.Context, clienteID uuid.UUID) ([]ContactoCliente, error)
 	ListDocumentosCliente(ctx context.Context, clienteID uuid.NullUUID) ([]Documento, error)
 	ListDocumentosNotaSiniestro(ctx context.Context, notaSiniestroID pgtype.Int8) ([]Documento, error)
@@ -84,6 +88,8 @@ type Querier interface {
 	ListEtiquetasDocumento(ctx context.Context, documentoID uuid.UUID) ([]Etiquetum, error)
 	ListFicherosEIAC(ctx context.Context, arg ListFicherosEIACParams) ([]FicheroEiac, error)
 	ListIncidenciasByFichero(ctx context.Context, ficheroID uuid.UUID) ([]IncidenciaIngestum, error)
+	// Intervenciones de todas las pólizas, con lo que la agenda muestra de ellas.
+	ListIntervencionesAgenda(ctx context.Context) ([]ListIntervencionesAgendaRow, error)
 	ListIntervinientesPoliza(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesPolizaRow, error)
 	ListIntervinientesVault(ctx context.Context, polizaID uuid.UUID) ([]ListIntervinientesVaultRow, error)
 	ListMovimientosPoliza(ctx context.Context, polizaID uuid.UUID) ([]MovimientoPoliza, error)
@@ -100,6 +106,10 @@ type Querier interface {
 	ListRecibosPendientes(ctx context.Context, hasta pgtype.Date) ([]Recibo, error)
 	ListRecibosPendientesTomador(ctx context.Context, clienteID uuid.UUID) ([]Recibo, error)
 	ListRecibosPoliza(ctx context.Context, polizaID uuid.UUID) ([]Recibo, error)
+	// Contactos unificados (F6): ficha del cliente y agenda CardDAV de Nextcloud.
+	// Personas que comparten alguna póliza con un cliente, con sus roles en cada
+	// una.
+	ListRelacionadosCliente(ctx context.Context, clienteID uuid.UUID) ([]ListRelacionadosClienteRow, error)
 	// Pólizas en las que participa un cliente, con sus roles.
 	ListRolesCliente(ctx context.Context, clienteID uuid.UUID) ([]ListRolesClienteRow, error)
 	ListSiniestrosAbiertos(ctx context.Context) ([]Siniestro, error)

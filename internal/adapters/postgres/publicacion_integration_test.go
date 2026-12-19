@@ -196,6 +196,34 @@ func TestPublicacionVault(t *testing.T) {
 		t.Errorf("el vault no coincide con %s (regenerar con -update):\n%s", golden, got)
 	}
 
+	// Agenda de contactos (F6): las mismas personas que las fichas, con sus
+	// contactos e intervenciones.
+	agenda, err := postgres.NewRepository(tx).Agenda(ctx)
+	if err != nil || len(agenda) == 0 {
+		t.Fatalf("agenda: %d personas, %v", len(agenda), err)
+	}
+	if n := contar(t, ctx, tx, `SELECT count(DISTINCT cliente_id) FROM poliza_interviniente`); n != len(agenda) {
+		t.Errorf("agenda: %d personas, %d intervinientes", len(agenda), n)
+	}
+	tomadora := false
+	for _, p := range agenda {
+		if p.Cliente.Documento != "12345678Z" {
+			continue
+		}
+		for _, iv := range p.Intervenciones {
+			tomadora = tomadora || iv.Rol == "TOMADOR"
+		}
+		if len(p.Contactos) == 0 || p.Cliente.Email == "" {
+			t.Errorf("agenda: María sin contactos: %+v", p)
+		}
+	}
+	if !tomadora {
+		t.Error("agenda: María no es tomadora")
+	}
+	if ts := render.TarjetasAgenda(agenda); len(ts) != len(agenda) {
+		t.Errorf("tarjetas: %d", len(ts))
+	}
+
 	if rotos := enlacesRotos(t, dirVault); len(rotos) > 0 {
 		t.Errorf("wikilinks sin destino: %v", rotos)
 	}
