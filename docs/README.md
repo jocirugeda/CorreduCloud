@@ -10,8 +10,9 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [ingesta.md](ingesta.md) | Ingesta de ficheros EIAC: buzón, validación XSD, caso de uso `IngestFile`, repositorio y estados |
 | [PENDIENTES.md](PENDIENTES.md) | Temas por confirmar, decidir o implementar |
 | [obsidian-vault.md](obsidian-vault.md) | Diseño del vault de Obsidian que genera el publicador y puntos abiertos (CC-21) |
-| [publicador.md](publicador.md) | Publicador: worker de outbox, escritura de notas, renombrados, `bootstrap-vault` y tests (CC-21) |
-| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md) |
+| [publicador.md](publicador.md) | Publicador: worker de outbox, escritura de notas, renombrados, `bootstrap-vault`, réplica en Nextcloud, versión Markdown puro, agenda CardDAV y tests (CC-21) |
+| [nextcloud.md](nextcloud.md) | **Publicación en Nextcloud** (guía de operación): canales `obsidian`, `markdown` y `contactos`, configuración, comandos, salvaguardas, comprobación y problemas frecuentes |
+| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md); [0003 · réplica del vault en Nextcloud](adr/0003-publicacion-nextcloud.md); [0004 · versión en Markdown puro](adr/0004-version-markdown-puro.md); [0005 · agenda de contactos por CardDAV](adr/0005-agenda-carddav.md) |
 
 ## Estado de la implementación
 
@@ -29,18 +30,22 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Lector de recibos V06 y V07.1 | ✅ | [eiac-v06.md](eiac-v06.md#recibos-v06-y-v071) |
 | Lector de siniestros V06 y V07.1 | ✅ | [eiac-v06.md](eiac-v06.md#siniestros-v06-y-v071) |
 | Repositorio, caso de uso de ingesta, buzón y validador XSD | ✅ | `internal/adapters/postgres`, `internal/app`, `internal/adapters/xsd` |
-| Subcomandos `ingest`, `worker` y `bootstrap-vault` | ✅ | `cmd/correducloud` |
-| Publicación en el vault de Obsidian | ✅ | `internal/app/publicador.go`, `internal/render`, `internal/adapters/vault`; ver [publicador.md](publicador.md) |
+| Subcomandos `ingest`, `worker`, `bootstrap-vault`, `export-markdown` y `publish-nextcloud` | ✅ | `cmd/correducloud` |
+| Publicación en el vault de Obsidian (fichas, pólizas, recibos, siniestros, compañías, paneles y paneles DGSFP por ejercicio) | ✅ | `internal/app/publicador.go`, `internal/render`, `internal/adapters/vault`; ver [publicador.md](publicador.md) |
+| Publicación en Nextcloud: réplica WebDAV del vault (`obsidian`) | ✅ | `internal/app/replica.go`, `internal/adapters/nextcloud/webdav.go`; ver [nextcloud.md](nextcloud.md) |
+| Publicación en Nextcloud: versión Markdown puro con paneles en tablas (`markdown`) | ✅ | `internal/app/markdown_puro.go`, `internal/render/markdown_puro.go`, `internal/render/paneles.go` |
+| Publicación en Nextcloud: agenda de contactos CardDAV (`contactos`, F6) | ✅ | `internal/app/contactos.go`, `internal/adapters/nextcloud/carddav.go`, `internal/render/vcard.go` |
+| Despliegue de Nextcloud con Markdown Wiki | ✅ | [deploy/nextcloud/](../deploy/nextcloud/README.md) |
 | API REST y subcomandos `serve` y `reprocess` | ⏳ | PENDIENTES 3.8 y 3.9 |
 
 ## Estructura del repositorio
 
 ```
-cmd/correducloud/          main con subcomandos (ingest, worker, bootstrap-vault; serve y reprocess sin implementar)
+cmd/correducloud/          main con subcomandos (ingest, worker, bootstrap-vault, export-markdown, publish-nextcloud; serve y reprocess sin implementar)
 internal/
   domain/                  entidades y reglas puras
-  ports/                   interfaces (EIACReader, Repository, PublicacionRepo, VaultNotas…)
-  app/                     casos de uso: IngestFile, buzón EIAC, publicador y bootstrap del vault
+  ports/                   interfaces (EIACReader, Repository, PublicacionRepo, VaultNotas, DestinoReplica, AgendaContactos…)
+  app/                     casos de uso: IngestFile, buzón EIAC, publicador, bootstrap del vault, réplica y versión Markdown, agenda de contactos
   adapters/
     eiac/                  común EIAC: cabecera, fechas, XPath
     eiac/v06/              lectores V06 de pólizas, recibos y siniestros
@@ -49,15 +54,17 @@ internal/
     postgres/pgdb/         código generado por sqlc
     xsd/                   validador XSD con xmllint
     vault/                 escritura en el vault: notas, adjuntos, carpetas
+    nextcloud/             clientes WebDAV (réplica de ficheros) y CardDAV (agenda de contactos) de Nextcloud
     httpapi/               (vacío)
   platform/                configuración y logging
-  render/                  nombres, rutas, etiquetas y plantillas de las notas; ficheros fijos del vault
+  render/                  nombres, rutas, etiquetas y plantillas de las notas; ficheros fijos del vault; Markdown puro, paneles y vCard
 db/                        migraciones, consultas y semillas
 testdata/eiac/v06/         ficheros EIAC sintéticos y resultados golden
 testdata/eiac/v071/        los mismos ficheros en formato V07.1, y mensajes de siniestro con un adjunto
+testdata/eiac/ejemplo/     cartera sintética 2024-2026 (make ejemplo-eiac, scripts/gen_eiac_ejemplo.py)
 testdata/vault/            notas golden de cada tipo y vault completo del test de integración
 xsd/                       XSD y ejemplos oficiales (no se suben a git)
-deploy/                    docker-compose de desarrollo
+deploy/                    docker-compose de desarrollo; deploy/nextcloud/: Nextcloud + Markdown Wiki
 docs/                      esta documentación
 ```
 
@@ -73,6 +80,15 @@ make lint                    # golangci-lint v2.15.0 (versión fijada)
 make sqlc                    # regenera el acceso a datos
 go run ./cmd/correducloud ingest   # procesa los ficheros de EIAC_INBOX
 make help                    # resto de tareas
+```
+
+Publicación en Nextcloud (detalle en [nextcloud.md](nextcloud.md)):
+
+```bash
+make nc-up                   # Nextcloud + Markdown Wiki local (deploy/nextcloud/.env)
+make export-markdown         # genera la versión Markdown puro en MARKDOWN_DIR
+make publish-nextcloud       # publica los canales configurados (NEXTCLOUD_*)
+go run ./cmd/correducloud publish-nextcloud -canal contactos   # solo la agenda CardDAV
 ```
 
 Tests de integración de base de datos:

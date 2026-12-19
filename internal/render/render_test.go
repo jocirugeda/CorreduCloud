@@ -177,6 +177,24 @@ func TestNotas(t *testing.T) {
 	nota, err = render.Informe(informe)
 	comparar(t, "informe.md", nota, err)
 
+	// Compañía: desglose por ramos (una anulada no suma prima vigente).
+	hogar := poliza
+	hogar.ID = uuid.MustParse("00000000-0000-0000-0000-00000000a002")
+	hogar.RamoCodigo, hogar.RamoNombre, hogar.RamoEtiqueta = "281", "Incendio y elementos naturales", "ramo/hogar"
+	hogar.Numero, hogar.PrimaTotal, hogar.Tomador = "HOG-7", importe("300.00"), pedro
+	anulada := poliza
+	anulada.ID = uuid.MustParse("00000000-0000-0000-0000-00000000a003")
+	anulada.Numero, anulada.Estado = "0960999999", "ANULADA"
+	nota, err = render.Compania(ports.NotaCompaniaVault{
+		Compania: ports.CompaniaVault{ID: uuid.MustParse("00000000-0000-0000-0000-00000000d001"),
+			DGS: "C0058", Nombre: "MAPFRE ESPAÑA", Etiqueta: "compania/MAPFRE"},
+		Polizas: []ports.PolizaVault{poliza, anulada, hogar},
+	})
+	comparar(t, "compania.md", nota, err)
+	if nota.Nombre != "MAPFRE ESPAÑA (C0058)" {
+		t.Errorf("nombre de la compañía = %q", nota.Nombre)
+	}
+
 	sin := ports.SiniestroVault{Poliza: poliza, Numero: "S-1", Estado: "CERRADO", FechaOcurrencia: dia("2025-01-02")}
 	nota, err = render.Siniestro(sin)
 	if err != nil || !strings.Contains(string(nota.Contenido), "Sin mensajes.") ||
@@ -232,7 +250,7 @@ func TestEstaticos(t *testing.T) {
 	for _, f := range fijos {
 		paths = append(paths, f.Path)
 	}
-	for _, want := range []string{"Inicio.md", "Paneles/Vencimientos.base", ".obsidian/core-plugins.json"} {
+	for _, want := range []string{"Inicio.md", "Paneles/Vencimientos.base", "Paneles/Compañías.base", ".obsidian/core-plugins.json"} {
 		if !slices.Contains(paths, want) {
 			t.Errorf("falta %s en %v", want, paths)
 		}

@@ -1,0 +1,21 @@
+filters:
+  and:
+    - tipo == "compania"
+    - '!file.name.contains("(editado ")'
+views:
+  - type: table
+    name: Compañías con pólizas
+    order:
+      - file.name
+      - note.compania_dgs
+      - note.num_polizas
+      - note.polizas_vigentes
+      - note.prima_vigente
+      - note.ramos
+    sort:
+      - property: file.name
+        direction: ASC
+    summaries:
+      note.num_polizas: Sum
+      note.polizas_vigentes: Sum
+      note.prima_vigente: Sum

@@ -64,7 +64,7 @@ Personas que comparten pólizas con este cliente. El tomador de cada póliza es 
 
 | Póliza | Compañía | Ramo | Rol | Estado | Vencimiento |
 |---|---|---|---|---|---|
-| [[MAPFRE-0960123456 (auto)]] | MAPFRE ESPAÑA | Responsabilidad civil en vehículos terrestres automóviles | Asegurado, Tomador | Vigente | 2027-03-01 |
+| [[MAPFRE-0960123456 (auto)]] | [[MAPFRE ESPAÑA (C0058)]] | Responsabilidad civil en vehículos terrestres automóviles | Asegurado, Tomador | Vigente | 2027-03-01 |
 
 ## Recibos pendientes
 

@@ -4,6 +4,7 @@ id: 00000000-0000-0000-0000-00000000d001
 poliza: "[[MAPFRE-0960123456 (auto)]]"
 cliente: "[[12345678Z - García López, María]]"
 compania: "MAPFRE ESPAÑA"
+compania_nota: "[[MAPFRE ESPAÑA (C0058)]]"
 numero_siniestro: "2026-0042"
 estado: ABIERTO
 fecha_ocurrencia: 2026-11-15

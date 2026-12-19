@@ -10,7 +10,7 @@ views:
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_vencimiento
       - note.prima_total
