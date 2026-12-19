@@ -177,6 +177,14 @@ Solo toca tarjetas con UID `correducloud-…`. Con la agenda vacía no borra nad
 DB_DSN=… NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… correducloud publish-nextcloud -canal contactos
 ```
 
+## Wiki para la IA local
+
+Con `IA_LOCAL_DIR`, el worker regenera tras cada pasada con cambios la wiki de
+la cartera para una IA local (canal `ia_local`, [ADR 0006](adr/0006-wiki-ia-local.md)).
+También la genera el subcomando `export-ia`. Se lee de la base de datos, no del
+vault, con los datos personales minimizados según `IA_LOCAL_PRIVACIDAD`. Guía
+de operación: [ia-local.md](ia-local.md).
+
 ## Código
 
 | Pieza | Dónde |
