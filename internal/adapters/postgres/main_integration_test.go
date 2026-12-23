@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -22,8 +23,15 @@ import (
 //     semillas: make db-up migrate-up seed);
 //   - si no, un PostgreSQL efímero en Docker (testcontainers-go) al que se le
 //     aplican db/migrations/*.up.sql y db/seed/*.sql;
-//   - vacía si no hay Docker o TEST_CONTAINERS=0: los tests se omiten.
+//   - vacía si no hay Docker o TEST_CONTAINERS=0: los tests se omiten, salvo
+//     con TEST_REQUIRE_DB=1 (la CI), que lo convierte en un fallo.
+//
+// Si Docker responde pero el contenedor no arranca, o una migración o una
+// semilla fallan, el paquete falla: eso es justo lo que deben detectar.
 var testDSN string
+
+// errSinDocker distingue «no hay Docker» (se omite) de cualquier otro fallo.
+var errSinDocker = errors.New("docker no disponible")
 
 // imagenPostgres es la misma versión que deploy/docker-compose.yml.
 const imagenPostgres = "postgres:16-alpine"
@@ -35,7 +43,15 @@ func TestMain(m *testing.M) {
 func ejecutar(m *testing.M) int {
 	flag.Parse()
 	testDSN = os.Getenv("TEST_DB_DSN")
-	if testDSN != "" || os.Getenv("TEST_CONTAINERS") == "0" || testing.Short() {
+	exigir := os.Getenv("TEST_REQUIRE_DB") == "1"
+	if testDSN != "" {
+		return m.Run()
+	}
+	if os.Getenv("TEST_CONTAINERS") == "0" || testing.Short() {
+		if exigir {
+			fmt.Fprintln(os.Stderr, "TEST_REQUIRE_DB=1 sin TEST_DB_DSN y con los contenedores desactivados")
+			return 1
+		}
 		return m.Run()
 	}
 
@@ -49,10 +65,14 @@ func ejecutar(m *testing.M) int {
 			}
 		}()
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, errSinDocker) && !exigir:
 		// Sin Docker no es un fallo: los tests de integración se omiten.
-		fmt.Fprintf(os.Stderr, "tests de integración sin base de datos (%v); define TEST_DB_DSN o arranca Docker\n", err)
+		fmt.Fprintf(os.Stderr, "tests de integración omitidos (%v); define TEST_DB_DSN o arranca Docker\n", err)
 		return m.Run()
+	case err != nil:
+		fmt.Fprintf(os.Stderr, "PostgreSQL de los tests: %v\n", err)
+		return 1
 	}
 	testDSN = dsn
 	return m.Run()
@@ -86,16 +106,16 @@ func arrancarPostgres(ctx context.Context) (*tcpostgres.PostgresContainer, strin
 func comprobarDocker() (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("docker no disponible: %v", r)
+			err = fmt.Errorf("%w: %v", errSinDocker, r)
 		}
 	}()
 	cli, err := testcontainers.NewDockerClientWithOpts(context.Background())
 	if err != nil {
-		return fmt.Errorf("docker no disponible: %w", err)
+		return fmt.Errorf("%w: %w", errSinDocker, err)
 	}
 	defer func() { _ = cli.Close() }()
 	if _, err := cli.Ping(context.Background(), client.PingOptions{}); err != nil {
-		return fmt.Errorf("docker no disponible: %w", err)
+		return fmt.Errorf("%w: %w", errSinDocker, err)
 	}
 	return nil
 }

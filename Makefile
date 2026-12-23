@@ -16,7 +16,7 @@ SQLC    := docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/src -w /
 
 .PHONY: help db-up db-down migrate-up migrate-down migrate-new seed sqlc sqlc-vet \
         build run test test-unit lint fmt vuln fuzz fetch-xsd nc-up nc-down publish-nextcloud \
-        export-markdown export-ia ejemplo-eiac docker-build stack-up stack-down stack-logs stack-demo
+        export-markdown export-ia ejemplo-eiac docker-build check-xsd stack-up stack-down stack-logs stack-demo
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -28,13 +28,17 @@ db-down: ## Para PostgreSQL local
 	docker compose -f deploy/docker-compose.dev.yml down
 
 # MVP: motor + Nextcloud en un único compose (deploy/docker-compose.yml, deploy/.env).
-STACK := docker compose -f deploy/docker-compose.yml --env-file deploy/.env
+# Con un entorno limpio: el `export` de arriba pondría las variables del .env
+# raíz (desarrollo) por encima de deploy/.env (p. ej. POSTGRES_PASSWORD).
+STACK := env -i PATH="$$PATH" HOME="$$HOME" $${DOCKER_HOST:+DOCKER_HOST="$$DOCKER_HOST"} \
+         $${DOCKER_CONTEXT:+DOCKER_CONTEXT="$$DOCKER_CONTEXT"} $${DOCKER_CONFIG:+DOCKER_CONFIG="$$DOCKER_CONFIG"} \
+         docker compose -f deploy/docker-compose.yml --env-file deploy/.env
 
 docker-build: ## Construye la imagen del motor (correducloud:dev)
 	docker build -t correducloud:dev .
 
-stack-up: ## Arranca el MVP: motor EIAC + Nextcloud (deploy/.env)
-	$(STACK) up -d --build --wait
+stack-up: check-xsd ## Arranca el MVP: motor EIAC + Nextcloud (deploy/.env)
+	sh scripts/stack-up.sh $(STACK)
 
 stack-down: ## Para el MVP (conserva los volúmenes)
 	$(STACK) down
@@ -42,7 +46,7 @@ stack-down: ## Para el MVP (conserva los volúmenes)
 stack-logs: ## Sigue los registros del motor
 	$(STACK) logs -f corredu-ingest corredu-worker
 
-stack-demo: ## Deja la cartera de ejemplo (testdata/eiac/ejemplo) en el buzón del MVP
+stack-demo: check-xsd ## Deja la cartera de ejemplo (testdata/eiac/ejemplo) en el buzón del MVP
 	$(STACK) exec -T corredu-ingest mkdir -p /data/inbox/.demo
 	tar -C testdata/eiac/ejemplo -cf - . | $(STACK) exec -T corredu-ingest tar -C /data/inbox/.demo -xf -
 	$(STACK) exec -T corredu-ingest sh -c 'mv /data/inbox/.demo/*.xml /data/inbox/'
@@ -111,6 +115,9 @@ lint: ## golangci-lint
 
 fmt: ## gofmt + goimports
 	gofmt -w .
+
+check-xsd: ## Falla si faltan los XSD oficiales (sin ellos la ingesta rechaza cada fichero)
+	@python3 -I scripts/fetch_xsd.py
 
 fetch-xsd: ## XSD oficiales EIAC: comprueba o instala (XSD_VERSION, XSD_URL|XSD_FILE, XSD_SHA256)
 	python3 -I scripts/fetch_xsd.py

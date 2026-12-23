@@ -31,7 +31,7 @@ func beginTx(t *testing.T) (context.Context, pgx.Tx) {
 
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
-		t.Fatalf("conectar a %s: %v", dsn, err)
+		t.Fatalf("conectar a la base de datos de pruebas: %v", err)
 	}
 	t.Cleanup(func() {
 		if err := conn.Close(context.Background()); err != nil {

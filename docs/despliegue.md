@@ -27,7 +27,7 @@ Volúmenes con nombre: `corredu-db`, `corredu-inbox` (buzón), `corredu-vault`, 
 
 ```bash
 cp deploy/.env.example deploy/.env   # cambia TODAS las contraseñas (openssl rand -hex 24)
-make stack-up                        # construye la imagen y espera a que todo esté sano (1-2 min la primera vez)
+make stack-up                        # comprueba los XSD, construye la imagen y espera a que todo esté listo (1-2 min la primera vez)
 make stack-demo                      # deja la cartera de ejemplo (testdata/eiac/ejemplo) en el buzón
 make stack-logs                      # sigue la ingesta y la publicación
 ```
@@ -64,6 +64,10 @@ Un único fichero para el motor y Nextcloud ([`deploy/.env.example`](../deploy/.
 
 `deploy/.env` está en `.gitignore`. Déjalo con permisos `600`.
 
+Los objetivos `make stack-*` ejecutan `docker compose` con un entorno limpio. Así, ni el `.env` raíz (el de desarrollo, que el `Makefile` exporta) ni las variables de tu shell pisan los valores de `deploy/.env`. Si lanzas `docker compose` a mano, recuerda que **las variables del shell ganan a `--env-file`**.
+
+La contraseña de PostgreSQL va en la URL de conexión del motor y de las migraciones, así que es visible con `docker inspect` para quien tenga acceso a Docker en el anfitrión. Admitir *Docker secrets* (`*_FILE`) queda pendiente (PENDIENTES 4.3).
+
 ## Operación
 
 ```bash
@@ -85,3 +89,5 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec corredu-
 | Los ficheros acaban en `rechazados/` con `XSD_NO_DISPONIBLE` | Faltan los XSD en `CORREDU_XSD_DIR`. Instálalos; los ficheros ya rechazados necesitan `reprocess` (V2) o una base de datos nueva. |
 | El worker repite «réplica del vault con errores» con 401 | `NEXTCLOUD_PASSWORD` o `CORREDU_NC_PASSWORD` no coinciden con la del usuario de servicio. |
 | `include` no se reconoce | Compose anterior a la 2.20. |
+| `corredu-ingest` no arranca: `bind source path does not exist` | No existe `CORREDU_XSD_DIR`. El compose no la crea a propósito (`create_host_path: false`) para no arrancar sin XSD. |
+| `make stack-up` dice que un servicio «terminó con código» distinto de 0 | Mira `docker compose … logs <servicio>`. No se usa `up --wait` porque falla con los servicios de un solo uso, aunque terminen bien. |

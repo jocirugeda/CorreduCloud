@@ -9,10 +9,10 @@ Qué comprueba la integración continua, cómo reproducirlo en local, y las herr
 | Trabajo | Qué hace | En local |
 |---|---|---|
 | `lint` | `gofmt -l`, `go vet` y golangci-lint con la versión del `Makefile` y [`.golangci.yml`](../.golangci.yml) | `gofmt -l . && go vet ./... && make lint` |
-| `test` | PostgreSQL 16 de servicio: migraciones arriba, abajo del todo y otra vez arriba; semillas dos veces (son idempotentes); `go test ./... -race` con `TEST_DB_DSN`. La cobertura queda como artefacto. | `make migrate-up migrate-down migrate-up seed && TEST_DB_DSN=… make test` |
+| `test` | PostgreSQL 16 de servicio: migraciones arriba, abajo del todo y otra vez arriba; semillas dos veces (son idempotentes); `go test ./... -race` con `TEST_DB_DSN` y `TEST_REQUIRE_DB=1`, para que los tests de integración no puedan omitirse en silencio. La cobertura queda como artefacto. | `make migrate-up migrate-down migrate-up seed && TEST_DB_DSN=… make test` |
 | `sqlc` | `sqlc compile` y regenera `internal/adapters/postgres/pgdb`: falla si el código generado no coincide con `db/queries` | `make sqlc-vet sqlc && git diff --exit-code` |
 | `seguridad` | `govulncheck` (dependencias y biblioteca estándar) y `gitleaks` sobre todo el historial | `make vuln`; `docker run --rm -v "$PWD":/repo:ro ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact` |
-| `docker` | Construye la imagen del motor, comprueba que trae `xmllint` y que no corre como root, y valida `deploy/docker-compose.yml` con el `.env.example` | `make docker-build`; `docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q` |
+| `docker` | Construye la imagen del motor, comprueba que trae `xmllint` y que no corre como root, valida `deploy/docker-compose.yml` con el `.env.example` y arranca de verdad `corredu-db`, `corredu-migrate`, `corredu-seed` y `corredu-vault` con esa imagen (deben terminar con 0) | `make docker-build`; `docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q` |
 
 Go es `stable`: `go.mod` fija la versión mínima y `stable` trae los parches de seguridad de la biblioteca estándar, que `govulncheck` exigiría. Si tu Go local es más antiguo, `make vuln` puede avisar de vulnerabilidades del propio Go ya corregidas: actualízalo.
 
@@ -25,7 +25,7 @@ Los tests de `internal/adapters/postgres` necesitan una base de datos migrada y 
 1. de `TEST_DB_DSN`, si está definida (la CI y quien ya tiene `make db-up migrate-up seed`);
 2. si no, de un `postgres:16-alpine` efímero que levanta **testcontainers-go**, con las migraciones `db/migrations/*.up.sql` y las semillas `db/seed/*.sql` aplicadas (`main_integration_test.go`). Tarda unos segundos y se elimina al acabar.
 
-Sin Docker, con `TEST_CONTAINERS=0` o con `go test -short`, se omiten. `make test-unit` los salta a propósito.
+Sin Docker, con `TEST_CONTAINERS=0` o con `go test -short`, se omiten. `make test-unit` los salta a propósito. Con `TEST_REQUIRE_DB=1` (la CI), no tener base de datos es un fallo. Si Docker responde pero el contenedor no arranca, o falla una migración o una semilla, el paquete falla siempre: nunca se convierte en un *skip*.
 
 ## Lint
 
@@ -49,9 +49,12 @@ make fetch-xsd XSD_VERSION=v06 XSD_FILE=~/Descargas/EIAC_V06.zip XSD_SHA256=… 
 make fetch-xsd XSD_VERSION=v06 XSD_FILE=… XSD_INSEGURO=1           # solo calcula la suma, no instala
 ```
 
-- La URL la elige quien lo ejecuta, y solo se admite `https`. No se fija ninguna en el repositorio: la biblioteca de CIMA cambia de ubicación.
+- La URL la elige quien lo ejecuta, y solo se admite `https`, también en las redirecciones. No se fija ninguna en el repositorio: la biblioteca de CIMA cambia de ubicación.
 - Sin `XSD_SHA256` no instala nada. Con una suma distinta, tampoco.
-- De un `.zip` solo extrae los `.xsd` y `.xml`, sin sus rutas, dentro de `xsd/<versión>/`. Escribe cada fichero de forma atómica y no sustituye uno distinto salvo con `XSD_SOBRESCRIBIR=1`.
+- De un `.zip` solo extrae los `.xsd` y `.xml`, sin sus rutas, dentro de `xsd/<versión>/`. Limita el tamaño de la descarga, el total extraído (200 MB) y el número de entradas, y rechaza dos ficheros con el mismo nombre en carpetas distintas.
+- Rechaza un origen que trae los XSD de otra versión y ninguno de la pedida.
+- Comprueba todos los conflictos antes de escribir nada. Escribe cada fichero de forma atómica y no sustituye uno distinto salvo con `XSD_SOBRESCRIBIR=1`.
+- Termina con 0 si la versión pedida queda completa. De las demás, solo avisa. `make check-xsd` (también previo a `make stack-up` y `stack-demo`) falla si falta cualquiera.
 - Imprescindibles para validar: `ProcesosEIAC_V06.xsd` y `TiposEIAC_V06.xsd` en `v06`, y `ProcesosEIAC-V07-1_V06.xsd` y `TiposEIAC-V07-1_V06.xsd` en `v07_1`.
 
 ## Revisión de las PR

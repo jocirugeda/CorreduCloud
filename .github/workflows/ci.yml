@@ -70,11 +70,12 @@ jobs:
           make migrate-up
           make migrate-down < /dev/null
           make migrate-up
-      - name: Semillas (dos veces: son idempotentes)
+      - name: Semillas (dos veces, son idempotentes)
         run: make seed && make seed
       - name: go test -race
         env:
           TEST_DB_DSN: ${{ env.DB_DSN }}
+          TEST_REQUIRE_DB: "1" # sin base de datos, falla en lugar de omitir
         run: go test ./... -race -count=1 -coverprofile=coverage.out
       - uses: actions/upload-artifact@v4
         with:
@@ -134,3 +135,18 @@ jobs:
         run: |
           cp deploy/.env.example deploy/.env
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env config --quiet
+      - name: Arranque del motor en el compose (base de datos, migraciones, semillas y vault)
+        env:
+          CORREDU_VERSION: ci # la imagen recién construida, sin volver a construirla
+        run: |
+          C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+          $C up -d --no-build corredu-vault corredu-seed
+          $C wait corredu-migrate corredu-seed corredu-vault
+          fallo=0
+          for s in corredu-migrate corredu-seed corredu-vault; do
+            codigo=$($C ps -a --format '{{.ExitCode}}' "$s")
+            echo "$s: $codigo"
+            [ "$codigo" = 0 ] || { $C logs "$s"; fallo=1; }
+          done
+          $C down -v
+          exit "$fallo"

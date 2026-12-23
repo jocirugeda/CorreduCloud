@@ -106,7 +106,14 @@ services:
     volumes:
       - corredu-inbox:/data/inbox
       - corredu-vault:/data/vault
-      - ${CORREDU_XSD_DIR:-../xsd}:/app/xsd:ro
+      # Sin crearla si no existe: mejor un error al arrancar que una carpeta
+      # vacía de root y cada fichero rechazado con XSD_NO_DISPONIBLE.
+      - type: bind
+        source: ${CORREDU_XSD_DIR:-../xsd}
+        target: /app/xsd
+        read_only: true
+        bind:
+          create_host_path: false
 
   # Publicador: vacía la outbox en el vault, genera la versión Markdown y
   # replica ambas en Nextcloud por la red interna (http://nextcloud).

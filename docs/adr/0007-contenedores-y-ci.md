@@ -56,7 +56,9 @@ CI y los tests de integración dependían de que quien los lanzara tuviera
    efímero y le aplica las mismas migraciones y semillas, leídas de `db/`.
    Con `TEST_DB_DSN` usa esa base de datos (es lo que hace la CI, que además
    prueba las migraciones arriba y abajo con la CLI). Sin Docker, o con
-   `TEST_CONTAINERS=0` o `-short`, los tests se omiten como antes.
+   `TEST_CONTAINERS=0` o `-short`, los tests se omiten como antes. Con
+   `TEST_REQUIRE_DB=1` (la CI) no tener base de datos es un fallo. Un fallo
+   al arrancar el contenedor o al migrar siempre hace fallar el paquete.
 
 7. **CI en GitHub Actions** con trabajos independientes: formato y lint, tests
    con PostgreSQL de servicio, sqlc, seguridad (`govulncheck` y `gitleaks`) e
