@@ -137,13 +137,22 @@ services:
       NEXTCLOUD_PASSWORD: ${NEXTCLOUD_PASSWORD:-${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/.env}}
       NEXTCLOUD_DIR: ${CORREDU_NC_DIR:-eiac}
       NEXTCLOUD_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
-      NEXTCLOUD_CANALES: ${NEXTCLOUD_CANALES:-obsidian,markdown}
+      # Wiki para la IA local (ADR 0006 y 0008): se genera en /data/ia y se
+      # replica en NEXTCLOUD_IA_DIR, compartida solo con CORREDU_NC_IA_GROUP.
+      # El MVP pide el canal ia_local a sabiendas (el motor no lo activa solo);
+      # para no replicarla, quítalo de NEXTCLOUD_CANALES.
+      IA_LOCAL_DIR: /data/ia
+      IA_LOCAL_PRIVACIDAD: ${IA_LOCAL_PRIVACIDAD:-minimizada}
+      NEXTCLOUD_IA_DIR: ${CORREDU_NC_IA_DIR-ia-local}
+      NEXTCLOUD_CANALES: ${NEXTCLOUD_CANALES:-obsidian,markdown,ia_local}
     volumes:
       - corredu-vault:/data/vault
       - corredu-markdown:/data/markdown
+      - corredu-ia:/data/ia
 
 volumes:
   corredu-db:
   corredu-inbox:
   corredu-vault:
   corredu-markdown:
+  corredu-ia:

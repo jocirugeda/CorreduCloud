@@ -31,6 +31,10 @@ x-nextcloud-env: &nextcloud-env
   CORREDU_NC_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
   CORREDU_NC_WIKI_DIR: ${CORREDU_NC_WIKI_DIR:-}
   CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
+  # Wiki para la IA local (ADR 0008); vacía: sin ella. Se comparte solo con
+  # CORREDU_NC_IA_GROUP, para sincronizarla con el cliente de escritorio.
+  CORREDU_NC_IA_DIR: ${CORREDU_NC_IA_DIR-ia-local}
+  CORREDU_NC_IA_GROUP: ${CORREDU_NC_IA_GROUP:-correduria-ia}
   MARKDOWN_WIKI_VERSION: ${MARKDOWN_WIKI_VERSION:-0.1.2}
   # SHA-256 del tarball del tag; cámbialo junto con la versión (vacío: sin comprobar).
   MARKDOWN_WIKI_SHA256: ${MARKDOWN_WIKI_SHA256-ef0ae262daa7bfc4503c1aa886e1a8a6f8dbaad8746e14b0ee74ff9a06ef47b5}
@@ -96,6 +100,8 @@ services:
       CORREDU_NC_DIR: ${CORREDU_NC_DIR:-eiac}
       CORREDU_NC_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
       CORREDU_NC_GROUP: ${CORREDU_NC_GROUP:-correduria}
+      CORREDU_NC_IA_DIR: ${CORREDU_NC_IA_DIR-ia-local}
+      CORREDU_NC_IA_GROUP: ${CORREDU_NC_IA_GROUP:-correduria-ia}
     volumes:
       - ./hooks/compartir.sh:/compartir.sh:ro
     entrypoint: ["sh", "/compartir.sh"]
