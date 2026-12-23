@@ -93,6 +93,8 @@ Los errores HTTP llevan el mensaje de Nextcloud (`<s:message>`) y, en un 401, el
 
 ## Versión en Markdown puro
 
+Estructura de lo que se publica: [markdown-puro.md](markdown-puro.md).
+
 Segundo formato del canal Nextcloud ([ADR 0004](adr/0004-version-markdown-puro.md)): `app.ExportadorMarkdown` deja `MARKDOWN_DIR` igual que el vault, convertido a Markdown estándar para lectores como Markdown Wiki.
 
 | Del vault | En la versión Markdown |
@@ -182,8 +184,12 @@ DB_DSN=… NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… correducl
 Con `IA_LOCAL_DIR`, el worker regenera tras cada pasada con cambios la wiki de
 la cartera para una IA local (canal `ia_local`, [ADR 0006](adr/0006-wiki-ia-local.md)).
 También la genera el subcomando `export-ia`. Se lee de la base de datos, no del
-vault, con los datos personales minimizados según `IA_LOCAL_PRIVACIDAD`. Guía
-de operación: [ia-local.md](ia-local.md).
+vault, con los datos personales minimizados según `IA_LOCAL_PRIVACIDAD`. Con
+`ia_local` en `NEXTCLOUD_CANALES`, tras generarla la replica en
+`NEXTCLOUD_IA_DIR` con el mismo `Replicador` que los demás canales (marca
+`.correducloud-ia`; si la generación falla o la cartera está vacía, no se
+replica; [ADR 0008](adr/0008-ia-local-en-nextcloud.md)). Guía de operación:
+[ia-local.md](ia-local.md).
 
 ## Código
 

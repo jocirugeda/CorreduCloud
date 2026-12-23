@@ -585,6 +585,37 @@ en la documentacion  refleja que se procesan los ficheros eiac v07_01  incluyend
 
 *Resultado:* tabla de objetos EIAC por versión (pólizas, recibos y siniestros en V06 y V07.1; mensajes de siniestro V07.1 como notas de tramitación con adjuntos; liquidaciones sin lector) en el README (enlazada desde `docs/ingesta.md`); F1, `docs/README.md` y `docs/ajuste_alcance_Pendientes.md` al día. La única referencia a `nextcloud:30` (R10) pasa a `nextcloud:34`, la imagen del compose.
 
+
+**Prompt 31** (canal `ia_local` en Nextcloud, estructura de Markdown puro y propuesta de optimización de escrituras, Claude Code):
+
+```
+Incorpora la publicacion de la carpeta ia-local como otro canal dentro de Nextcloud , para poder usar nexcloud como metodo de distribucion , al poder desde un cliente de escritorio sincronizar la carpeta
+
+crear un fichero markdown-puro.md en el que se detalle la estructura de la informacion que se publica en carpeta de markdown puro y relacionala con el resto de la documentacion
+
+En la distribucion de los ficheros que se escriben intentar optimizar que una reescritura de la informacion , de forma que no se generen ficheros muy grandes y que se modifican siempre , estudiar la posibilidad por ejemplo de separar los recibos de cada poliza por años , estudiar en que otros casos se puede aplicar esta optimizacion ( siniestros abiertos , recibos devueltos , vencimientos , etc )
+
+hazme una propuesta de optimizacion
+```
+
+*Resultado:* [ADR 0008](docs/adr/0008-ia-local-en-nextcloud.md):
+
+- Canal `ia_local` en `NEXTCLOUD_CANALES` (nunca por defecto) y `publish-nextcloud -canal ia_local`.
+  - La wiki se genera y después se replica en `NEXTCLOUD_IA_DIR` (`ia-local`) con el mismo `Replicador`.
+  - Las tres carpetas de Nextcloud no pueden solaparse.
+- En Nextcloud, el *hook* crea la carpeta y el grupo vacío `correduria-ia`. `nc-setup` comparte la carpeta en solo lectura solo con ese grupo, para el cliente de escritorio del equipo de la IA.
+- El compose del MVP genera la wiki en el volumen `corredu-ia` y la replica.
+- Probado en el stack local: 148 ficheros subidos, segunda pasada sin subidas.
+- Guía nueva [docs/markdown-puro.md](docs/markdown-puro.md): árbol, contenido por tipo de nota, conversión, navegación y qué cambia en cada pasada.
+- [Propuesta de optimización de escrituras](docs/propuesta-optimizacion-escrituras.md), pendiente de decidir:
+  - medición: 1,4 MB de paneles reescritos cada día por la fecha del aviso;
+  - paneles sin fecha;
+  - vencimientos y pendientes por mes;
+  - recibos de cada póliza por años;
+  - siniestros con movimientos y mensajes en su propio fichero;
+  - compañía por ramo;
+  - informes por mes.
+
 ---
 
 ### 7. Pull Requests

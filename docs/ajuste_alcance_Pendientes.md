@@ -52,7 +52,8 @@ Las PR fusionadas desde la revisión (#7 a #20) han llevado el proyecto mucho m�
   - versión en Markdown puro con los paneles como tablas (`markdown`, [ADR 0004](adr/0004-version-markdown-puro.md)), que es la wiki navegable que pedía la ficha del proyecto.
 - **Canales opcionales:**
   - agenda CardDAV ([ADR 0005](adr/0005-agenda-carddav.md));
-  - wiki local para una IA con datos personales minimizados ([ADR 0006](adr/0006-wiki-ia-local.md)).
+  - wiki local para una IA con datos personales minimizados ([ADR 0006](adr/0006-wiki-ia-local.md)). Desde el [ADR 0008](adr/0008-ia-local-en-nextcloud.md) se replica también en Nextcloud (`ia-local`, canal `ia_local`, activo en el compose del MVP), compartida solo con el grupo `correduria-ia`, para sincronizarla con el cliente de escritorio en el equipo de la IA.
+- **Estructura de la versión Markdown puro** documentada en [markdown-puro.md](markdown-puro.md), y una [propuesta para reducir las reescrituras](propuesta-optimizacion-escrituras.md) de ficheros grandes (paneles sin fecha, recibos por años, listados por mes), pendiente de decidir.
 - **Nextcloud real probado.** El compose de `deploy/nextcloud/` (Nextcloud 34, PostgreSQL, Redis, cron y Markdown Wiki) se ha desplegado en local. Recibió la cartera de ejemplo con 0 fallos:
   - 521 ficheros en `eiac` y 521 en `markEiac`, con 9103 enlaces y ninguno sin resolver;
   - 44 tarjetas en la libreta CardDAV.

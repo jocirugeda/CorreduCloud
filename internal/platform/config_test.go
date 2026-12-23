@@ -18,6 +18,7 @@ func TestCanalesNextcloud(t *testing.T) {
 		{"markdown", "/data/md", "", []string{CanalMarkdown}, false},
 		{" Obsidian , markdown, obsidian ", "", "", []string{CanalObsidian, CanalMarkdown}, false},
 		{"contactos", "", "", []string{CanalContactos}, false},
+		{"obsidian, IA_LOCAL", "", "", []string{CanalObsidian, CanalIALocal}, false},
 		{"wiki", "", "", nil, true},
 		{" , ", "", "", nil, true},
 	} {

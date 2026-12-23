@@ -13,6 +13,9 @@
 #      (versión Markdown puro, ADR 0004; vacía: sin ella) en los ficheros del
 #      usuario de servicio y fija CORREDU_NC_WIKI_DIR (por defecto la versión
 #      Markdown) como raíz de su wiki (preferencia markdown_wiki/wiki_root).
+#      Crea también CORREDU_NC_IA_DIR (wiki para la IA local, ADR 0008; vacía:
+#      sin ella) y el grupo CORREDU_NC_IA_GROUP de los puestos que la
+#      sincronizan con el cliente de escritorio.
 #   4. Fija esa misma raíz a los miembros del grupo que aún no tengan una: es
 #      donde ven la carpeta compartida (las comparte el servicio nc-setup).
 #   5. Limita la papelera y las versiones, que la réplica haría crecer
@@ -25,6 +28,8 @@ CORREDU_NC_DIR="${CORREDU_NC_DIR:-eiac}"
 CORREDU_NC_MD_DIR="${CORREDU_NC_MD_DIR-markEiac}"
 CORREDU_NC_WIKI_DIR="${CORREDU_NC_WIKI_DIR:-${CORREDU_NC_MD_DIR:-$CORREDU_NC_DIR}}"
 CORREDU_NC_GROUP="${CORREDU_NC_GROUP:-correduria}"
+CORREDU_NC_IA_DIR="${CORREDU_NC_IA_DIR-ia-local}"
+CORREDU_NC_IA_GROUP="${CORREDU_NC_IA_GROUP:-correduria-ia}"
 MARKDOWN_WIKI_VERSION="${MARKDOWN_WIKI_VERSION:-0.1.2}"
 MARKDOWN_WIKI_SHA256="${MARKDOWN_WIKI_SHA256:-}"
 NC_RETENCION="${NC_RETENCION:-auto, 7}"
@@ -60,6 +65,20 @@ if [ -n "$CORREDU_NC_MD_DIR" ]; then
             echo "[correducloud] ERROR: CORREDU_NC_DIR no puede estar dentro de CORREDU_NC_MD_DIR" >&2
             exit 1 ;;
     esac
+fi
+DIR_IA=""
+if [ -n "$CORREDU_NC_IA_DIR" ]; then
+    DIR_IA=$(carpeta CORREDU_NC_IA_DIR "$CORREDU_NC_IA_DIR")
+    # Ni dentro ni encima de las otras réplicas: cada una borraría la otra.
+    for otra in "$DIR_VAULT" "$DIR_MD"; do
+        [ -n "$otra" ] || continue
+        case "$DIR_IA/" in "$otra"/*) solapa=si ;; *) solapa=no ;; esac
+        case "$otra/" in "$DIR_IA"/*) solapa=si ;; esac
+        if [ "$solapa" = si ]; then
+            echo "[correducloud] ERROR: CORREDU_NC_IA_DIR ($DIR_IA) y $otra no pueden ser la misma carpeta ni una dentro de otra" >&2
+            exit 1
+        fi
+    done
 fi
 RAIZ=$(carpeta CORREDU_NC_WIKI_DIR "$CORREDU_NC_WIKI_DIR")
 if [ "$RAIZ" != "$DIR_VAULT" ] && [ "$RAIZ" != "$DIR_MD" ]; then
@@ -116,6 +135,11 @@ fi
 if ! occ group:info "$CORREDU_NC_GROUP" >/dev/null 2>&1; then
     occ group:add "$CORREDU_NC_GROUP"
 fi
+# Grupo de los puestos de la IA local: se crea vacío; el administrador añade
+# a sabiendas el usuario del equipo que sincroniza la wiki (ADR 0008).
+if [ -n "$DIR_IA" ] && ! occ group:info "$CORREDU_NC_IA_GROUP" >/dev/null 2>&1; then
+    occ group:add "$CORREDU_NC_IA_GROUP"
+fi
 if ! occ user:info "$CORREDU_NC_USER" >/dev/null 2>&1; then
     log "creando el usuario de servicio $CORREDU_NC_USER"
     OC_PASS="$CORREDU_NC_PASSWORD" occ user:add --password-from-env \
@@ -125,7 +149,7 @@ fi
 # 3. Carpetas de las réplicas y raíz del wiki del usuario de servicio -------------
 datos=$(occ config:system:get datadirectory)
 creada=no
-for d in "$DIR_VAULT" "$DIR_MD"; do
+for d in "$DIR_VAULT" "$DIR_MD" "$DIR_IA"; do
     [ -n "$d" ] || continue
     if [ ! -d "$datos/$CORREDU_NC_USER/files$d" ]; then
         log "creando $d en los ficheros de $CORREDU_NC_USER"
@@ -161,4 +185,4 @@ done
 occ config:system:set trashbin_retention_obligation --value="$NC_RETENCION"
 occ config:system:set versions_retention_obligation --value="$NC_RETENCION"
 
-log "listo: $APP $MARKDOWN_WIKI_VERSION, usuario $CORREDU_NC_USER, vault en $DIR_VAULT, Markdown en ${DIR_MD:-(sin versión Markdown)}, wiki en $RAIZ"
+log "listo: $APP $MARKDOWN_WIKI_VERSION, usuario $CORREDU_NC_USER, vault en $DIR_VAULT, Markdown en ${DIR_MD:-(sin versión Markdown)}, IA local en ${DIR_IA:-(sin réplica)}, wiki en $RAIZ"
