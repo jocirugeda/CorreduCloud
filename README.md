@@ -25,6 +25,16 @@ Javier Ortega Cirugeda
 
 CorreduCloud da a una correduría de seguros una **visión única de cada cliente**, sea cual sea la aseguradora con la que tenga contratadas sus pólizas. Un back-end en Go recibe los ficheros **EIAC** (XML) que distribuye la plataforma **CIMA** (https://www.cimaseg.es/wp-content/uploads/2026/10/209_IAC_ESP_DOC_DOCS-ESTANDAR-EIAC-V07-1_V06.pdf). Los valida, los normaliza en un repositorio unificado (PostgreSQL) y **publica la información como un vault de [Obsidian](https://obsidian.md)**: una nota por cliente, póliza, recibo y siniestro, con propiedades y etiquetas, más paneles de vencimientos, recibos pendientes y siniestros abiertos. Obsidian es la interfaz de consulta diaria de la correduría.
 
+Procesa las dos versiones de EIAC que conviven desde el 16/11/2026, **V06 y V07.1**, con pólizas, recibos y **siniestros** en ambas. De V07.1 procesa además los **mensajes de siniestro** (proceso 601), que se guardan como **notas de tramitación** del siniestro con sus adjuntos:
+
+| Objeto EIAC | V06 | V07.1 | Dónde acaba |
+|---|---|---|---|
+| Pólizas (`<Poliza>`, incluidas las colectivas) | ✅ | ✅ | Ficha de póliza y de cada persona |
+| Recibos (`<Recibo>`) | ✅ | ✅ | Nota del recibo |
+| Siniestros (`<Siniestro>`: declaraciones, movimientos y pagos) | ✅ | ✅ | Nota del siniestro, con su estado, fechas, reservas y pagos |
+| Mensajes de siniestro (`<Mensaje>`, proceso 601) | — | ✅ | **Notas de tramitación** dentro de la nota del siniestro, con sus adjuntos enlazados (en `_EIAC/Adjuntos/`) |
+| Liquidaciones y cuenta de efectivo | ❌ | ❌ | Sin lector: el fichero queda RECHAZADO con `SIN_LECTOR` (V2) |
+
 El vault es un **árbol de directorios con ficheros Markdown** que funciona como una wiki: de la ficha del cliente se pasa a sus pólizas, recibos y siniestros, y de vuelta por los enlaces entrantes (*backlinks*). Cada nota tiene un **nombre único** en todo el vault y los generadores enlazan con **`[[wikilinks]]` por nombre**, nunca con rutas absolutas ni URLs, de modo que los enlaces siguen funcionando aunque una carpeta se mueva. Los metadatos van en **propiedades YAML** y las etiquetas son anidadas (`compania/MAPFRE`, `estado/vigente`), lo que permite filtrar con la búsqueda, el panel de etiquetas y las vistas **Bases** de Obsidian. El back-end escribe el vault en un directorio (`VAULT_DIR`); cómo se distribuye a los equipos queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 
 ### **0.4. URL del proyecto:**
@@ -114,7 +124,7 @@ Alcance acotado tras la revisión de la primera entrega: el **MVP es un único D
 
 | # | Funcionalidad | Descripción | MVP |
 |---|---|---|---|
-| F1 | **Ingesta de ficheros EIAC** | Recepción de ficheros XML EIAC (versiones **V06** y **V07.1**, que conviven desde el 16/11/2026) por **captura automática del WS de descarga de CIMA** (*polling* con acuse), por una carpeta de entrada local o buzón SFTP, o por subida por API. Todos los canales dejan el fichero en el mismo buzón (`EIAC_INBOX`). Validación contra los XSD oficiales, control de duplicados por hash e idempotencia. | ✅ Buzón local (volumen del compose). CIMA, SFTP y API: V2 |
+| F1 | **Ingesta de ficheros EIAC** | Recepción de ficheros XML EIAC (versiones **V06** y **V07.1**, que conviven desde el 16/11/2026) por **captura automática del WS de descarga de CIMA** (*polling* con acuse), por una carpeta de entrada local o buzón SFTP, o por subida por API. Todos los canales dejan el fichero en el mismo buzón (`EIAC_INBOX`). Validación contra los XSD oficiales, control de duplicados por hash e idempotencia. Pólizas, recibos y siniestros de V06 y V07.1, y mensajes de siniestro V07.1 (notas de tramitación). | ✅ Buzón local (volumen del compose). CIMA, SFTP y API: V2 |
 | F2 | **Repositorio unificado** | Normalización a un modelo común: compañías, clientes, pólizas, intervinientes (tomador, asegurado, beneficiario), recibos y siniestros, con el estado de liquidación de cada recibo con la compañía. Histórico de movimientos (nueva producción, suplemento, anulación, cartera). | ✅ |
 | F3 | **Deduplicación de clientes** | Identificación del cliente por documento (NIF/NIE/CIF normalizado), con fusión asistida cuando hay coincidencias dudosas (nombre + fecha de nacimiento + dirección). | Parcial: unificación por documento. Fusión asistida: V2 |
 | F4 | **Publicación en un vault de Obsidian** | Árbol de carpetas por cliente (`Clientes/{NIF} - {Nombre}/Pólizas/{Compañía}-{Nº póliza} ({ramo})/…`) con una nota Markdown por entidad, generada y actualizada automáticamente, enlazada con wikilinks. | ✅ |

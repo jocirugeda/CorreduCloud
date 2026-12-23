@@ -577,6 +577,14 @@ quiero que se desarrollen los temas pendientes relacionados con el punto 4 Infre
 - 4.7: `make fuzz` y `.github/workflows/fuzz.yml` nocturno.
 - Guías `docs/despliegue.md` y `docs/ci.md`; README, `CLAUDE.md`, `docs/PENDIENTES.md` y `docs/ajuste_alcance_Pendientes.md` al día.
 
+**Prompt 30** (documentación: V07.1 con siniestros y notas, Nextcloud 34, Claude Code):
+
+```
+en la documentacion  refleja que se procesan los ficheros eiac v07_01  incluyendo los siniestros y sus notas , tambien elimina las referencias a nextcloud :30 y  usa nextcloud:34  como referencia de uso para nextcloud
+```
+
+*Resultado:* tabla de objetos EIAC por versión (pólizas, recibos y siniestros en V06 y V07.1; mensajes de siniestro V07.1 como notas de tramitación con adjuntos; liquidaciones sin lector) en el README y en `docs/ingesta.md`; F1, `docs/README.md` y `docs/ajuste_alcance_Pendientes.md` al día. La única referencia a `nextcloud:30` (R10) pasa a `nextcloud:34`, la imagen del compose.
+
 ---
 
 ### 7. Pull Requests

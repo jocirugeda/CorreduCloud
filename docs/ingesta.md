@@ -2,6 +2,16 @@
 
 Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault la hace después el publicador ([publicador.md](publicador.md)).
 
+Objetos que se cargan de cada versión:
+
+| Objeto EIAC | V06 | V07.1 | Dónde acaba |
+|---|---|---|---|
+| Pólizas (`<Poliza>`, incluidas las colectivas) | ✅ | ✅ | Ficha de póliza y de cada persona |
+| Recibos (`<Recibo>`) | ✅ | ✅ | Nota del recibo |
+| Siniestros (`<Siniestro>`: declaraciones, movimientos y pagos) | ✅ | ✅ | Nota del siniestro, con su estado, fechas, reservas y pagos |
+| Mensajes de siniestro (`<Mensaje>`, proceso 601) | — | ✅ | **Notas de tramitación** dentro de la nota del siniestro, con sus adjuntos enlazados (en `_EIAC/Adjuntos/`) |
+| Liquidaciones y cuenta de efectivo | ❌ | ❌ | Sin lector: el fichero queda RECHAZADO con `SIN_LECTOR` (V2) |
+
 ## Uso
 
 ```bash
