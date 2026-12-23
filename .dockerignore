@@ -1,0 +1,14 @@
+# Contexto mínimo de la imagen: solo el código Go y lo que embebe.
+.git
+.github
+.env
+**/.env
+bin/
+data/
+deploy/
+docs/
+testdata/
+xsd/
+coverage.out
+*.md
+!internal/**/*.md

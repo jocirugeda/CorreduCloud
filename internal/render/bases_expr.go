@@ -495,7 +495,7 @@ func funcionGlobal(c *ctxEval, n nLlamada, args []any) (any, error) {
 		case string:
 			f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
 			if err != nil {
-				return nil, nil
+				return nil, nil //nolint:nilerr // un texto que no es número vale null, como en Obsidian Bases
 			}
 			return f, nil
 		case valorFecha:

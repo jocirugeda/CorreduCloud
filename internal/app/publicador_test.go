@@ -472,7 +472,9 @@ func TestVigilarReplicaAlArrancarYSoloSiHayCambios(t *testing.T) {
 func TestVigilarReplicaTrasPublicarYEspaciaLosReintentos(t *testing.T) {
 	repo := nuevoPub()
 	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: t.TempDir()}}
-	n := vigilarDurante(t, pub, 200*time.Millisecond, func(n int) error {
+	// 3 s: holgura para publicar el recibo en una CI lenta con -race; el
+	// reintento (ReintentoReplica, 1 min) sigue quedando fuera de la prueba.
+	n := vigilarDurante(t, pub, 3*time.Second, func(n int) error {
 		if n == 1 {
 			repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID) // la siguiente pasada publica
 			return nil

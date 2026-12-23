@@ -57,13 +57,13 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 
 | # | Tema | Prioridad |
 |---|---|---|
-| 4.1 | **MVP (D3).** **CI en GitHub Actions**: `gofmt`, `make lint`, `go test -race`, `govulncheck`, `gitleaks`, migraciones up/down y `sqlc-vet`. | Alta |
-| 4.2 | **Tests de integración con `testcontainers-go`** (como indica el README), en lugar de depender de `TEST_DB_DSN`. | Media |
-| 4.3 | **MVP (D2).** **Docker Compose único** con el motor y Nextcloud: `deploy/docker-compose.dev.yml` solo levanta PostgreSQL y `deploy/nextcloud/` solo Nextcloud; falta un compose que los una con los servicios `ingest` y `worker`. | Alta |
-| 4.4 | **MVP (D1).** **Dockerfile** del motor. Debe incluir `xmllint` (libxml2), que usa el validador XSD. Decidido: `debian:bookworm-slim` + `libxml2-utils` con usuario sin privilegios en lugar de *distroless*, que no lo trae. | Alta |
-| 4.5 | **`.golangci.yml`**: ahora se usan los linters por defecto de golangci-lint v2.15.0. | Baja |
-| 4.6 | **`make fetch-xsd`** solo muestra instrucciones; los XSD y ejemplos oficiales se copian a mano en `xsd/` (excluidos de git). | Baja |
-| 4.7 | **Corpus de fuzzing**: ejecutar `FuzzEIACDecoder` periódicamente (p. ej. en un job nocturno). | Baja |
+| 4.1 | ✅ **MVP (D3). CI en GitHub Actions** (PR #22, [ci.md](ci.md)): [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) con `gofmt`, `go vet`, `make lint`, `go test -race` con PostgreSQL de servicio, migraciones arriba, abajo y arriba, semillas, `sqlc compile` y código generado al día, `govulncheck`, `gitleaks` sobre el historial, y construcción de la imagen con `docker compose config`. *Queda abierto:* hacer obligatorios los trabajos en la protección de rama de `main` (ajuste de GitHub). Además, en CI no están los XSD oficiales, así que no se ejecutan `TestPublicacionVault` ni los tests del validador XSD: habría que guardarlos como secreto o artefacto privado. | Alta |
+| 4.2 | ✅ **Tests de integración con `testcontainers-go`** (PR #22): sin `TEST_DB_DSN`, `internal/adapters/postgres` levanta un `postgres:16-alpine` efímero con las migraciones y semillas de `db/`. Con `TEST_DB_DSN`, usa esa base de datos; sin Docker o con `TEST_CONTAINERS=0`, se omiten. | Media |
+| 4.3 | ✅ **MVP (D2). Docker Compose único** (PR #22, [despliegue.md](despliegue.md)): [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) incluye el de Nextcloud y añade `corredu-db`, `corredu-migrate`, `corredu-seed`, `corredu-vault`, `corredu-ingest` y `corredu-worker`, con un único `deploy/.env.example`. Probado: la cartera de ejemplo acaba en `markEiac`. *Queda abierto:* admitir *Docker secrets* (`*_FILE`) para las contraseñas. | Alta |
+| 4.4 | ✅ **MVP (D1). Dockerfile** del motor (PR #22): multi-etapa, `CGO_ENABLED=0`, `debian:bookworm-slim` + `libxml2-utils`, usuario `corredu` (uid 10001) y XSD montados en `/app/xsd` ([ADR 0007](adr/0007-contenedores-y-ci.md)). | Alta |
+| 4.5 | ✅ **`.golangci.yml`** (PR #22): linters estándar más `bodyclose`, `errorlint`, `nilerr`, `noctx`, `rowserrcheck`, `sqlclosecheck`, `unconvert`, `wastedassign`, `copyloopvar`, `durationcheck` y `makezero`; formateador `gofmt`. 0 incidencias. | Baja |
+| 4.6 | ✅ **`make fetch-xsd`** (PR #22, [`scripts/fetch_xsd.py`](../scripts/fetch_xsd.py)): sin argumentos comprueba qué XSD faltan; con `XSD_VERSION`, `XSD_URL` (solo https) o `XSD_FILE`, y `XSD_SHA256` obligatorio, instala los `.xsd` y `.xml` en `xsd/<versión>/` sin sus rutas. *Queda abierto:* fijar en el repositorio la URL y la suma de cada versión cuando CIMA publique una ubicación estable. | Baja |
+| 4.7 | ✅ **Fuzzing periódico** (PR #22): `make fuzz` y [`.github/workflows/fuzz.yml`](../.github/workflows/fuzz.yml), cada noche 10 minutos de `FuzzEIACDecoder` con el corpus conservado en la caché; los fallos quedan como artefacto. | Baja |
 
 ## 5. Documentación y entrega
 
@@ -73,5 +73,5 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 5.2 | ✅ **README §7 Pull Requests**: lista de las PR reales (#1 a #20). | Media |
 | 5.3 | **`prompts.md`**: completar las secciones vacías (los prompts de CC-05, CC-12, documentación y PR ya están). | Baja |
 | 5.4 | ✅ **PR #1 (CC-05)** y CC-12 fusionadas en `main` (#1 a #3). | Alta |
-| 5.5 | **MVP (D6).** **Guía de despliegue con el compose y capturas o vídeo** del MVP en el README (§1.3 y §1.4). | Media |
+| 5.5 | **MVP (D6).** **Guía de despliegue con el compose y capturas o vídeo** del MVP en el README (§1.3 y §1.4). La guía escrita ya está en [despliegue.md](despliegue.md) (PR #22); faltan las capturas o el vídeo y el README §1.4. | Media |
 | 5.6 | ✅ **`CLAUDE.md`** con la regla de dependencias, sqlc, incidencias con XPath, goldens y la obligación de mantener la documentación (revisión de la primera entrega). | Media |

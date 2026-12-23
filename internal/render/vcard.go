@@ -165,7 +165,7 @@ func tarjeta(p ports.PersonaAgenda, grupos []string, relacionados []relacionadoA
 	}
 
 	for _, ct := range p.Contactos {
-		tipo := ""
+		var tipo string
 		switch domain.TipoContacto(ct.Tipo) {
 		case domain.ContactoMovil:
 			tipo = "CELL,VOICE"

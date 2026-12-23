@@ -82,9 +82,15 @@ cmd/correducloud ──▶ internal/app ──▶ internal/ports ──▶ inter
 
 ## Calidad
 
-- Antes de abrir una PR: `gofmt`, `make lint` (golangci-lint v2.15.0, 0
-  incidencias) y `go test ./...` con `TEST_DB_DSN` apuntando a un PostgreSQL
-  migrado. Sin esa variable, los tests de integración se saltan.
+- Antes de abrir una PR: `gofmt`, `make lint` (golangci-lint v2.15.0 con
+  `.golangci.yml`, 0 incidencias) y `go test ./...`. Los tests de integración
+  usan `TEST_DB_DSN` o, sin ella, un PostgreSQL efímero con testcontainers-go
+  (necesita Docker; sin él se saltan). La CI (`.github/workflows/ci.yml`,
+  docs/ci.md) repite todo esto y añade migraciones arriba y abajo, sqlc,
+  `govulncheck`, `gitleaks` y la imagen Docker.
+- El despliegue del MVP es `deploy/docker-compose.yml` con el `Dockerfile`
+  (ADR 0007). Un servicio o una variable nueva del motor va también al compose
+  y a `deploy/.env.example`.
 - Tests: tabla de casos para el dominio, goldens para lectores y render,
   integración con PostgreSQL para el repositorio, y *fuzzing* para el
   decodificador EIAC.
