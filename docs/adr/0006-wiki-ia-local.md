@@ -5,6 +5,8 @@
 - **Completa a:** [ADR 0002](0002-vault-obsidian.md) (vault de Obsidian) y [ADR 0004](0004-version-markdown-puro.md) (versión en Markdown puro)
 - **Afecta a:** publicador ([publicador.md](../publicador.md#wiki-para-la-ia-local)), configuración (`IA_LOCAL_DIR`, `IA_LOCAL_PRIVACIDAD`), guía de operación ([ia-local.md](../ia-local.md))
 
+> **Modificada por el [ADR 0008](0008-ia-local-en-nextcloud.md)** (2026-12-23): la wiki puede replicarse, si se pide, en el Nextcloud propio de la correduría (canal `ia_local` de `NEXTCLOUD_CANALES`), compartida solo con un grupo dedicado. Los puntos de abajo que dicen que no se replica ni se sincroniza se leen con esa salvedad.
+
 ## Contexto
 
 La correduría quiere preguntar en lenguaje natural por su cartera («¿qué

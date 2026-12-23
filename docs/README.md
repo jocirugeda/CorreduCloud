@@ -12,11 +12,13 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [PENDIENTES.md](PENDIENTES.md) | Temas por confirmar, decidir o implementar |
 | [obsidian-vault.md](obsidian-vault.md) | Diseño del vault de Obsidian que genera el publicador y puntos abiertos (CC-21) |
 | [publicador.md](publicador.md) | Publicador: worker de outbox, escritura de notas, renombrados, `bootstrap-vault`, réplica en Nextcloud, versión Markdown puro, agenda CardDAV y tests (CC-21) |
-| [ia-local.md](ia-local.md) | **Wiki para la IA local** (guía de operación): canal `ia_local`, estructura de la wiki, `AGENTS.md`, minimización de datos personales, configuración y cómo conectarla a una IA local |
+| [ia-local.md](ia-local.md) | **Wiki para la IA local** (guía de operación): canal `ia_local`, estructura de la wiki, `AGENTS.md`, minimización de datos personales, configuración, distribución por Nextcloud con el cliente de escritorio y cómo conectarla a una IA local |
+| [markdown-puro.md](markdown-puro.md) | **Versión en Markdown puro** (`markEiac`): árbol de carpetas, contenido de cada tipo de nota, conversión de la sintaxis de Obsidian, navegación y qué ficheros cambian en cada pasada; relación con el vault y la wiki IA |
+| [propuesta-optimizacion-escrituras.md](propuesta-optimizacion-escrituras.md) | **Propuesta** (por decidir) para reducir las reescrituras de ficheros grandes: paneles sin fecha, recibos por años, vencimientos y pendientes por mes, siniestros, compañías e informes |
 | [despliegue.md](despliegue.md) | **Despliegue del MVP** (guía de operación): compose único con el motor y Nextcloud, servicios, `deploy/.env`, buzón, demo y problemas frecuentes |
 | [ci.md](ci.md) | **CI y calidad**: trabajos de GitHub Actions y cómo reproducirlos, tests de integración con testcontainers-go, `.golangci.yml`, *fuzzing* nocturno y `make fetch-xsd` |
-| [nextcloud.md](nextcloud.md) | **Publicación en Nextcloud** (guía de operación): canales `obsidian`, `markdown` y `contactos`, configuración, comandos, salvaguardas, comprobación y problemas frecuentes |
-| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md); [0003 · réplica del vault en Nextcloud](adr/0003-publicacion-nextcloud.md); [0004 · versión en Markdown puro](adr/0004-version-markdown-puro.md); [0005 · agenda de contactos por CardDAV](adr/0005-agenda-carddav.md); [0006 · wiki de la cartera para una IA local](adr/0006-wiki-ia-local.md); [0007 · imagen del motor, compose único y CI](adr/0007-contenedores-y-ci.md) |
+| [nextcloud.md](nextcloud.md) | **Publicación en Nextcloud** (guía de operación): canales `obsidian`, `markdown`, `contactos` e `ia_local`, configuración, comandos, salvaguardas, comprobación y problemas frecuentes |
+| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md); [0003 · réplica del vault en Nextcloud](adr/0003-publicacion-nextcloud.md); [0004 · versión en Markdown puro](adr/0004-version-markdown-puro.md); [0005 · agenda de contactos por CardDAV](adr/0005-agenda-carddav.md); [0006 · wiki de la cartera para una IA local](adr/0006-wiki-ia-local.md); [0007 · imagen del motor, compose único y CI](adr/0007-contenedores-y-ci.md); [0008 · wiki de la IA local por Nextcloud](adr/0008-ia-local-en-nextcloud.md) |
 
 ## Estado de la implementación
 
@@ -40,6 +42,7 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Publicación en Nextcloud: versión Markdown puro con paneles en tablas (`markdown`) | ✅ | `internal/app/markdown_puro.go`, `internal/render/markdown_puro.go`, `internal/render/paneles.go` |
 | Publicación en Nextcloud: agenda de contactos CardDAV (`contactos`, F6) | ✅ | `internal/app/contactos.go`, `internal/adapters/nextcloud/carddav.go`, `internal/render/vcard.go` |
 | Wiki de la cartera para una IA local, con datos personales minimizados (`ia_local`) | ✅ | `internal/app/ia_local.go`, `internal/render/ia_local.go`; ver [ia-local.md](ia-local.md) |
+| Réplica de la wiki IA en Nextcloud para el cliente de escritorio (`ia_local` en `NEXTCLOUD_CANALES`, ADR 0008) | ✅ | `cmd/correducloud` (`montarCanales`), `deploy/nextcloud/hooks`; ver [ia-local.md](ia-local.md#distribución-por-nextcloud) |
 | Despliegue de Nextcloud con Markdown Wiki | ✅ | [deploy/nextcloud/](../deploy/nextcloud/README.md) |
 | Contrato de la API administrativa | ✅ | [`api/openapi.yaml`](../api/openapi.yaml) |
 | API REST y subcomandos `serve` y `reprocess` | ⏳ V2 | PENDIENTES 3.8 y 3.9 |

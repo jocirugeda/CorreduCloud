@@ -44,6 +44,7 @@ subcomandos:
                         con MARKDOWN_DIR, genera además la versión Markdown puro
                         con NEXTCLOUD_URL, replica además en Nextcloud (NEXTCLOUD_CANALES)
                         con IA_LOCAL_DIR, genera además la wiki para la IA local
+                        (y la replica si NEXTCLOUD_CANALES incluye ia_local)
   bootstrap-vault       crea la estructura del vault, su configuración y los paneles
   export-markdown       genera la versión Markdown puro del vault en MARKDOWN_DIR
   export-ia             genera en IA_LOCAL_DIR la wiki de la cartera para una IA local
@@ -54,7 +55,9 @@ subcomandos:
                         con MARKDOWN_DIR la versión Markdown puro (NEXTCLOUD_MD_DIR)
                         y, con DB_DSN, sincroniza por CardDAV la agenda de contactos
                         (NEXTCLOUD_CONTACTOS_LIBRETA)
-                        -canal: solo obsidian, markdown o contactos
+                        y, con ia_local en NEXTCLOUD_CANALES, la wiki para la IA
+                        local (NEXTCLOUD_IA_DIR)
+                        -canal: solo obsidian, markdown, contactos o ia_local
                         -vigilar: repite cada -intervalo (por defecto 5m)
                         -forzar: aunque borre más de la mitad del destino
   reprocess             reprocesa un fichero EIAC`
@@ -226,8 +229,8 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	fs.SetOutput(stderr)
 	vigilar := fs.Bool("vigilar", false, "replicar periódicamente hasta recibir SIGINT/SIGTERM")
 	intervalo := fs.Duration("intervalo", 5*time.Minute, "intervalo entre réplicas con -vigilar")
-	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino")
-	canal := fs.String("canal", "", "replicar solo este canal: obsidian, markdown o contactos (por defecto, NEXTCLOUD_CANALES)")
+	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino (y, en markdown e ia_local, del directorio local generado)")
+	canal := fs.String("canal", "", "replicar solo este canal: obsidian, markdown, contactos o ia_local (por defecto, NEXTCLOUD_CANALES)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -236,35 +239,44 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 		return err
 	}
 	log := platform.NewLogger(stderr)
-	if *canal == platform.CanalIALocal {
-		return errors.New("-canal ia_local: la wiki de la IA local es un canal local, no se replica en Nextcloud; genérala con export-ia")
-	}
 	if err := cfg.Requerir("NEXTCLOUD_URL"); err != nil {
 		return err
 	}
-	// La agenda de contactos se lee de la base de datos.
+	// La agenda de contactos y la wiki de la IA se leen de la base de datos.
 	var agenda ports.AgendaRepo
-	conContactos := *canal == platform.CanalContactos
+	var corpus ports.CorpusIARepo
+	pedidos := []string{*canal}
 	if *canal == "" {
 		if nombres, err := cfg.CanalesNextcloud(); err == nil {
-			conContactos = slices.Contains(nombres, platform.CanalContactos)
+			pedidos = nombres
 		}
 	}
-	if cfg.DBDSN != "" && conContactos {
+	conContactos := slices.Contains(pedidos, platform.CanalContactos)
+	conIA := slices.Contains(pedidos, platform.CanalIALocal)
+	if cfg.DBDSN != "" && (conContactos || conIA) {
 		pool, err := postgres.Open(ctx, cfg.DBDSN)
 		if err != nil {
 			return err
 		}
 		defer pool.Close()
-		agenda = postgres.NewRepository(pool)
+		repo := postgres.NewRepository(pool)
+		if conContactos {
+			agenda = repo
+		}
+		if conIA {
+			corpus = repo
+		}
 	}
-	canales, err := montarCanales(cfg, log, *canal, true, agenda, nil)
+	canales, err := montarCanales(cfg, log, *canal, true, agenda, corpus)
 	if err != nil {
 		return err
 	}
 	for _, c := range canales {
 		if c.contactos != nil {
 			c.contactos.Forzar = *forzar
+		}
+		if c.ia != nil {
+			c.ia.Forzar = *forzar
 		}
 		if c.rep != nil {
 			c.rep.Forzar = *forzar
@@ -289,42 +301,37 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	}
 }
 
-// canalPublicacion es un canal de publicación del vault fuera de VAULT_DIR:
-// el vault tal cual (obsidian, ADR 0003) o su versión Markdown puro
-// (markdown, ADR 0004), replicados en Nextcloud.
+// canalPublicacion es un canal de publicación fuera de VAULT_DIR: el vault
+// tal cual (obsidian, ADR 0003), su versión Markdown puro (markdown, ADR
+// 0004), la agenda (contactos, ADR 0005) o la wiki para la IA local
+// (ia_local, ADR 0006 y 0008). Los de ficheros se generan, si hace falta, y
+// se replican en Nextcloud.
 type canalPublicacion struct {
 	nombre   string
 	exportar *app.ExportadorMarkdown // canal markdown: genera MARKDOWN_DIR antes de replicar
-	rep      *app.Replicador         // nil: solo se genera (sin NEXTCLOUD_URL)
+	rep      *app.Replicador         // nil: solo se genera (sin NEXTCLOUD_URL o sin pedirlo)
 	// canal contactos: sincroniza la agenda por CardDAV (F6, ADR 0005).
 	contactos *app.SincronizadorContactos
-	// canal ia_local: genera la wiki para la IA local (ADR 0006).
+	// canal ia_local: genera la wiki para la IA local (ADR 0006) antes de
+	// replicarla, si se pide, en NEXTCLOUD_IA_DIR (ADR 0008).
 	ia *app.ExportadorIA
 }
 
 // montarCanales prepara los canales configurados (o solo, si se indica). Sin
-// conNextcloud solo monta la generación de la versión Markdown.
+// conNextcloud solo monta la generación local (Markdown o wiki de la IA).
 //
 // La versión Markdown se genera siempre que haya MARKDOWN_DIR (y no se pida
-// solo el canal obsidian), aunque NEXTCLOUD_CANALES no la replique.
+// solo otro canal), aunque NEXTCLOUD_CANALES no la replique. Igual la wiki de
+// la IA con IA_LOCAL_DIR y corpus: se genera siempre, y solo se replica si
+// ia_local está en NEXTCLOUD_CANALES (o es solo).
 //
-// El canal contactos lee la agenda de agenda: sin ella (sin DB_DSN) es un
-// error pedirlo.
-//
-// El canal ia_local (local, no se replica) se monta con IA_LOCAL_DIR y corpus
-// (sin solo), o si se pide solo él.
+// Los canales contactos e ia_local leen de la base de datos (agenda y
+// corpus): sin ella (sin DB_DSN) es un error pedirlos.
 func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcloud bool, agenda ports.AgendaRepo, corpus ports.CorpusIARepo) ([]canalPublicacion, error) {
-	if solo == platform.CanalIALocal {
-		c, err := canalIA(cfg, corpus)
-		if err != nil {
-			return nil, err
-		}
-		return []canalPublicacion{c}, nil
-	}
 	var nombres []string
 	if solo != "" {
 		if !platform.CanalValido(solo) {
-			return nil, fmt.Errorf("-canal: %q no es obsidian, markdown ni contactos", solo)
+			return nil, fmt.Errorf("-canal: %q no es obsidian, markdown, contactos ni ia_local", solo)
 		}
 		nombres = []string{solo}
 	} else if conNextcloud {
@@ -337,28 +344,34 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 	for _, n := range nombres {
 		replicar[n] = conNextcloud
 	}
-	if cfg.MarkdownDir != "" && solo == "" && !slices.Contains(nombres, platform.CanalMarkdown) {
-		nombres = append(nombres, platform.CanalMarkdown) // solo se genera
+	if solo == "" {
+		if cfg.MarkdownDir != "" && !slices.Contains(nombres, platform.CanalMarkdown) {
+			nombres = append(nombres, platform.CanalMarkdown) // solo se genera
+		}
+		if cfg.IALocalDir != "" && corpus != nil && !slices.Contains(nombres, platform.CanalIALocal) {
+			nombres = append(nombres, platform.CanalIALocal) // solo se genera
+		}
 	}
-	if slices.ContainsFunc(nombres, func(n string) bool { return n != platform.CanalContactos }) {
+	// El vault hace falta para obsidian y para generar la versión Markdown.
+	if slices.ContainsFunc(nombres, func(n string) bool { return n == platform.CanalObsidian || n == platform.CanalMarkdown }) {
 		if err := cfg.Requerir("VAULT_DIR"); err != nil {
 			return nil, err
 		}
 	}
-	if conNextcloud {
+	if conNextcloud && slices.ContainsFunc(nombres, func(n string) bool { return replicar[n] }) {
 		if err := cfg.Requerir("NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_PASSWORD"); err != nil {
 			return nil, err
 		}
-		if replicar[platform.CanalObsidian] && replicar[platform.CanalMarkdown] &&
-			carpetasSolapadas(cfg.NextcloudDir, cfg.NextcloudMDDir) {
-			return nil, fmt.Errorf("NEXTCLOUD_DIR (%q) y NEXTCLOUD_MD_DIR (%q) deben ser carpetas distintas y no una dentro de otra: cada réplica borraría lo de la otra",
-				cfg.NextcloudDir, cfg.NextcloudMDDir)
+		if err := carpetasDistintas(cfg, replicar); err != nil {
+			return nil, err
 		}
 	}
 	var canales []canalPublicacion
 	for _, n := range nombres {
 		c := canalPublicacion{nombre: n}
-		if n == platform.CanalContactos {
+		var dir, carpeta, marca string
+		switch n {
+		case platform.CanalContactos:
 			if !replicar[n] {
 				continue
 			}
@@ -376,20 +389,27 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 			if err := libreta.Validar(); err != nil {
 				return nil, err
 			}
-			if u, _ := url.Parse(cfg.NextcloudURL); u.Scheme == "http" && !esLocal(u.Hostname()) {
-				log.Warn("NEXTCLOUD_URL usa http: la contraseña viaja sin cifrar; usa https", "destino", libreta.Nombre())
-			}
+			avisarHTTP(log, cfg.NextcloudURL, libreta.Nombre())
 			c.contactos = &app.SincronizadorContactos{Repo: agenda, Agenda: libreta, Log: log}
 			canales = append(canales, c)
 			continue
-		}
-		dir, carpeta, marca := cfg.VaultDir, cfg.NextcloudDir, ".obsidian"
-		if n == platform.CanalMarkdown {
+		case platform.CanalIALocal:
+			if replicar[n] && cfg.NextcloudIADir == "" {
+				return nil, errors.New("canal ia_local: NEXTCLOUD_IA_DIR está vacía (en el compose, CORREDU_NC_IA_DIR=); quita ia_local de NEXTCLOUD_CANALES o define la carpeta")
+			}
+			var err error
+			if c, err = canalIA(cfg, corpus); err != nil {
+				return nil, err
+			}
+			dir, carpeta, marca = cfg.IALocalDir, cfg.NextcloudIADir, app.MarcaIALocal
+		case platform.CanalMarkdown:
 			if err := cfg.Requerir("MARKDOWN_DIR"); err != nil {
 				return nil, fmt.Errorf("canal markdown: %w", err)
 			}
 			c.exportar = &app.ExportadorMarkdown{Vault: cfg.VaultDir, Dir: cfg.MarkdownDir, Log: log}
 			dir, carpeta, marca = cfg.MarkdownDir, cfg.NextcloudMDDir, app.MarcaMarkdownPuro
+		default: // obsidian
+			dir, carpeta, marca = cfg.VaultDir, cfg.NextcloudDir, ".obsidian"
 		}
 		if replicar[n] {
 			destino := &nextcloud.Cliente{
@@ -401,26 +421,52 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 			if err := destino.Validar(); err != nil {
 				return nil, err
 			}
-			if u, _ := url.Parse(cfg.NextcloudURL); u.Scheme == "http" && !esLocal(u.Hostname()) {
-				log.Warn("NEXTCLOUD_URL usa http: la contraseña viaja sin cifrar; usa https", "destino", destino.Nombre())
-			}
+			avisarHTTP(log, cfg.NextcloudURL, destino.Nombre())
 			c.rep = &app.Replicador{Dir: dir, Destino: destino, Log: log, Marca: marca}
 		}
-		if c.exportar != nil || c.rep != nil {
+		if c.exportar != nil || c.rep != nil || c.ia != nil {
 			canales = append(canales, c)
 		}
-	}
-	if solo == "" && cfg.IALocalDir != "" && corpus != nil {
-		c, err := canalIA(cfg, corpus)
-		if err != nil {
-			return nil, err
-		}
-		canales = append(canales, c)
 	}
 	return canales, nil
 }
 
-// canalIA monta el canal ia_local: la wiki se lee de la base de datos.
+// avisarHTTP avisa si la contraseña de Nextcloud viajaría sin cifrar.
+func avisarHTTP(log *slog.Logger, raiz, destino string) {
+	if u, _ := url.Parse(raiz); u != nil && u.Scheme == "http" && !esLocal(u.Hostname()) {
+		log.Warn("NEXTCLOUD_URL usa http: la contraseña viaja sin cifrar; usa https", "destino", destino)
+	}
+}
+
+// carpetasDistintas comprueba que las carpetas de Nextcloud de los canales de
+// ficheros que se replican no se solapen: cada réplica borraría lo de la otra.
+func carpetasDistintas(cfg platform.Config, replicar map[string]bool) error {
+	type carpeta struct{ variable, valor string }
+	var usadas []carpeta
+	for _, c := range []struct {
+		canal string
+		carpeta
+	}{
+		{platform.CanalObsidian, carpeta{"NEXTCLOUD_DIR", cfg.NextcloudDir}},
+		{platform.CanalMarkdown, carpeta{"NEXTCLOUD_MD_DIR", cfg.NextcloudMDDir}},
+		{platform.CanalIALocal, carpeta{"NEXTCLOUD_IA_DIR", cfg.NextcloudIADir}},
+	} {
+		if !replicar[c.canal] {
+			continue
+		}
+		for _, u := range usadas {
+			if carpetasSolapadas(u.valor, c.valor) {
+				return fmt.Errorf("%s (%q) y %s (%q) deben ser carpetas distintas y no una dentro de otra: cada réplica borraría lo de la otra",
+					u.variable, u.valor, c.variable, c.valor)
+			}
+		}
+		usadas = append(usadas, c.carpeta)
+	}
+	return nil
+}
+
+// canalIA monta la generación del canal ia_local: la wiki se lee de la base
+// de datos.
 func canalIA(cfg platform.Config, corpus ports.CorpusIARepo) (canalPublicacion, error) {
 	if err := cfg.Requerir("IA_LOCAL_DIR"); err != nil {
 		return canalPublicacion{}, fmt.Errorf("canal ia_local: %w", err)
@@ -456,13 +502,15 @@ func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.
 				"escritos", res.Escritos, "iguales", res.Iguales, "borrados", res.Borrados)
 			switch {
 			case errors.Is(err, app.ErrCorpusVacio):
-				// Instalación nueva o BD equivocada: no se toca la wiki, y no
-				// es un fallo que deba repetir la réplica de los demás canales.
+				// Instalación nueva o BD equivocada: no se toca la wiki ni su
+				// réplica, y no es un fallo que deba repetir la réplica de los
+				// demás canales.
 				log.WarnContext(ctx, "wiki para la IA local sin generar", "dir", c.ia.Dir, "motivo", err.Error())
+				continue
 			case err != nil:
 				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))
+				continue // no se replica una wiki a medias
 			}
-			continue
 		}
 		if c.contactos != nil {
 			res, err := c.contactos.Sincronizar(ctx)

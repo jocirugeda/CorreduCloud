@@ -11,12 +11,12 @@ Guía de operación de [`deploy/docker-compose.yml`](../deploy/docker-compose.ym
 | `corredu-seed` | `postgres:16-alpine` | Carga `db/seed` (idempotente) y termina. |
 | `corredu-vault` | `correducloud` | `bootstrap-vault`: prepara el vault y termina. |
 | `corredu-ingest` | `correducloud` | `ingest -vigilar`: valida (XSD), lee y guarda cada fichero del buzón, y lo mueve a `procesados/AAAA-MM/` o `rechazados/`. |
-| `corredu-worker` | `correducloud` | `worker`: vacía la outbox en el vault, genera la versión Markdown y replica los canales `obsidian` y `markdown` en Nextcloud por la red interna (`http://nextcloud`). |
-| `nextcloud`, `nc-db`, `nc-redis`, `nc-cron`, `nc-setup` | | El compose de [deploy/nextcloud/](../deploy/nextcloud/README.md), incluido tal cual: crea el usuario de servicio, el grupo de lectores y las carpetas `eiac` y `markEiac`, y las comparte en solo lectura. |
+| `corredu-worker` | `correducloud` | `worker`: vacía la outbox en el vault, genera la versión Markdown y la wiki para la IA local, y replica los canales `obsidian`, `markdown` e `ia_local` en Nextcloud por la red interna (`http://nextcloud`). |
+| `nextcloud`, `nc-db`, `nc-redis`, `nc-cron`, `nc-setup` | | El compose de [deploy/nextcloud/](../deploy/nextcloud/README.md), incluido tal cual: crea el usuario de servicio, el grupo de lectores y las carpetas `eiac` y `markEiac`, y las comparte en solo lectura. También crea `ia-local` y el grupo `correduria-ia`, el único con el que se comparte esa carpeta ([ADR 0008](adr/0008-ia-local-en-nextcloud.md)). |
 
 La imagen `correducloud` sale del [`Dockerfile`](../Dockerfile): `debian:bookworm-slim` con `xmllint`, usuario sin privilegios (uid 10001) y el binario compilado sin CGO.
 
-Volúmenes con nombre: `corredu-db`, `corredu-inbox` (buzón), `corredu-vault`, `corredu-markdown`, más los de Nextcloud. Los XSD oficiales se montan desde el anfitrión en solo lectura (`CORREDU_XSD_DIR`, por defecto `xsd/` del repositorio).
+Volúmenes con nombre: `corredu-db`, `corredu-inbox` (buzón), `corredu-vault`, `corredu-markdown`, `corredu-ia` (wiki para la IA local), más los de Nextcloud. Los XSD oficiales se montan desde el anfitrión en solo lectura (`CORREDU_XSD_DIR`, por defecto `xsd/` del repositorio).
 
 ## Requisitos
 
@@ -58,7 +58,9 @@ Un único fichero para el motor y Nextcloud ([`deploy/.env.example`](../deploy/.
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Base de datos del motor. La contraseña va dentro de la URL de conexión: solo letras, números, `-` y `_`. |
 | `CORREDU_XSD_DIR` | Carpeta del anfitrión con `v06/` y `v07_1/` (relativa a `deploy/`). |
 | `EIAC_MAX_MB`, `EIAC_INTERVALO` | Tamaño máximo de un fichero y espera entre pasadas sobre el buzón. |
-| `NEXTCLOUD_CANALES` | Canales replicados (por defecto `obsidian,markdown`; `contactos` exige además `NEXTCLOUD_CONTACTOS_LIBRETA`, que el compose no define). |
+| `NEXTCLOUD_CANALES` | Canales replicados (por defecto `obsidian,markdown,ia_local`; `contactos` exige además `NEXTCLOUD_CONTACTOS_LIBRETA`, que el compose no define). Sin `ia_local`, la wiki para la IA solo se genera en el volumen `corredu-ia`. |
+| `IA_LOCAL_PRIVACIDAD` | `minimizada` (por defecto) o `seudonimizada` ([ia-local.md](ia-local.md)). |
+| `CORREDU_NC_IA_DIR`, `CORREDU_NC_IA_GROUP` | Carpeta de Nextcloud de la wiki para la IA (`ia-local`) y grupo con el que se comparte (`correduria-ia`, vacío al crearse). |
 | `NEXTCLOUD_PASSWORD` | Contraseña de aplicación del usuario de servicio. Vacía: se usa `CORREDU_NC_PASSWORD`. |
 | `NC_*`, `CORREDU_NC_*`, `MARKDOWN_WIKI_*` | Nextcloud, igual que en [deploy/nextcloud/README.md](../deploy/nextcloud/README.md). `CORREDU_NC_DIR` y `CORREDU_NC_MD_DIR` son también las carpetas de destino del worker. |
 
@@ -79,7 +81,14 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec corredu-
 - **Actualizar el motor:** `make stack-up` reconstruye la imagen y vuelve a pasar las migraciones nuevas antes de arrancar la ingesta.
 - **Regenerar lo publicado:** todo sale de PostgreSQL. Borrar los volúmenes del vault y de la versión Markdown y relanzar el worker lo vuelve a generar. Las salvaguardas de borrado masivo de la réplica siguen activas ([nextcloud.md](nextcloud.md)).
 - **Copia de seguridad:** el volumen `corredu-db` (`pg_dump` desde `corredu-db`) y los de Nextcloud. El vault y la versión Markdown se regeneran.
-- **Canales opcionales:** la agenda CardDAV y la wiki para la IA local ([ia-local.md](ia-local.md)) no están en el compose del MVP. Se ejecutan con los subcomandos `publish-nextcloud -canal contactos` y `export-ia` contra la misma base de datos.
+- **Wiki para la IA local:** el worker la genera en `corredu-ia` y la replica en `ia-local`. Para que llegue a un equipo, añade su usuario de Nextcloud al grupo `correduria-ia` y sincroniza la carpeta con el cliente de escritorio ([ia-local.md](ia-local.md#distribución-por-nextcloud)).
+- **Canal opcional:** la agenda CardDAV no está en el compose del MVP. Se ejecuta con `publish-nextcloud -canal contactos` contra la misma base de datos.
+
+### Actualizar una instalación
+
+`make stack-up` aplica la imagen, las migraciones y los servicios nuevos. `deploy/.env` no se toca, así que las variables nuevas toman su valor por defecto del compose, salvo las que ya estén definidas en él:
+
+- **Wiki para la IA en Nextcloud (ADR 0008):** un `deploy/.env` copiado antes de esta versión tiene `NEXTCLOUD_CANALES=obsidian,markdown`. Con él, la wiki se genera, pero no se replica. Añade `ia_local` a la lista (o borra la línea para usar el valor por defecto) y relanza el worker. El *hook* crea la carpeta `ia-local` y el grupo en el siguiente arranque de `nextcloud`, y `nc-setup` la comparte.
 
 ## Problemas frecuentes
 

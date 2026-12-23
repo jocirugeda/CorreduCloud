@@ -6,17 +6,17 @@ Nextcloud 34 con la app [Markdown Wiki](https://github.com/JoaoMSacramento/markd
 |---|---|
 | `nextcloud` | Nextcloud (`nextcloud:${NEXTCLOUD_VERSION}-apache`) en `http://localhost:${NC_PORT}`. El *hook* [`hooks/correducloud.sh`](hooks/correducloud.sh) se ejecuta tras la instalación y en cada arranque. |
 | `nc-db`, `nc-redis` | PostgreSQL 16 y Redis de Nextcloud (no los de CorreduCloud). |
-| `nc-setup` | Al estar Nextcloud sano, comparte `eiac` y `markEiac` en solo lectura con el grupo de lectores ([`hooks/compartir.sh`](hooks/compartir.sh)). Termina al acabar. |
+| `nc-setup` | Al estar Nextcloud sano, comparte `eiac` y `markEiac` en solo lectura con el grupo de lectores, e `ia-local` solo con el grupo `correduria-ia` ([`hooks/compartir.sh`](hooks/compartir.sh)). Termina al acabar. |
 | `nc-cron` | Tareas de fondo de Nextcloud (`cron.sh`). |
 
 El *hook* es idempotente y hace, como `www-data` y con `occ`:
 
 1. Instala `markdown_wiki` (`MARKDOWN_WIKI_VERSION`, por defecto 0.1.2) desde el *tarball* del tag de GitHub en `custom_apps/` si no está o cambió de versión, y la habilita. Comprueba el SHA-256 (`MARKDOWN_WIKI_SHA256`, fijado para 0.1.2; al cambiar de versión, cámbialo con `curl -fsSL <url> | sha256sum`). Solo sustituye la versión instalada si la descarga, la suma y el contenido son correctos; si falla y ya había una versión, sigue con ella.
-2. Crea el grupo `CORREDU_NC_GROUP` y el usuario de servicio `CORREDU_NC_USER` con sus carpetas `CORREDU_NC_DIR` (vault, `eiac`) y `CORREDU_NC_MD_DIR` (versión Markdown, `markEiac`; vacía: sin ella).
+2. Crea el grupo `CORREDU_NC_GROUP` y el usuario de servicio `CORREDU_NC_USER` con sus carpetas `CORREDU_NC_DIR` (vault, `eiac`), `CORREDU_NC_MD_DIR` (versión Markdown, `markEiac`; vacía: sin ella) y `CORREDU_NC_IA_DIR` (wiki para la IA local, `ia-local`, [ADR 0008](../../docs/adr/0008-ia-local-en-nextcloud.md); vacía: sin ella). Con esta última crea también el grupo `CORREDU_NC_IA_GROUP` (`correduria-ia`), vacío.
 3. Fija la raíz del wiki (`occ user:setting <uid> markdown_wiki wiki_root /markEiac`) del usuario de servicio y de los miembros del grupo que no la tengan. Es `CORREDU_NC_WIKI_DIR`, por defecto la versión Markdown; debe ser una de las dos carpetas.
 4. Limita la papelera y las versiones (`NC_RETENCION`, por defecto `auto, 7`). **Es un ajuste de toda la instancia**, no solo del usuario de servicio.
 
-`CORREDU_NC_DIR` y `CORREDU_NC_MD_DIR` deben ser rutas relativas sencillas (letras ASCII, números, `.`, `_`, `-`, espacios y `/`, sin `.` ni `..` como segmento) y no estar una dentro de otra; el *hook* se niega a arrancar si no lo son. Deben coincidir con `NEXTCLOUD_DIR` y `NEXTCLOUD_MD_DIR` de CorreduCloud. Si desactivas la versión Markdown en el *hook* (`CORREDU_NC_MD_DIR=`), quita también `markdown` de `NEXTCLOUD_CANALES`; si no, CorreduCloud crearía `markEiac` sin compartirla. Si `nc-setup` no encuentra una carpeta (por ejemplo, se añadió sin reiniciar `nextcloud`), avisa y sigue: reinicia `nextcloud` y relanza `nc-setup`.
+`CORREDU_NC_DIR`, `CORREDU_NC_MD_DIR` y `CORREDU_NC_IA_DIR` deben ser rutas relativas sencillas (letras ASCII, números, `.`, `_`, `-`, espacios y `/`, sin `.` ni `..` como segmento) y no estar una dentro de otra; el *hook* se niega a arrancar si no lo son. Deben coincidir con `NEXTCLOUD_DIR`, `NEXTCLOUD_MD_DIR` y `NEXTCLOUD_IA_DIR` de CorreduCloud. Si desactivas la versión Markdown en el *hook* (`CORREDU_NC_MD_DIR=`), quita también `markdown` de `NEXTCLOUD_CANALES`; si no, CorreduCloud crearía `markEiac` sin compartirla. Si `nc-setup` no encuentra una carpeta (por ejemplo, se añadió sin reiniciar `nextcloud`), avisa y sigue: reinicia `nextcloud` y relanza `nc-setup`.
 
 ## Puesta en marcha
 
@@ -37,6 +37,7 @@ Después, en `http://localhost:8080` como administrador:
    ```
 
    (o cada usuario, en la app Markdown Wiki, elige `/markEiac` como raíz). Los lectores que ya tenían una raíz la conservan.
+3. **Equipo de la IA local** (si se replica el canal `ia_local`): crea un usuario para ese equipo y añádelo **solo** a `correduria-ia`. En el equipo, el cliente de escritorio de Nextcloud sincroniza la carpeta `ia-local` ([ia-local.md](../../docs/ia-local.md#distribución-por-nextcloud)).
 
 ## Replicar el vault
 

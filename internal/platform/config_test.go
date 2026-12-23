@@ -18,6 +18,7 @@ func TestCanalesNextcloud(t *testing.T) {
 		{"markdown", "/data/md", "", []string{CanalMarkdown}, false},
 		{" Obsidian , markdown, obsidian ", "", "", []string{CanalObsidian, CanalMarkdown}, false},
 		{"contactos", "", "", []string{CanalContactos}, false},
+		{"obsidian, IA_LOCAL", "", "", []string{CanalObsidian, CanalIALocal}, false},
 		{"wiki", "", "", nil, true},
 		{" , ", "", "", nil, true},
 	} {
@@ -29,6 +30,16 @@ func TestCanalesNextcloud(t *testing.T) {
 	// Sin NEXTCLOUD_CONTACTOS_LIBRETA, contactos no entra por defecto.
 	if got, _ := (Config{DBDSN: "postgres://x"}).CanalesNextcloud(); !slices.Equal(got, []string{CanalObsidian}) {
 		t.Errorf("contactos sin configurar: %v", got)
+	}
+}
+
+func TestNextcloudIADir(t *testing.T) {
+	t.Setenv("EIAC_MAX_MB", "")
+	for valor, want := range map[string]string{"ia": "ia", "": ""} {
+		t.Setenv("NEXTCLOUD_IA_DIR", valor)
+		if c, err := LoadConfig(); err != nil || c.NextcloudIADir != want {
+			t.Errorf("NEXTCLOUD_IA_DIR=%q: %q, %v", valor, c.NextcloudIADir, err)
+		}
 	}
 }
 

@@ -77,7 +77,10 @@ de gestión para el dato completo.
 La carpeta sigue conteniendo datos personales. Por eso:
 
 - Ponla en un disco cifrado del equipo de la IA, **fuera de carpetas
-  sincronizadas** con nubes (Nextcloud, Dropbox, OneDrive…).
+  sincronizadas** con nubes de terceros (Dropbox, OneDrive, Google Drive…).
+  La única sincronización prevista es la del Nextcloud **propio** de la
+  correduría, con el canal `ia_local` (ver
+  [Distribución por Nextcloud](#distribución-por-nextcloud)).
 - Los ficheros se crean con permisos `0600`: ejecuta la IA (o la indexación)
   con el mismo usuario del sistema que genera la wiki, o da acceso por grupo
   a sabiendas.
@@ -92,6 +95,8 @@ La carpeta sigue conteniendo datos personales. Por eso:
 | `IA_LOCAL_DIR` | Carpeta local donde se genera la wiki. Sin ella, el canal no existe. No puede estar dentro de `VAULT_DIR`, `MARKDOWN_DIR` ni `EIAC_INBOX` (ni contenerlos). Debe estar vacía la primera vez. |
 | `IA_LOCAL_PRIVACIDAD` | `minimizada` (por defecto) o `seudonimizada`. Otro valor es un error de configuración. |
 | `DB_DSN` | Obligatoria: la wiki se lee de la base de datos. |
+| `NEXTCLOUD_CANALES` | Con `ia_local`, la wiki se replica además en Nextcloud ([nextcloud.md](nextcloud.md)). No entra por defecto. |
+| `NEXTCLOUD_IA_DIR` | Carpeta de Nextcloud de la réplica (por defecto `ia-local`). |
 
 ## Comandos
 
@@ -112,7 +117,38 @@ clientes y pólizas que ya no están. Un ejemplo de log:
  "ficheros":156,"clientes":44,"polizas":70,"escritos":3,"iguales":153,"borrados":0}
 ```
 
-`publish-nextcloud` no publica este canal: es local.
+## Distribución por Nextcloud
+
+La IA suele ejecutarse en un equipo distinto del servidor del motor. Con
+`ia_local` en `NEXTCLOUD_CANALES`, el worker (o
+`publish-nextcloud -canal ia_local`) replica la wiki en la carpeta
+`NEXTCLOUD_IA_DIR` (`ia-local`) del Nextcloud de la correduría, y el cliente
+de escritorio la sincroniza en el equipo de la IA
+([ADR 0008](adr/0008-ia-local-en-nextcloud.md)). El compose del MVP lo hace
+así por defecto.
+
+1. El *hook* de Nextcloud crea la carpeta y el grupo `correduria-ia`
+   (`CORREDU_NC_IA_GROUP`), vacío. `nc-setup` la comparte en **solo
+   lectura** únicamente con ese grupo.
+2. El administrador crea un usuario de Nextcloud para el equipo de la IA y lo
+   añade a `correduria-ia`. Nadie más debe estar en ese grupo.
+3. En el equipo de la IA, instala el cliente de escritorio de Nextcloud, entra
+   con ese usuario y sincroniza **solo** la carpeta `ia-local`, en un disco
+   cifrado y en una carpeta del usuario que ejecuta la IA.
+4. Apunta la IA (o su indexación) a esa carpeta local. Cada cambio en la
+   cartera llega como ficheros nuevos o modificados: el cliente baja solo lo
+   que cambia.
+
+Como los demás canales, la réplica sube solo lo que cambió, borra lo que ya no
+está y exige la marca `.correducloud-ia`. Si la generación falla o la cartera
+está vacía, no se replica, para no vaciar la copia de los equipos.
+
+```bash
+DB_DSN=... IA_LOCAL_DIR=/srv/ia/correducloud NEXTCLOUD_URL=... NEXTCLOUD_USER=... \
+  NEXTCLOUD_PASSWORD=... correducloud publish-nextcloud -canal ia_local
+```
+
+Sin `ia_local` en `NEXTCLOUD_CANALES`, la wiki solo se genera en local.
 
 ## Conectarla a la IA local
 

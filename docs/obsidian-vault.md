@@ -1,6 +1,6 @@
 # Vault de Obsidian: diseño y necesidades
 
-Qué genera el **publicador** (PENDIENTES 3.7, ticket CC-21) y el subcomando `bootstrap-vault`, y qué queda por decidir. Cómo funciona el publicador (worker, escritura, renombrados) está en [publicador.md](publicador.md). La decisión de arquitectura está en el [ADR 0002](adr/0002-vault-obsidian.md).
+Qué genera el **publicador** (PENDIENTES 3.7, ticket CC-21) y el subcomando `bootstrap-vault`, y qué queda por decidir. La copia en Markdown puro que se publica en Nextcloud (`markEiac`) tiene la misma estructura con algunas diferencias: [markdown-puro.md](markdown-puro.md). Cómo funciona el publicador (worker, escritura, renombrados) está en [publicador.md](publicador.md). La decisión de arquitectura está en el [ADR 0002](adr/0002-vault-obsidian.md).
 
 El back-end escribe en `VAULT_DIR`, un único vault que incluye también los datos de salud (6.2). **Cómo llega el vault a los equipos de la correduría y el cifrado de esos equipos quedan fuera de alcance** (6.1 y 6.3). Los puestos usan **Obsidian 1.15** (6.4).
 
