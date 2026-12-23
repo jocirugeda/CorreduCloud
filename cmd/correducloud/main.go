@@ -229,7 +229,7 @@ func publishNextcloud(ctx context.Context, args []string, stderr io.Writer) erro
 	fs.SetOutput(stderr)
 	vigilar := fs.Bool("vigilar", false, "replicar periódicamente hasta recibir SIGINT/SIGTERM")
 	intervalo := fs.Duration("intervalo", 5*time.Minute, "intervalo entre réplicas con -vigilar")
-	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino")
+	forzar := fs.Bool("forzar", false, "replicar aunque se borre más de la mitad de los ficheros del destino (y, en markdown e ia_local, del directorio local generado)")
 	canal := fs.String("canal", "", "replicar solo este canal: obsidian, markdown, contactos o ia_local (por defecto, NEXTCLOUD_CANALES)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -394,6 +394,9 @@ func montarCanales(cfg platform.Config, log *slog.Logger, solo string, conNextcl
 			canales = append(canales, c)
 			continue
 		case platform.CanalIALocal:
+			if replicar[n] && cfg.NextcloudIADir == "" {
+				return nil, errors.New("canal ia_local: NEXTCLOUD_IA_DIR está vacía (en el compose, CORREDU_NC_IA_DIR=); quita ia_local de NEXTCLOUD_CANALES o define la carpeta")
+			}
 			var err error
 			if c, err = canalIA(cfg, corpus); err != nil {
 				return nil, err

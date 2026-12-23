@@ -69,6 +69,16 @@ fi
 DIR_IA=""
 if [ -n "$CORREDU_NC_IA_DIR" ]; then
     DIR_IA=$(carpeta CORREDU_NC_IA_DIR "$CORREDU_NC_IA_DIR")
+    # Grupo propio, distinto del de lectores del vault (ADR 0008), y con un
+    # nombre sencillo.
+    if [ "$CORREDU_NC_IA_GROUP" = "$CORREDU_NC_GROUP" ]; then
+        echo "[correducloud] ERROR: CORREDU_NC_IA_GROUP no puede ser CORREDU_NC_GROUP: la wiki de la IA no se comparte con los lectores del vault" >&2
+        exit 1
+    fi
+    if [ -z "$CORREDU_NC_IA_GROUP" ] || printf '%s' "$CORREDU_NC_IA_GROUP" | grep -q '[^A-Za-z0-9._-]'; then
+        echo "[correducloud] ERROR: CORREDU_NC_IA_GROUP solo admite letras ASCII, números, '.', '_' y '-'" >&2
+        exit 1
+    fi
     # Ni dentro ni encima de las otras réplicas: cada una borraría la otra.
     for otra in "$DIR_VAULT" "$DIR_MD"; do
         [ -n "$otra" ] || continue

@@ -600,9 +600,13 @@ hazme una propuesta de optimizacion
 
 *Resultado:* [ADR 0008](docs/adr/0008-ia-local-en-nextcloud.md):
 
-- Canal `ia_local` en `NEXTCLOUD_CANALES` (nunca por defecto) y `publish-nextcloud -canal ia_local`.
+- Canal `ia_local` en `NEXTCLOUD_CANALES` (el motor nunca lo activa por defecto; el compose del MVP lo pide) y `publish-nextcloud -canal ia_local`.
   - La wiki se genera y después se replica en `NEXTCLOUD_IA_DIR` (`ia-local`) con el mismo `Replicador`.
   - Las tres carpetas de Nextcloud no pueden solaparse.
+  - Tras la revisión adversarial:
+    - con la carpeta desactivada (`CORREDU_NC_IA_DIR=`), pedir el canal es un error;
+    - el grupo de la IA no puede ser el de lectores;
+    - la documentación recoge que `-forzar` afecta a la generación, y que `nc-setup` no retira comparticiones hechas a mano.
 - En Nextcloud, el *hook* crea la carpeta y el grupo vacío `correduria-ia`. `nc-setup` comparte la carpeta en solo lectura solo con ese grupo, para el cliente de escritorio del equipo de la IA.
 - El compose del MVP genera la wiki en el volumen `corredu-ia` y la replica.
 - Probado en el stack local: 148 ficheros subidos, segunda pasada sin subidas.

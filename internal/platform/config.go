@@ -43,8 +43,9 @@ type Config struct {
 	IALocalDir        string // IA_LOCAL_DIR: directorio local donde se genera
 	IALocalPrivacidad string // IA_LOCAL_PRIVACIDAD: minimizada (por defecto) o seudonimizada
 	// NEXTCLOUD_IA_DIR: carpeta de Nextcloud donde se replica la wiki con el
-	// canal ia_local de NEXTCLOUD_CANALES (por defecto ia-local), para
-	// sincronizarla con el cliente de escritorio en el puesto de la IA.
+	// canal ia_local de NEXTCLOUD_CANALES (sin definir: ia-local; definida y
+	// vacía: sin carpeta, y pedir el canal es un error), para sincronizarla
+	// con el cliente de escritorio en el puesto de la IA.
 	NextcloudIADir string
 }
 
@@ -58,8 +59,9 @@ const (
 	CanalContactos = "contactos" // la agenda de contactos, por CardDAV en NEXTCLOUD_CONTACTOS_LIBRETA
 	// CanalIALocal es la wiki para la IA local (IA_LOCAL_DIR, ADR 0006). Con
 	// IA_LOCAL_DIR siempre se genera; solo se replica en NEXTCLOUD_IA_DIR si
-	// NEXTCLOUD_CANALES lo pide expresamente (ADR 0008): no es un canal por
-	// defecto, porque lleva datos de la cartera aunque minimizados.
+	// NEXTCLOUD_CANALES lo pide expresamente (ADR 0008): con la variable
+	// vacía no entra, porque lleva datos de la cartera aunque minimizados.
+	// El compose del MVP lo pide a sabiendas.
 	CanalIALocal = "ia_local"
 )
 
@@ -137,7 +139,7 @@ func LoadConfig() (Config, error) {
 
 		IALocalDir:        os.Getenv("IA_LOCAL_DIR"),
 		IALocalPrivacidad: strings.ToLower(strings.TrimSpace(valorOr("IA_LOCAL_PRIVACIDAD", PrivacidadMinimizada))),
-		NextcloudIADir:    valorOr("NEXTCLOUD_IA_DIR", "ia-local"),
+		NextcloudIADir:    valorDefinidoOr("NEXTCLOUD_IA_DIR", "ia-local"),
 	}
 	if c.IALocalPrivacidad != PrivacidadMinimizada && c.IALocalPrivacidad != PrivacidadSeudonimizada {
 		return c, fmt.Errorf("%w: IA_LOCAL_PRIVACIDAD debe ser %s o %s", ErrConfig, PrivacidadMinimizada, PrivacidadSeudonimizada)
@@ -179,6 +181,15 @@ func (c Config) Requerir(nombres ...string) error {
 // NewLogger crea el logger JSON del back-end.
 func NewLogger(w io.Writer) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, nil))
+}
+
+// valorDefinidoOr es como valorOr, pero una variable definida y vacía vale
+// "" (desactivada), como CORREDU_NC_IA_DIR= en el hook de Nextcloud.
+func valorDefinidoOr(nombre, porDefecto string) string {
+	if v, ok := os.LookupEnv(nombre); ok {
+		return strings.TrimSpace(v)
+	}
+	return porDefecto
 }
 
 func valorOr(nombre, porDefecto string) string {

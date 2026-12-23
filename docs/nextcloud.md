@@ -60,7 +60,7 @@ Si `NEXTCLOUD_CANALES` está vacía se publican:
 - `markdown`, si hay `MARKDOWN_DIR`;
 - `contactos`, si hay `DB_DSN` y está definida `NEXTCLOUD_CONTACTOS_LIBRETA`.
 
-La agenda publica datos personales, así que nunca se activa solo por tener base de datos. `ia_local` tampoco entra nunca por defecto: hay que pedirlo en `NEXTCLOUD_CANALES` (el compose del MVP lo pide: `obsidian,markdown,ia_local`).
+La agenda publica datos personales, así que nunca se activa solo por tener base de datos. `ia_local` tampoco entra nunca por defecto en el motor: hay que pedirlo en `NEXTCLOUD_CANALES`. El compose del MVP lo pide a sabiendas (`obsidian,markdown,ia_local`), con la carpeta compartida solo con un grupo que nace vacío; quítalo de la lista para no replicar la wiki. Con `NEXTCLOUD_IA_DIR` definida y vacía (`CORREDU_NC_IA_DIR=` en el compose), pedir el canal es un error de configuración.
 
 Ejemplo completo:
 
@@ -103,7 +103,7 @@ correducloud export-markdown                     # solo genera MARKDOWN_DIR, sin
 make publish-nextcloud                           # igual que el primero, con el .env cargado
 ```
 
-`-canal contactos` y `-canal ia_local` exigen `DB_DSN`. `publish-nextcloud` solo abre la base de datos si el canal `contactos` o `ia_local` va a publicarse, así que las réplicas del vault y de la versión Markdown no dependen de ella.
+`-canal contactos` y `-canal ia_local` exigen `DB_DSN`. `publish-nextcloud` solo abre la base de datos si el canal `contactos` o `ia_local` va a publicarse, así que las réplicas del vault y de la versión Markdown no dependen de ella mientras `NEXTCLOUD_CANALES` no incluya `contactos` ni `ia_local` (si los incluye y la base de datos no responde, `publish-nextcloud` falla antes de replicar nada).
 
 ### Primer volcado contra un Nextcloud local
 
@@ -181,7 +181,9 @@ curl -s -u "$NEXTCLOUD_USER:$NEXTCLOUD_PASSWORD" -X PROPFIND -H 'Depth: 0' -H 'C
 
 ## Seguridad
 
-- La carpeta `ia-local` se comparte **solo** con `correduria-ia`, que el *hook* crea vacío: añade únicamente el usuario del equipo de la IA ([ADR 0008](adr/0008-ia-local-en-nextcloud.md)).
+- La carpeta `ia-local` se comparte **solo** con `correduria-ia`, que el *hook* crea vacío: añade únicamente el usuario del equipo de la IA ([ADR 0008](adr/0008-ia-local-en-nextcloud.md)). El *hook* y `nc-setup` se niegan a arrancar si `CORREDU_NC_IA_GROUP` es el mismo grupo que el de lectores. `nc-setup` no retira comparticiones hechas a mano: revisa en *Archivos › ia-local › Compartir* que no esté compartida con nadie más.
+- `publish-nextcloud -forzar` salta también la salvaguarda de borrado masivo al generar `MARKDOWN_DIR` e `IA_LOCAL_DIR`, no solo la del destino remoto.
+- Con la cartera vacía, `publish-nextcloud -canal ia_local` termina sin error y sin replicar (solo deja un aviso en el log): la copia remota se queda como estaba.
 - El usuario de servicio solo escribe en sus carpetas (`eiac`, `markEiac`, `ia-local`) y en su libreta. Compártelas **en solo lectura** y solo con el grupo autorizado: el vault contiene datos de salud y la agenda contiene datos personales (documento, teléfonos, emails y pólizas).
 - Fuera del entorno local, usa siempre `https`.
 - Con `NEXTCLOUD_CONTACTOS_GRUPO` definida, la compartición de la libreta se reafirma en cada sincronización: si solo se retira en Nextcloud, la siguiente sincronización la vuelve a crear. Para dejar de compartirla hay que hacer las dos cosas: quitar la variable, que solo deja de reafirmarla y **no revoca** lo ya compartido, y retirar la compartición en Nextcloud (app Contactos › libreta › Compartir).

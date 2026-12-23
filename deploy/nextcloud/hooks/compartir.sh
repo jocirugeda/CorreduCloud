@@ -3,10 +3,11 @@
 # lectura, con el grupo de lectores: CORREDU_NC_DIR (vault de Obsidian, ADR
 # 0003) y CORREDU_NC_MD_DIR (versión Markdown puro, ADR 0004; vacía: sin
 # ella) con CORREDU_NC_GROUP; CORREDU_NC_IA_DIR (wiki para la IA local, ADR
-# 0008; vacía: sin ella) solo con CORREDU_NC_IA_GROUP. Lo ejecuta el servicio nc-setup cuando Nextcloud ya responde, porque
-# los recursos compartidos se crean por la API OCS y no con occ. Idempotente:
-# si un recurso ya existe, no hace nada. Las carpetas las crea y valida el
-# hook correducloud.sh.
+# 0008; vacía: sin ella) solo con CORREDU_NC_IA_GROUP. Lo ejecuta el servicio
+# nc-setup cuando Nextcloud ya responde, porque los recursos compartidos se
+# crean por la API OCS y no con occ. Idempotente: si un recurso ya existe, no
+# hace nada (tampoco retira comparticiones hechas a mano con otros grupos).
+# Las carpetas las crea y valida el hook correducloud.sh.
 set -eu
 
 : "${CORREDU_NC_USER:?falta CORREDU_NC_USER}"
@@ -61,5 +62,10 @@ if [ -n "$CORREDU_NC_MD_DIR" ]; then
     compartir "$CORREDU_NC_MD_DIR"
 fi
 if [ -n "$CORREDU_NC_IA_DIR" ]; then
+    # Nunca con el grupo de lectores del vault (ADR 0008).
+    if [ "$CORREDU_NC_IA_GROUP" = "$CORREDU_NC_GROUP" ]; then
+        echo "[correducloud] ERROR: CORREDU_NC_IA_GROUP no puede ser CORREDU_NC_GROUP: la wiki de la IA no se comparte con los lectores del vault" >&2
+        exit 1
+    fi
     compartir "$CORREDU_NC_IA_DIR" "$CORREDU_NC_IA_GROUP"
 fi

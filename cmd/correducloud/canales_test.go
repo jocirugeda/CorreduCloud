@@ -95,6 +95,17 @@ func TestMontarCanalesIALocalErrores(t *testing.T) {
 	if _, err := montarCanales(cfg, log, "", true, nil, corpusFalso{}); err != nil {
 		t.Errorf("sin solape real: %v", err)
 	}
+	// Carpeta desactivada (CORREDU_NC_IA_DIR=) con el canal pedido: error,
+	// no una réplica sin compartir; sin pedirlo, solo se genera.
+	cfg = cfgCanales("obsidian,ia_local")
+	cfg.NextcloudIADir = ""
+	if _, err := montarCanales(cfg, log, "", true, nil, corpusFalso{}); err == nil || !strings.Contains(err.Error(), "NEXTCLOUD_IA_DIR") {
+		t.Errorf("carpeta vacía: %v", err)
+	}
+	cfg.NextcloudCanales = "obsidian"
+	if got, err := montarCanales(cfg, log, "", true, nil, corpusFalso{}); err != nil || resumen(got) != "obsidian>eiac markdown+gen ia_local+gen" {
+		t.Errorf("carpeta vacía sin pedir el canal: %q, %v", resumen(got), err)
+	}
 	// La wiki no necesita VAULT_DIR.
 	cfg = cfgCanales("")
 	cfg.VaultDir, cfg.MarkdownDir = "", ""
