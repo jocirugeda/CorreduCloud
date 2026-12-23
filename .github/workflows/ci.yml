@@ -1,0 +1,136 @@
+# CI de CorreduCloud (PENDIENTES 4.1, docs/ci.md): formato, lint, tests con
+# PostgreSQL, migraciones de subida y bajada, consultas sqlc, vulnerabilidades,
+# secretos e imagen Docker con el compose del MVP.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MIGRATE_VERSION: v4.18.1       # = Makefile MIGRATE_VERSION
+  GOVULNCHECK_VERSION: v1.11.0   # = Makefile GOVULNCHECK_VERSION
+  GITLEAKS_VERSION: v8.28.0
+
+jobs:
+  lint:
+    name: gofmt y golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # go.mod fija el mínimo; stable trae los parches de seguridad
+      - name: gofmt
+        run: |
+          sin_formato=$(gofmt -l .)
+          if [ -n "$sin_formato" ]; then
+            echo "Ficheros sin gofmt:"; echo "$sin_formato"; exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: golangci-lint (la versión del Makefile)
+        run: make lint
+
+  test:
+    name: tests (-race) y migraciones
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: corredu
+          POSTGRES_PASSWORD: corredu
+          POSTGRES_DB: corredu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U corredu -d corredu"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DB_DSN: postgres://corredu:corredu@localhost:5432/corredu?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # go.mod fija el mínimo; stable trae los parches de seguridad
+      - name: xmllint y psql
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libxml2-utils postgresql-client
+      - name: Migraciones (subida, bajada completa y subida)
+        run: |
+          make migrate-up
+          make migrate-down < /dev/null
+          make migrate-up
+      - name: Semillas (dos veces: son idempotentes)
+        run: make seed && make seed
+      - name: go test -race
+        env:
+          TEST_DB_DSN: ${{ env.DB_DSN }}
+        run: go test ./... -race -count=1 -coverprofile=coverage.out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: coverage.out
+          retention-days: 7
+
+  sqlc:
+    name: sqlc (compile y código generado al día)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: sqlc compile
+        run: make sqlc-vet
+      - name: El código generado coincide con db/queries
+        run: |
+          make sqlc
+          git diff --exit-code -- internal/adapters/postgres/pgdb
+
+  seguridad:
+    name: govulncheck y gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # gitleaks revisa todo el historial
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # go.mod fija el mínimo; stable trae los parches de seguridad
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} ./...
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD":/repo:ro "ghcr.io/gitleaks/gitleaks:${GITLEAKS_VERSION}" \
+            git /repo --redact --no-banner --exit-code 1
+
+  docker:
+    name: imagen del motor y compose del MVP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: docker build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: correducloud:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: La imagen trae xmllint y no corre como root
+        run: |
+          docker run --rm --entrypoint sh correducloud:ci -c \
+            'xmllint --version >/dev/null 2>&1 && test "$(id -u)" != 0'
+      - name: docker compose config
+        run: |
+          cp deploy/.env.example deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env config --quiet

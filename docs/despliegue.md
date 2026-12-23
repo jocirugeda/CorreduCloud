@@ -1,0 +1,87 @@
+# Despliegue del MVP: motor EIAC + Nextcloud en un único compose
+
+Guía de operación de [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) ([ADR 0007](adr/0007-contenedores-y-ci.md)). Levanta, con un solo comando, el motor de procesamiento de ficheros EIAC y Nextcloud con Markdown Wiki: los ficheros que se dejan en el buzón aparecen publicados en Nextcloud sin más pasos.
+
+## Servicios
+
+| Servicio | Imagen | Qué hace |
+|---|---|---|
+| `corredu-db` | `postgres:16-alpine` | Repositorio unificado (fuente de verdad). Sin puerto publicado. |
+| `corredu-migrate` | `migrate/migrate:v4.18.1` | Aplica `db/migrations` y termina. |
+| `corredu-seed` | `postgres:16-alpine` | Carga `db/seed` (idempotente) y termina. |
+| `corredu-vault` | `correducloud` | `bootstrap-vault`: prepara el vault y termina. |
+| `corredu-ingest` | `correducloud` | `ingest -vigilar`: valida (XSD), lee y guarda cada fichero del buzón, y lo mueve a `procesados/AAAA-MM/` o `rechazados/`. |
+| `corredu-worker` | `correducloud` | `worker`: vacía la outbox en el vault, genera la versión Markdown y replica los canales `obsidian` y `markdown` en Nextcloud por la red interna (`http://nextcloud`). |
+| `nextcloud`, `nc-db`, `nc-redis`, `nc-cron`, `nc-setup` | | El compose de [deploy/nextcloud/](../deploy/nextcloud/README.md), incluido tal cual: crea el usuario de servicio, el grupo de lectores y las carpetas `eiac` y `markEiac`, y las comparte en solo lectura. |
+
+La imagen `correducloud` sale del [`Dockerfile`](../Dockerfile): `debian:bookworm-slim` con `xmllint`, usuario sin privilegios (uid 10001) y el binario compilado sin CGO.
+
+Volúmenes con nombre: `corredu-db`, `corredu-inbox` (buzón), `corredu-vault`, `corredu-markdown`, más los de Nextcloud. Los XSD oficiales se montan desde el anfitrión en solo lectura (`CORREDU_XSD_DIR`, por defecto `xsd/` del repositorio).
+
+## Requisitos
+
+- Docker con Compose ≥ 2.20 (por `include:`).
+- Los XSD oficiales EIAC en `xsd/v06` y `xsd/v07_1` (`make fetch-xsd` comprueba cuáles faltan y los instala desde la biblioteca de CIMA; ver [ci.md](ci.md#xsd-oficiales-make-fetch-xsd)). **Instálalos antes de dejar el primer fichero:** sin ellos, la ingesta rechaza cada fichero con `XSD_NO_DISPONIBLE` y lo mueve a `rechazados/`. Como queda registrado por su SHA-256, volver a dejarlo después cuenta como duplicado y no se procesa (el subcomando `reprocess` es V2, PENDIENTES 3.8).
+
+## Puesta en marcha
+
+```bash
+cp deploy/.env.example deploy/.env   # cambia TODAS las contraseñas (openssl rand -hex 24)
+make stack-up                        # construye la imagen y espera a que todo esté sano (1-2 min la primera vez)
+make stack-demo                      # deja la cartera de ejemplo (testdata/eiac/ejemplo) en el buzón
+make stack-logs                      # sigue la ingesta y la publicación
+```
+
+Después, en `http://localhost:${NC_PORT}` (8080 por defecto), entra como el usuario de servicio (`CORREDU_NC_USER`) o como un lector del grupo `correduria`: la cartera está en `markEiac` (raíz de Markdown Wiki) y el vault de Obsidian en `eiac`. La réplica completa de la cartera de ejemplo (unos 500 ficheros) tarda 3 a 5 minutos.
+
+Recomendado tras el primer arranque: crea una contraseña de aplicación para el usuario de servicio (*Configuración personal › Seguridad*), ponla en `NEXTCLOUD_PASSWORD` de `deploy/.env` y relanza el worker (`docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d corredu-worker`).
+
+## Dejar ficheros en el buzón
+
+El buzón es el volumen `corredu-inbox`. Para no procesar un fichero a medio copiar, cópialo a una carpeta oculta (el buzón ignora los nombres que empiezan por `.`) y muévelo después: es lo que hace `make stack-demo`.
+
+```bash
+C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+$C exec -T corredu-ingest mkdir -p /data/inbox/.entrada
+tar -C /ruta/a/ficheros -cf - . | $C exec -T corredu-ingest tar -C /data/inbox/.entrada -xf -
+$C exec -T corredu-ingest sh -c 'mv /data/inbox/.entrada/*.xml /data/inbox/'
+```
+
+La entrada por una carpeta de Nextcloud, donde la correduría arrastra los XML, es la tarea D5 del [ajuste de alcance](ajuste_alcance_Pendientes.md#4-pendientes-para-cerrar-el-mvp).
+
+## Configuración (`deploy/.env`)
+
+Un único fichero para el motor y Nextcloud ([`deploy/.env.example`](../deploy/.env.example)):
+
+| Variable | Para qué |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Base de datos del motor. La contraseña va dentro de la URL de conexión: solo letras, números, `-` y `_`. |
+| `CORREDU_XSD_DIR` | Carpeta del anfitrión con `v06/` y `v07_1/` (relativa a `deploy/`). |
+| `EIAC_MAX_MB`, `EIAC_INTERVALO` | Tamaño máximo de un fichero y espera entre pasadas sobre el buzón. |
+| `NEXTCLOUD_CANALES` | Canales replicados (por defecto `obsidian,markdown`; `contactos` exige además `NEXTCLOUD_CONTACTOS_LIBRETA`, que el compose no define). |
+| `NEXTCLOUD_PASSWORD` | Contraseña de aplicación del usuario de servicio. Vacía: se usa `CORREDU_NC_PASSWORD`. |
+| `NC_*`, `CORREDU_NC_*`, `MARKDOWN_WIKI_*` | Nextcloud, igual que en [deploy/nextcloud/README.md](../deploy/nextcloud/README.md). `CORREDU_NC_DIR` y `CORREDU_NC_MD_DIR` son también las carpetas de destino del worker. |
+
+`deploy/.env` está en `.gitignore`. Déjalo con permisos `600`.
+
+## Operación
+
+```bash
+make stack-down                                          # para todo y conserva los volúmenes
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env ps -a   # estado (los de un solo uso salen «Exited (0)»)
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec corredu-ingest ls /data/inbox/rechazados
+```
+
+- **Actualizar el motor:** `make stack-up` reconstruye la imagen y vuelve a pasar las migraciones nuevas antes de arrancar la ingesta.
+- **Regenerar lo publicado:** todo sale de PostgreSQL. Borrar los volúmenes del vault y de la versión Markdown y relanzar el worker lo vuelve a generar. Las salvaguardas de borrado masivo de la réplica siguen activas ([nextcloud.md](nextcloud.md)).
+- **Copia de seguridad:** el volumen `corredu-db` (`pg_dump` desde `corredu-db`) y los de Nextcloud. El vault y la versión Markdown se regeneran.
+- **Canales opcionales:** la agenda CardDAV y la wiki para la IA local ([ia-local.md](ia-local.md)) no están en el compose del MVP. Se ejecutan con los subcomandos `publish-nextcloud -canal contactos` y `export-ia` contra la misma base de datos.
+
+## Problemas frecuentes
+
+| Síntoma | Causa |
+|---|---|
+| `corredu-migrate` termina con error de autenticación | La contraseña de `POSTGRES_PASSWORD` cambió después del primer arranque (el volumen conserva la antigua) o lleva caracteres especiales de URL. |
+| Los ficheros acaban en `rechazados/` con `XSD_NO_DISPONIBLE` | Faltan los XSD en `CORREDU_XSD_DIR`. Instálalos; los ficheros ya rechazados necesitan `reprocess` (V2) o una base de datos nueva. |
+| El worker repite «réplica del vault con errores» con 401 | `NEXTCLOUD_PASSWORD` o `CORREDU_NC_PASSWORD` no coinciden con la del usuario de servicio. |
+| `include` no se reconoce | Compose anterior a la 2.20. |

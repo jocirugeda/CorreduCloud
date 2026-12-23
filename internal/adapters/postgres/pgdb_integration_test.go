@@ -3,7 +3,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,18 +14,16 @@ import (
 	"github.com/jocirugeda/CorreduCloud/internal/adapters/postgres/pgdb"
 )
 
-// Los tests de integración necesitan una base de datos migrada y con semillas:
-//
-//	make db-up migrate-up seed
-//	TEST_DB_DSN=postgres://corredu:corredu@localhost:5432/corredu?sslmode=disable go test ./internal/adapters/postgres/...
+// Los tests de integración usan testDSN (main_integration_test.go): la base
+// de datos de TEST_DB_DSN o, sin ella, un PostgreSQL efímero en Docker.
 //
 // Cada test trabaja dentro de una transacción que se revierte al terminar.
 func beginTx(t *testing.T) (context.Context, pgx.Tx) {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DB_DSN")
+	dsn := testDSN
 	if dsn == "" {
-		t.Skip("TEST_DB_DSN no definido: se omite el test de integración")
+		t.Skip("sin base de datos de pruebas (TEST_DB_DSN ni Docker): se omite el test de integración")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

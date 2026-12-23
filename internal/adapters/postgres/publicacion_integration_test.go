@@ -135,7 +135,7 @@ func republicarTodo(t *testing.T, ctx context.Context, tx pgx.Tx) {
 
 // TestPublicacionVault ingiere los ficheros de prueba, publica la outbox en
 // un vault temporal y compara el resultado con testdata/vault/integracion.golden
-// (regenerar: TEST_DB_DSN=… go test ./internal/adapters/postgres -run TestPublicacionVault -update).
+// (regenerar: go test ./internal/adapters/postgres -run TestPublicacionVault -update).
 // Después comprueba que republicar sin cambios no toca nada y el renombrado
 // de un cliente.
 // reIndiceDGSFP: la nota índice de los paneles DGSFP de un ejercicio.

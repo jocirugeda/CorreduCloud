@@ -1,5 +1,6 @@
-# Entorno local de desarrollo. De momento solo el repositorio unificado;
-# el back-end se añadirá con su ticket (escribe el vault en VAULT_DIR).
+# Entorno local de desarrollo: solo el repositorio unificado (make db-up); el
+# motor se ejecuta con go run. El MVP completo, con el motor en contenedores y
+# Nextcloud, es deploy/docker-compose.yml (docs/despliegue.md).
 name: correducloud-dev
 
 services:
