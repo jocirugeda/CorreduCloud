@@ -88,8 +88,8 @@ components:
           description: >-
             Tipo de proceso EIAC del fichero. MIXTO: varios tipos en un mismo fichero,
             que se desglosa en un fichero por tipo (cada parte tiene su propio registro).
-            LIQUIDACION está fuera de alcance: el fichero queda RECHAZADO con la
-            incidencia SIN_LECTOR.
+            LIQUIDACION está fuera de alcance: un fichero de solo liquidaciones queda
+            RECHAZADO con la incidencia SIN_LECTOR; dentro de un MIXTO solo se rechaza esa parte.
           enum: [POLIZA, RECIBO, SINIESTRO, LIQUIDACION, MENSAJE, MIXTO]
         estado: { type: string, enum: [RECIBIDO, VALIDADO, PROCESADO, CON_AVISOS, RECHAZADO] }
         registrosTotal: { type: integer }

@@ -29,11 +29,13 @@ cmd/correducloud ──▶ internal/app ──▶ internal/ports ──▶ inter
 - `internal/app` (casos de uso) depende de `ports` y `render`, no de los
   adaptadores con E/S (`postgres`, `vault`, `nextcloud`, `xsd`). La única
   excepción es `adapters/eiac`, que lee la cabecera y desglosa los ficheros
-  mixtos sin E/S propia. Los adaptadores se conectan en
+  mixtos sin E/S propia. Los tests de `app` sí usan adaptadores reales
+  (`vault`, `eiac/v06`, `eiac/v071`). Los adaptadores se conectan en
   `cmd/correducloud/main.go`.
 - `internal/adapters/*` implementa los puertos: `eiac/v06` y `eiac/v071`
   (lectores), `postgres` (repositorio), `vault`, `nextcloud` (WebDAV y
-  CardDAV) y `xsd`. Un lector por versión de EIAC.
+  CardDAV) y `xsd`. Un lector por versión de EIAC; `eiac/v071` reutiliza los
+  lectores de `eiac/v06` para los nodos que no cambian.
 - `internal/render` genera texto (notas, Markdown puro, paneles, vCard, wiki
   IA) a partir de los tipos de `ports`, sin E/S.
 - La configuración solo se lee en `internal/platform` (variables de entorno,
@@ -61,7 +63,7 @@ cmd/correducloud ──▶ internal/app ──▶ internal/ports ──▶ inter
 - Cada incidencia es un `ports.EIACRecordError{Severidad, Codigo, Mensaje, XPath}`:
   - `Severidad` es `ERROR` (descarta el registro) o `AVISO` (no lo descarta);
   - `Codigo` es una constante en MAYÚSCULAS (`POLIZA_DESCONOCIDA`, `SIN_LECTOR`…);
-  - `XPath` localiza el nodo con índice (`/…/Poliza[3]/Tomador/NIF`), construido con `eiac.XPath`.
+  - `XPath` localiza el nodo con índice (`/…/Poliza[3]/Tomador/NIF`), del tipo `eiac.XPath` (`eiac.RutaObjeto` y sus métodos).
 - Un error de un registro no aborta el fichero. Sí lo abortan un XML mal
   formado, la cancelación o un fallo de infraestructura.
 - Las fechas EIAC son `xs:dateTime`/`xs:date` (`eiac.ParseFecha`). Los

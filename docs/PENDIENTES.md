@@ -34,7 +34,7 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 2.5 | ✅ **Tabla `auditoria`.** Migración `000007`: trigger `auditar()` en las tablas de clientes, pólizas, recibos, siniestros y documentos; guarda acción, autor (`correducloud.autor`, fijado con `SetAutorAuditoria`), fecha y solo los campos cambiados. Consultas para exportar y suprimir el rastro de un cliente (RGPD). | Media |
 | 2.6 | ✅ **Contacto principal.** Es el del tomador: el lector marca como principal el primer contacto de cada tipo del tomador (`domain.MarcarPrincipales`); `ClearContactoPrincipal` + `UpsertContactoCliente` lo guardan sin que un contacto de asegurado o conductor le quite la marca. | Baja |
 | 2.7 | ✅ **Unificación de nombres.** Regla en `domain.NombreMuyDistinto` (palabras sin tildes, signos ni partículas; coincidencia de más de la mitad con tolerancia a erratas). Si el nombre es muy distinto se conserva el guardado y se registra el aviso `NOMBRE_DISCREPANTE`. La aplica el repositorio al guardar cada cliente (3.1). | Media |
-| 2.8 | ✅ **Liquidaciones.** Fuera de alcance como entidad: solo se guarda el estado de liquidación de cada recibo (`liquidado_cia`, `fecha_liquidacion`, `retenido_cia`, 1.8). Un fichero EIAC de liquidaciones se rechaza con `SIN_LECTOR`. | Media |
+| 2.8 | ✅ **Liquidaciones.** Fuera de alcance como entidad: solo se guarda el estado de liquidación de cada recibo (`liquidado_cia`, `fecha_liquidacion`, `retenido_cia`, 1.8). Un fichero EIAC de solo liquidaciones se rechaza con `SIN_LECTOR`; dentro de un fichero `MIXTO` solo se rechaza esa parte. | Media |
 
 ## 3. Implementación pendiente
 

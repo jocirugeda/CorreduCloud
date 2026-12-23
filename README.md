@@ -94,7 +94,7 @@ CIMA ofrece tres familias de servicios. El MVP solo usa la primera:
 
 | Familia de API / servicio | Modalidad | Propósito | En CorreduCloud |
 |---|---|---|---|
-| **WS de descarga de ficheros EIAC** | Asíncrono (*batch* / *polling*) | Intercambio masivo de movimientos de cartera: pólizas, suplementos, recibos, liquidaciones y siniestros | **Sí**: captador CIMA |
+| **WS de descarga de ficheros EIAC** | Asíncrono (*batch* / *polling*) | Intercambio masivo de movimientos de cartera: pólizas, suplementos, recibos, liquidaciones y siniestros | **Sí**: captador CIMA (V2, bloqueado por la adhesión a CIMA) |
 | API de bidireccionalidad de recibos | Asíncrono / síncrono | Devolver a la compañía estados de cobro, devoluciones o liquidaciones de recibos | Fuera de alcance |
 | API de Póliza Digital (CIMA Conectividad) | Síncrono (tiempo real) | Tarificación, emisión, consulta puntual de póliza o siniestro y firma electrónica | Fuera de alcance |
 
@@ -116,7 +116,7 @@ Alcance acotado tras la revisión de la primera entrega: el **MVP es un único D
 |---|---|---|---|
 | F1 | **Ingesta de ficheros EIAC** | Recepción de ficheros XML EIAC (versiones **V06** y **V07.1**, que conviven desde el 16/11/2026) por **captura automática del WS de descarga de CIMA** (*polling* con acuse), por una carpeta de entrada local o buzón SFTP, o por subida por API. Todos los canales dejan el fichero en el mismo buzón (`EIAC_INBOX`). Validación contra los XSD oficiales, control de duplicados por hash e idempotencia. | ✅ Buzón local (volumen del compose). CIMA, SFTP y API: V2 |
 | F2 | **Repositorio unificado** | Normalización a un modelo común: compañías, clientes, pólizas, intervinientes (tomador, asegurado, beneficiario), recibos y siniestros, con el estado de liquidación de cada recibo con la compañía. Histórico de movimientos (nueva producción, suplemento, anulación, cartera). | ✅ |
-| F3 | **Deduplicación de clientes** | Identificación del cliente por documento (NIF/NIE/CIF normalizado), con fusión asistida cuando hay coincidencias dudosas (nombre + fecha de nacimiento + dirección). | ◐ Unificación por documento. Fusión asistida: V2 |
+| F3 | **Deduplicación de clientes** | Identificación del cliente por documento (NIF/NIE/CIF normalizado), con fusión asistida cuando hay coincidencias dudosas (nombre + fecha de nacimiento + dirección). | Parcial: unificación por documento. Fusión asistida: V2 |
 | F4 | **Publicación en un vault de Obsidian** | Árbol de carpetas por cliente (`Clientes/{NIF} - {Nombre}/Pólizas/{Compañía}-{Nº póliza} ({ramo})/…`) con una nota Markdown por entidad, generada y actualizada automáticamente, enlazada con wikilinks. | ✅ |
 | F5 | **Propiedades y etiquetas** | Propiedades YAML en cada nota (compañía, ramo, estado, fechas, importes) y etiquetas anidadas de Obsidian por compañía, ramo, estado (vigente, anulada, pendiente de cobro, siniestro abierto), año y tipo de documento, para búsquedas y filtros. | ✅ |
 | F6 | **Contactos unificados** | Un cliente por NIF/CIF/NIE con todos sus teléfonos, emails y domicilios. Son principales los que constan cuando es tomador. La ficha lista además las personas relacionadas: tomadores, asegurados, conductores y beneficiarios de sus pólizas. En Nextcloud, el canal `contactos` sincroniza por CardDAV una libreta con una tarjeta por persona, agrupadas por tomador ([ADR 0005](docs/adr/0005-agenda-carddav.md)). | ✅ Implementado; agenda CardDAV opcional |
@@ -127,7 +127,7 @@ Alcance acotado tras la revisión de la primera entrega: el **MVP es un único D
 | F11 | **Panel de ingesta** | Estado de cada fichero procesado (OK, con avisos, rechazado), errores de validación y reintentos. | ✅ Informes de ingesta |
 | F12 | **Auditoría** | Trazabilidad de qué fichero EIAC originó cada dato, con fecha y versión. | ✅ |
 
-**Fuera de alcance del MVP:** las **liquidaciones** como entidad propia (solo se guarda si cada recibo está liquidado o retenido en la compañía; un fichero EIAC de liquidaciones se rechaza con `SIN_LECTOR`), emisión de pólizas hacia la compañía (flujo bidireccional EIAC), las APIs de CIMA de **bidireccionalidad de recibos** y de **Póliza Digital** (CIMA Conectividad), contabilidad, liquidación de comisiones a colaboradores y tarificación multicompañía.
+**Fuera de alcance del MVP:** las **liquidaciones** como entidad propia (solo se guarda si cada recibo está liquidado o retenido en la compañía; un fichero EIAC de solo liquidaciones se rechaza con `SIN_LECTOR`; dentro de un fichero `MIXTO` solo se rechaza esa parte), emisión de pólizas hacia la compañía (flujo bidireccional EIAC), las APIs de CIMA de **bidireccionalidad de recibos** y de **Póliza Digital** (CIMA Conectividad), contabilidad, liquidación de comisiones a colaboradores y tarificación multicompañía.
 
 ### **1.3. Diseño y experiencia de usuario:**
 
@@ -309,7 +309,7 @@ sequenceDiagram
 | **Captador CIMA** *(planificado, HU 4–7)* | Go, cliente HTTPS del WS de descarga de CIMA (SOAP o REST según el contrato de homologación) con certificado digital; `archive/zip` con límites | Ciclo de *polling*: consulta de pendientes, descarga por `id_fichero`, escritura en `EIAC_INBOX` (temporal oculto propio + `fsync` + renombrado con `Chtimes` + `fsync` del directorio, adjuntos antes que su XML) y acuse `DESCARGADO` del lote completo. Un único captador por buzón (bloqueo de fichero). Puerto `ports.CIMAClient` (`ListarPendientes`, `Descargar`, `Acusar`), caso de uso `app.Captador`, adaptador `internal/adapters/cima` y subcomando `correducloud capture`. Registra cada descarga (`id_fichero`, compañía, fecha de puesta a disposición) y el SHA-256 de **cada fichero extraído** (un `id_fichero` puede traer varios XML y adjuntos) para trazarlos con `fichero_eiac`. |
 | **Buzón / Ingestor** | Go, sondeo del directorio (`app.Buzon`: `os.ReadDir` cada intervalo con `ingest -vigilar`); caso de uso `app.Ingesta.IngestFile` | Recorre la raíz de `EIAC_INBOX`, a la que llegan los ficheros por cualquier canal (captador, SFTP, copia manual o API). Ignora los ficheros ocultos, `.tmp`, `.part` y `~` y los modificados en los últimos 10 s. Calcula el SHA-256 (un duplicado no toca datos y se archiva en `rechazados/`), registra `fichero_eiac`, valida, lee y guarda, y mueve el fichero a `procesados/AAAA-MM/` o `rechazados/`. Los adjuntos V07.1 esperan en el buzón a su XML. Los ficheros EIAC no entran en el vault. Ver [docs/ingesta.md](docs/ingesta.md). |
 | **Validador XSD** | `libxml2` vía `xmllint` en contenedor (o `lestrrat-go/libxml2`) | Valida contra los XSD oficiales de la versión detectada (atributo de versión / *namespace*). |
-| **Parser / Mapper EIAC** | Go `encoding/xml` en *streaming* (`xml.Decoder.Token`) | Convierte los mensajes EIAC (pólizas, recibos, siniestros, liquidaciones) en entidades de dominio. Un *mapper* por versión implementa la interfaz `eiac.Reader`. |
+| **Parser / Mapper EIAC** | Go `encoding/xml` en *streaming* (`xml.Decoder.Token`) | Convierte los mensajes EIAC (pólizas, recibos, siniestros y mensajes de siniestro) en entidades de dominio; las liquidaciones están fuera de alcance. Un lector por versión implementa la interfaz `ports.EIACReader`. |
 | **Servicio de unificación** | Go, reglas en código | Normaliza documentos (NIF/NIE/CIF con dígito de control), hace *upsert* idempotente por claves naturales (compañía + nº póliza, compañía + nº recibo…) y propone fusiones de clientes dudosos. |
 | **Repositorio** | PostgreSQL 16, `pgx`, migraciones `golang-migrate`, consultas `sqlc` | Fuente de verdad, histórico de movimientos, outbox y auditoría. |
 | **Publicador** | Go, plantillas `text/template` (`internal/render`), `os` (escritura atómica); worker de outbox ([docs/publicador.md](docs/publicador.md)) | Genera las notas Markdown con propiedades y etiquetas y las escribe en el vault; no reescribe lo que no cambia (SHA-256), conserva las ediciones de usuario y renombra carpetas; genera los paneles Bases y los informes de ingesta. |
@@ -403,7 +403,7 @@ flowchart TB
     VAULT -->|"restic diario"| BCK
 ```
 
-- **MVP:** un único Docker Compose con el motor (servicios `ingest` y `worker`, PostgreSQL y migraciones) y Nextcloud. El buzón es un volumen del compose. Tareas D1 a D6 en [docs/ajuste_alcance_Pendientes.md](docs/ajuste_alcance_Pendientes.md). Lo que sigue describe el despliegue completo previsto.
+- **MVP:** un único Docker Compose con el motor (servicios `ingest` y `worker`, PostgreSQL y migraciones) y Nextcloud. El buzón es un volumen del compose. Tareas D1 a D6 en [docs/ajuste_alcance_Pendientes.md](docs/ajuste_alcance_Pendientes.md). Lo que sigue describe el despliegue completo previsto para producción (V2), con otros nombres de servicio.
 - **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`; el captador CIMA se añadirá como servicio `capture` que comparte con `backend` el volumen `EIAC_INBOX`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
 - **Nextcloud (segundo canal, opcional):** Docker Compose propio en [`deploy/nextcloud/`](deploy/nextcloud/README.md) (Nextcloud 34, PostgreSQL, Redis, cron) que instala y configura Markdown Wiki con la carpeta `markEiac` como raíz. El back-end replica en Nextcloud el vault (`eiac`) y su versión Markdown puro (`markEiac`) por WebDAV, y sincroniza la agenda de contactos por CardDAV (ADR [0003](docs/adr/0003-publicacion-nextcloud.md), [0004](docs/adr/0004-version-markdown-puro.md) y [0005](docs/adr/0005-agenda-carddav.md); guía en [docs/nextcloud.md](docs/nextcloud.md)).
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
@@ -1091,4 +1091,6 @@ Todas en [jocirugeda/CorreduCloud](https://github.com/jocirugeda/CorreduCloud/pu
 | #13 | Panel de Compañías y nota de desglose por ramos |
 | #14 | Guía de publicación en Nextcloud |
 | #15 | Canal IA_LOCAL: wiki de la cartera para una IA local (ADR 0006) |
-| #16 a #20 | Integración en `main` de las ramas apiladas anteriores |
+| #16 | Paneles DGSFP por ejercicio: integración en `main` (continúa la #11) |
+| #17, #18, #20 | Integración en `main` de las ramas apiladas de #5, #10 y #11 |
+| #19 | Captura desde CIMA e historias de usuario: integración en `main` (continúa la #5) |
