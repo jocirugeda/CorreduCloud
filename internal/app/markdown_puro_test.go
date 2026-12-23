@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jocirugeda/CorreduCloud/internal/render"
 )
 
 func leer(t *testing.T, dir, rel string) string {
@@ -53,6 +56,7 @@ func TestExportadorMarkdown(t *testing.T) {
 		"Clientes/A - Uno/A - Uno.md",
 		"Clientes/A - Uno/Pólizas/P1 (auto)/P1 (auto).md",
 		"Inicio.md",
+		"Paneles/Actualización.md",
 		"Paneles/Vencimientos.md",
 		"_EIAC/Adjuntos/S1/parte.pdf",
 		"_EIAC/Informes/2026-12-06 f.xml (ab).md",
@@ -63,7 +67,7 @@ func TestExportadorMarkdown(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, MarcaMarkdownPuro)); err != nil {
 		t.Errorf("falta la marca: %v", err)
 	}
-	if res.Notas != 5 || res.Ficheros != 1 || res.Escritos != 6 || res.Enlaces != 3 || res.SinResolver != 0 ||
+	if res.Notas != 6 || res.Ficheros != 1 || res.Escritos != 7 || res.Enlaces != 3 || res.SinResolver != 0 ||
 		res.Paneles != 1 || res.FilasPaneles != 1 || res.AvisosPaneles != 0 {
 		t.Errorf("resumen = %+v", res)
 	}
@@ -92,7 +96,7 @@ func TestExportadorMarkdown(t *testing.T) {
 	}
 
 	// Sin cambios no escribe nada.
-	if res, err := e.Exportar(ctx); err != nil || res.Escritos != 0 || res.Iguales != 6 {
+	if res, err := e.Exportar(ctx); err != nil || res.Escritos != 0 || res.Iguales != 7 {
 		t.Errorf("segunda exportación: %+v, %v", res, err)
 	}
 
@@ -125,7 +129,7 @@ func TestExportadorMarkdown(t *testing.T) {
 
 	// Y se puede replicar con su marca.
 	d := nuevoDestino()
-	if res, err := (&Replicador{Dir: dir, Destino: d, Marca: MarcaMarkdownPuro}).Replicar(ctx); err != nil || res.Subidos != 5 {
+	if res, err := (&Replicador{Dir: dir, Destino: d, Marca: MarcaMarkdownPuro}).Replicar(ctx); err != nil || res.Subidos != 6 {
 		t.Errorf("réplica: %+v, %v", res, err)
 	}
 	if _, ok := d.ficheros[MarcaMarkdownPuro]; ok {
@@ -181,7 +185,7 @@ func TestExportadorMarkdownBorradoMasivo(t *testing.T) {
 	if _, err := (&ExportadorMarkdown{Vault: vault, Dir: dir}).Exportar(ctx); !errors.Is(err, ErrBorradoMasivo) {
 		t.Fatalf("error = %v, want ErrBorradoMasivo", err)
 	}
-	if n := len(visibles(t, dir)); n != 2*MinBorradoMasivo+1 {
+	if n := len(visibles(t, dir)); n != 2*MinBorradoMasivo+2 { // y Inicio.md y Paneles/Actualización.md
 		t.Errorf("no debe borrar nada: quedan %d", n)
 	}
 	if res, err := (&ExportadorMarkdown{Vault: vault, Dir: dir, Forzar: true}).Exportar(ctx); err != nil || res.Borrados != 2*MinBorradoMasivo {
@@ -253,5 +257,99 @@ func TestExportadorMarkdownPanelConNombreOcupado(t *testing.T) {
 	}
 	if nota := leer(t, dir, "Nota.md"); strings.Contains(nota, "](") {
 		t.Errorf("[[X.base]] sin panel publicado queda como texto:\n%s", nota)
+	}
+}
+
+// Paneles partidos (ADR 0009): un índice y un fichero por mes o compañía; un
+// cambio solo reescribe su parte y el índice, y la fecha solo cambia
+// Paneles/Actualización.md. Los DGSFP sin año son un índice de ejercicios.
+func TestExportadorMarkdownPanelesPartidos(t *testing.T) {
+	ctx := context.Background()
+	vault := t.TempDir()
+	fijos, err := render.Estaticos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ficheros := map[string]string{".obsidian/app.json": "{}", "Inicio.md": "# Inicio"}
+	for _, f := range fijos {
+		if f.Path == "Paneles/Recibos pendientes.base" || f.Path == "Paneles/DGSFP/Volumen por entidad.base" {
+			ficheros[f.Path] = string(f.Contenido)
+		}
+	}
+	anual, err := render.PanelesDGSFPAnio(2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range anual {
+		if strings.HasSuffix(f.Path, "Volumen por entidad 2025.base") {
+			ficheros[f.Path] = string(f.Contenido)
+		}
+	}
+	recibo := func(numero, cia, estado, efecto string) string {
+		return "---\ntipo: recibo\nnumero_recibo: \"" + numero + "\"\ncompania: \"" + cia + "\"\nestado: " + estado +
+			"\nfecha_efecto: " + efecto + "\nprima_total: 100.00\ncomision: 10.00\n---\n\n# " + numero + "\n"
+	}
+	ficheros["Clientes/A/Pólizas/P/Recibos/2026/R1.md"] = recibo("R1", "MAPFRE", "PENDIENTE", "2026-01-10")
+	ficheros["Clientes/A/Pólizas/P/Recibos/2026/R2.md"] = recibo("R2", "MAPFRE", "PENDIENTE", "2026-02-10")
+	ficheros["Clientes/A/Pólizas/P/Recibos/2026/R3.md"] = recibo("R3", "AXA", "DEVUELTO", "2026-02-15")
+	ficheros["Clientes/A/Pólizas/P/Recibos/2026/R4.md"] = recibo("R4", "AXA", "COBRADO", "2026-02-20")
+	escribir(t, vault, ficheros)
+
+	hoy := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	dir := filepath.Join(t.TempDir(), "md")
+	e := &ExportadorMarkdown{Vault: vault, Dir: dir, Ahora: func() time.Time { return hoy }}
+	res, err := e.Exportar(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{
+		"Paneles/Recibos pendientes.md",
+		"Paneles/Recibos pendientes/2026-01.md",
+		"Paneles/Recibos pendientes/2026-02.md",
+		"Paneles/Recibos devueltos/2026-02.md",
+		"Paneles/Recibos pendientes por compañía/MAPFRE.md",
+		"Paneles/Recibos pendientes por compañía/AXA.md",
+		"Paneles/DGSFP/Volumen por entidad.md",
+		"Paneles/DGSFP/2025/Volumen por entidad 2025.md",
+		"Paneles/Actualización.md",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("falta %s: %v", rel, err)
+		}
+	}
+	if res.PartesPaneles != 5 || res.BytesEscritos == 0 {
+		t.Errorf("resumen = %+v", res)
+	}
+	indice := leer(t, dir, "Paneles/Recibos pendientes.md")
+	if strings.Contains(indice, "2026-12-23") || !strings.Contains(indice, "[2026-02](Recibos%20pendientes/2026-02.md) | 1 |") ||
+		!strings.Contains(indice, "[MAPFRE](Recibos%20pendientes%20por%20compa%C3%B1%C3%ADa/MAPFRE.md) | 2 |") {
+		t.Errorf("índice:\n%s", indice)
+	}
+	if parte := leer(t, dir, "Paneles/Recibos pendientes por compañía/MAPFRE.md"); !strings.Contains(parte, "[R1](../../Clientes/A/P%C3%B3lizas/P/Recibos/2026/R1.md)") ||
+		!strings.Contains(parte, "Suma: 200.00") || !strings.Contains(parte, "[Recibos pendientes](../Recibos%20pendientes.md)") {
+		t.Errorf("parte de MAPFRE:\n%s", parte)
+	}
+	if dgsfp := leer(t, dir, "Paneles/DGSFP/Volumen por entidad.md"); !strings.Contains(dgsfp, "[Volumen por entidad 2025](2025/Volumen%20por%20entidad%202025.md)") {
+		t.Errorf("índice DGSFP:\n%s", dgsfp)
+	}
+	if !strings.Contains(leer(t, dir, "Paneles/Actualización.md"), "2026-12-23") {
+		t.Error("Actualización.md sin la fecha")
+	}
+
+	// Otro día, sin cambios: solo Actualización.md.
+	hoy = hoy.AddDate(0, 0, 1)
+	if res, err := e.Exportar(ctx); err != nil || res.Escritos != 1 {
+		t.Errorf("otro día sin cambios: %+v, %v", res, err)
+	}
+
+	// Se cobra R1: su mes desaparece y cambian el índice y la parte de MAPFRE
+	// (la nota de R1, sin propiedades en Markdown puro, no cambia).
+	escribir(t, vault, map[string]string{"Clientes/A/Pólizas/P/Recibos/2026/R1.md": recibo("R1", "MAPFRE", "COBRADO", "2026-01-10")})
+	res, err = e.Exportar(ctx)
+	if err != nil || res.Escritos != 2 || res.Borrados != 1 {
+		t.Errorf("tras cobrar R1: %+v, %v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Paneles/Recibos pendientes/2026-01.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("el mes sin pendientes debe borrarse: %v", err)
 	}
 }

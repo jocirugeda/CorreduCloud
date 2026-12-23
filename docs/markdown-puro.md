@@ -41,22 +41,31 @@ Es el mismo árbol que el vault ([obsidian-vault.md §1](obsidian-vault.md#1-est
 ```
 $MARKDOWN_DIR/                                    (Nextcloud: /markEiac, raíz de Markdown Wiki)
 ├── .correducloud-markdown                        ← marca: el directorio es del exportador (no se replica: oculto)
-├── Inicio.md                                     ← portada propia: índices de paneles, clientes e informes
+├── Inicio.md                                     ← portada propia: paneles, clientes y los 20 últimos informes
 ├── Paneles/
-│   ├── Vencimientos.md                           ← cada .base evaluado como tablas, foto del día
-│   ├── Nueva producción.md
-│   ├── Recibos pendientes.md
-│   ├── Siniestros abiertos.md
+│   ├── Actualización.md                          ← fecha de los datos: la única nota que cambia cada día
+│   ├── Vencimientos.md                           ← índice: pólizas y prima por mes de vencimiento
+│   ├── Vencimientos/2027-01.md …                 ← las pólizas que vencen ese mes
+│   ├── Recibos pendientes.md                     ← índice: pendientes y devueltos por mes, y por compañía
+│   ├── Recibos pendientes/2026-12.md …           ← pendientes con efecto ese mes
+│   ├── Recibos devueltos/2026-11.md …            ← devueltos con efecto ese mes
+│   ├── Recibos pendientes por compañía/MAPFRE ESPAÑA.md …   ← conciliación con la liquidación
+│   ├── Siniestros abiertos.md                    ← índice por año de apertura
+│   ├── Siniestros abiertos/2026.md …
+│   ├── Informes de ingesta.md                    ← índice por mes de recepción
+│   ├── Informes de ingesta/2026-12.md …
+│   ├── Nueva producción.md                       ← sin partir: una tabla por vista
 │   ├── Clientes.md
 │   ├── Compañías.md
-│   ├── Informes de ingesta.md
 │   └── DGSFP/
-│       ├── Volumen por entidad.md …              ← los seis paneles de la declaración anual
+│       ├── Volumen por entidad.md …              ← índice de los ejercicios de cada panel
 │       └── 2025/
 │           ├── DGSFP 2025.md                     ← índice del ejercicio
 │           └── Volumen por entidad 2025.md …     ← los seis, con el año fijo
 ├── Compañías/
-│   └── MAPFRE ESPAÑA (C0058).md
+│   └── MAPFRE ESPAÑA (C0058)/
+│       ├── MAPFRE ESPAÑA (C0058).md              ← resumen por ramo
+│       └── MAPFRE ESPAÑA (C0058) - Automóviles (0201).md
 ├── Clientes/
 │   └── 12345678Z - GARCÍA LÓPEZ, MARÍA/
 │       ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md    ← ficha del cliente
@@ -64,11 +73,15 @@ $MARKDOWN_DIR/                                    (Nextcloud: /markEiac, raíz d
 │       │   └── MAPFRE-0960123456 (auto)/
 │       │       ├── MAPFRE-0960123456 (auto).md
 │       │       ├── Recibos/
-│       │       │   └── 2026-01 MAPFRE-0960123456 R00123.md
+│       │       │   └── 2026/
+│       │       │       ├── Recibos 2026 MAPFRE-0960123456 (auto).md
+│       │       │       └── 2026-01 MAPFRE-0960123456 R00123.md
 │       │       └── Documentos/                   ← copiados tal cual del vault
 │       ├── Siniestros/
 │       │   └── 2026-0042 MAPFRE-0960123456/
-│       │       └── 2026-0042 MAPFRE-0960123456.md
+│       │       ├── 2026-0042 MAPFRE-0960123456.md
+│       │       ├── Movimientos/2026-11-16 2026-0042 001 Siniestro.md …
+│       │       └── Tramitación/2026-11-18 2026-0042 M-0001.md …
 │       └── Documentación/                        ← copiados tal cual del vault
 └── _EIAC/
     ├── Informes/
@@ -88,13 +101,20 @@ Ninguna nota lleva propiedades YAML ni etiquetas: los datos ya están en el cuer
 
 | Nota | Ruta | Secciones del cuerpo | Se reescribe cuando… |
 |---|---|---|---|
-| Portada | `Inicio.md` | Paneles (con recuento), Clientes (índice alfabético) e Informes de ingesta (todos) | cambia un cliente, un panel o llega un fichero |
-| Panel | `Paneles/**/<Panel>.md` | Aviso con la fecha de los datos, filtros, una tabla por vista (con resumen por grupo y fila de totales) | cambia cualquier nota que filtre **o cambia el día** (ver §5) |
-| Compañía | `Compañías/<Nombre> (<DGS>).md` | Resumen por ramo y una sección por ramo con **todas** sus pólizas | cambia cualquiera de sus pólizas |
+| Portada | `Inicio.md` | Enlace a `Paneles/Actualización.md`, paneles, clientes (índice alfabético) y los 20 últimos informes de ingesta | cambia un cliente o llega un fichero |
+| Actualización | `Paneles/Actualización.md` | Fecha de los datos de los paneles | cada día |
+| Panel | `Paneles/**/<Panel>.md` | Filtros y una tabla por vista (con resumen por grupo y fila de totales), **sin la fecha**. En los paneles partidos, cada vista partida es un índice con una fila por mes, año o compañía (recuento y resúmenes) | cambia una nota que filtre; los que usan `today()` sin partir (Nueva producción), también al cambiar el día que filtran |
+| Parte de un panel | `Paneles/<Panel>/<AAAA-MM>.md`, `…/<AAAA>.md`, `…/<Compañía>.md` | Las notas de la vista con esa clave, con su tabla y resumen | cambia una nota de ese periodo o compañía |
+| Panel DGSFP sin año | `Paneles/DGSFP/<Panel>.md` | Índice de ese panel en cada ejercicio | aparece un ejercicio |
+| Compañía | `Compañías/<Nombre> (<DGS>)/<Nombre> (<DGS>).md` | Resumen por ramo, con enlace a cada ramo | cambia una de sus pólizas |
+| Ramo de una compañía | `Compañías/<Nombre> (<DGS>)/<Nombre> (<DGS>) - <ramo> (<código>).md` | Las pólizas de la compañía en ese ramo | cambia una póliza del ramo |
 | Cliente | `Clientes/<doc> - <nombre>/<doc> - <nombre>.md` | Contactos, personas relacionadas, pólizas con su rol, recibos pendientes y siniestros abiertos de las que es tomador | cambia el cliente, un relacionado o una de sus pólizas, recibos o siniestros |
-| Póliza | `…/Pólizas/<compañía>-<nº> (<ramo>)/<…>.md` | Datos, riesgo, intervinientes, **tabla de todos sus recibos**, siniestros y `Datos EIAC` (último objeto recibido) | cambia la póliza o uno de sus recibos o siniestros |
-| Recibo | `…/Recibos/<AAAA-MM> <compañía>-<nº> <recibo>.md` | Datos del recibo, liquidación y `Datos EIAC` | cambia el recibo |
-| Siniestro | `…/Siniestros/<nº> <compañía>-<nº>/<…>.md` | Descripción, **tramitación** (mensajes V07.1 por fecha, con enlace a sus adjuntos) y `Datos EIAC` (**todos** los objetos recibidos) | llega un movimiento o un mensaje del siniestro |
+| Póliza | `…/Pólizas/<compañía>-<nº> (<ramo>)/<…>.md` | Datos, riesgo, intervinientes, resumen de recibos por ejercicio (con enlace), recibos por cobrar, el último ejercicio entero, siniestros y `Datos EIAC` (último objeto recibido) | cambia la póliza, un siniestro, un recibo por cobrar o del último ejercicio, o el total de un ejercicio |
+| Recibos de un ejercicio | `…/Recibos/<AAAA>/Recibos <AAAA> <póliza>.md` | Tabla de los recibos de ese año de efecto y totales | cambia un recibo de ese año |
+| Recibo | `…/Recibos/<AAAA>/<AAAA-MM> <compañía>-<nº> <recibo>.md` | Datos del recibo, liquidación y `Datos EIAC` | cambia el recibo |
+| Siniestro | `…/Siniestros/<nº> <compañía>-<nº>/<…>.md` | Descripción, último movimiento, índice de mensajes y de movimientos | llega un movimiento o un mensaje del siniestro |
+| Movimiento | `…/Siniestros/<…>/Movimientos/<fecha> <nº> <orden> <objeto>.md` | `Datos EIAC` de un objeto recibido | nunca, una vez escrito |
+| Mensaje | `…/Siniestros/<…>/Tramitación/<fecha> <nº> <id>.md` | El mensaje V07.1 con enlace a sus adjuntos | nunca, una vez escrito |
 | Informe de ingesta | `_EIAC/Informes/<fecha> <fichero> (<sha>).md` | Resultado del fichero e incidencias | solo al procesarse el fichero |
 
 ### Conversión de la sintaxis de Obsidian

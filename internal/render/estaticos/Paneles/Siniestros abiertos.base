@@ -1,3 +1,5 @@
+# Siniestros abiertos o en trámite. En la versión Markdown puro, un fichero
+# por año de apertura (ADR 0009).
 filters:
   and:
     - tipo == "siniestro"
@@ -14,7 +16,10 @@ views:
       - note.poliza
       - note.estado
       - note.fecha_ocurrencia
+      - note.fecha_apertura
       - note.importe_reserva
     sort:
-      - property: note.fecha_ocurrencia
+      - property: note.fecha_apertura
         direction: ASC
+    summaries:
+      note.importe_reserva: Sum

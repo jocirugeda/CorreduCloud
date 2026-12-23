@@ -17,14 +17,24 @@ IA_LOCAL_DIR/
   resumen/
     cartera.md              totales por compañía, ramo y estado; siniestros por estado
     anios.md                recibos, primas y comisiones por año, y por compañía en cada año
-    vencimientos.md         pólizas vigentes por mes de vencimiento
-    recibos-pendientes.md   recibos pendientes y devueltos
-    siniestros.md           siniestros por fecha (sin descripción)
-  companias/INDICE.md, companias/<DGS>.md        p. ej. companias/C0058.md
+    vencimientos.md         índice: pólizas vigentes y prima por mes de vencimiento
+    vencimientos/AAAA-MM.md las pólizas que vencen ese mes
+    recibos-pendientes.md   índice: por cobrar por mes de efecto y por compañía
+    recibos-pendientes/AAAA-MM.md, recibos-devueltos/AAAA-MM.md   los de ese mes de efecto
+    recibos-pendientes-por-compania/<DGS>.md      por cobrar de una compañía, con comisión
+                                                  y «liquidado»: conciliación con su liquidación
+    siniestros.md           índice: siniestros, abiertos, reserva y pagado por año
+    siniestros/AAAA.md      los ocurridos ese año (sin descripción)
+  companias/INDICE.md, companias/<DGS>.md        resumen por ramo, p. ej. companias/C0058.md
+  companias/<DGS>/<ramo>.md                      pólizas de la compañía en ese ramo
   ramos/INDICE.md, ramos/<código>.md             p. ej. ramos/2101.md
   clientes/INDICE.md, clientes/CLI-<8 hex>.md    una ficha por cliente
-  polizas/INDICE.md, polizas/POL-<8 hex>.md      una ficha por póliza, con recibos y siniestros
+  polizas/INDICE.md, polizas/POL-<8 hex>.md      una ficha por póliza: resumen de recibos por
+                                                  ejercicio, recibos por cobrar y siniestros
+  polizas/POL-<8 hex>/recibos-AAAA.md            los recibos de la póliza en ese ejercicio
 ```
+
+Los listados largos van partidos por mes, año, ramo o ejercicio ([ADR 0009](adr/0009-notas-partidas.md)). La wiki se regenera entera en cada pasada, pero solo se escriben, y el cliente de escritorio solo baja, los ficheros que cambian: un cobro reescribe el fichero de su mes, el de su compañía, el del ejercicio de la póliza y la ficha de la póliza, no un listado de toda la cartera. `AGENTS.md` explica a la IA que lea primero el índice, que ya trae las cifras.
 
 Cada fichero empieza con una cabecera YAML (`tipo`, `codigo`, cifras…) y un
 párrafo **Resumen** en lenguaje natural. Los enlaces son relativos, así que la
@@ -176,8 +186,9 @@ Preguntas que la wiki responde bien:
 
 - «¿Cuántas pólizas vigentes tenemos con AXA y cuánto suman?» → `resumen/cartera.md`
 - «¿Cuánta comisión generamos en 2025?» → `resumen/anios.md`
-- «¿Qué pólizas vencen en enero?» → `resumen/vencimientos.md`
-- «¿Qué recibos están devueltos?» → `resumen/recibos-pendientes.md`
+- «¿Qué pólizas vencen en enero?» → `resumen/vencimientos.md` y `resumen/vencimientos/2027-01.md`
+- «¿Qué recibos están devueltos?» → `resumen/recibos-pendientes.md` y los ficheros de `resumen/recibos-devueltos/`
+- «¿Qué recibos de MAPFRE tenemos por cobrar y cuánta comisión suponen?» → `resumen/recibos-pendientes-por-compania/C0058.md`
 - «¿Qué tiene contratado Pilar Sáez y quién más está en sus pólizas?» → su ficha en `clientes/`
 
 ## Salvaguardas y errores
@@ -193,7 +204,8 @@ Preguntas que la wiki responde bien:
 ## Código y tests
 
 - `internal/render/ia_local.go`: `WikiIA` (estructura, resúmenes y
-  minimización), `EnmascararDocumento`, `EnmascararTelefono`,
+  minimización); `internal/render/ia_partes.go`: ficheros partidos por mes,
+  año, ejercicio, ramo y compañía (ADR 0009); `EnmascararDocumento`, `EnmascararTelefono`,
   `EnmascararEmail`, `LocalidadIA`, `CodigosCortos`. Plantillas en
   `internal/render/plantillas/ia/` (`AGENTS.md.tmpl`, `glosario.md`).
 - `internal/app/ia_local.go`: `ExportadorIA` (escritura, poda y

@@ -35,12 +35,14 @@ ingesta (misma transacción que los datos)          worker
    | Evento | Notas que regenera |
    |---|---|
    | `CLIENTE` | Ficha del cliente y fichas de sus personas relacionadas: un nivel, porque muestran sus contactos. Si una falla, el evento se reintenta. Con más de 200 no hay cascada. |
-   | `POLIZA` | Nota de la póliza, nota de su compañía (`Compañías/`, desglose por ramos) y fichas de todos sus intervinientes |
-   | `RECIBO` | Nota del recibo, de su póliza y fichas de los intervinientes |
-   | `SINIESTRO` | Nota del siniestro (con sus mensajes y adjuntos), de su póliza y fichas de los intervinientes |
+   | `POLIZA` | Nota de la póliza y de cada ejercicio con recibos (`Recibos/<año>/Recibos <año> <póliza>.md`), nota de su compañía y de sus ramos (`Compañías/<compañía>/`) y fichas de todos sus intervinientes |
+   | `RECIBO` | Nota del recibo (`Recibos/<año>/`), de su póliza y sus ejercicios, y fichas de los intervinientes |
+   | `SINIESTRO` | Nota del siniestro, una por movimiento (`Movimientos/`) y una por mensaje con sus adjuntos (`Tramitación/`), nota de su póliza y fichas de los intervinientes |
    | `FICHERO` | Informe de ingesta en `_EIAC/Informes/` |
-   | `COMPANIA` | Nota de la compañía (republicación); sin pólizas, se retira |
-   | `DELETE`, o un agregado que ya no existe | Retira su nota (si un usuario la editó, la conserva como copia) |
+   | `COMPANIA` | Nota de la compañía y de sus ramos (republicación); sin pólizas, se retiran |
+   | `DELETE`, o un agregado que ya no existe | Retira su nota y sus notas parciales (si un usuario editó alguna, la conserva como copia) |
+
+   **Notas parciales** ([ADR 0009](adr/0009-notas-partidas.md)). Las notas que crecían sin límite se parten en una nota principal pequeña y notas parciales, cada una con su fila en `documento` (columna `parte`: `recibos/<año>`, `movimiento/<n>`, `mensaje/<id>`, `ramo/<código>`). Al publicar un agregado se escriben las partes que le corresponden y se retiran las que ya no (un ejercicio que se queda sin recibos, un ramo sin pólizas). Como cada parte solo cambia con sus datos, los ejercicios cerrados, los movimientos ya recibidos y los ramos sin cambios no se reescriben.
 
    En una misma pasada cada nota se genera una sola vez: los datos se leen después de reservar los eventos.
 3. **Resultado.** Si el evento se publica, `MarkOutboxPublicado`. Si falla, `MarkOutboxFallido` guarda el error y lo aplaza (`10 s · 2^intentos`, máximo 1 hora); el resto del lote sigue.
@@ -54,9 +56,9 @@ ingesta (misma transacción que los datos)          worker
 | Existe y no coincide con la publicada | Lo editó un usuario (o no es del publicador): se conserva como `<nombre> (editado AAAA-MM-DD).md` (con un número si ya hay otra ese día) y se escribe la nueva. Queda un aviso en el log. |
 | La nota cambia de ruta (otro nombre o carpeta) | Se retira la anterior, con la misma regla de ediciones, y se escribe la nueva. |
 
-La nota se registra en `documento` (`agregado`, `agregado_id`, `vault_path`, `sha256`, `generado = true`) con sus etiquetas en `documento_etiqueta` (las que faltan se crean en `etiqueta`), solo si cambia.
+La nota se registra en `documento` (`agregado`, `agregado_id`, `parte`, `vault_path`, `sha256`, `generado = true`) con sus etiquetas en `documento_etiqueta` (las que faltan se crean en `etiqueta`), solo si cambia.
 
-Republicar sin cambios no modifica ningún fichero ni fila: la propiedad `actualizado` de cada nota es la última modificación de los datos que muestra, no la hora de publicación, y fijar `vault_carpeta` no cambia `actualizado_en` (migración `000011`).
+Republicar sin cambios no modifica ningún fichero ni fila: la propiedad `actualizado` de cada nota es la última modificación de los datos que muestra, no la hora de publicación, y fijar `vault_carpeta` no cambia `actualizado_en` (migración `000011`). La nota de póliza toma `actualizado` de la póliza, sus intervinientes, sus siniestros, sus recibos por cobrar y los del último ejercicio. No lo toma de los recibos ya cobrados de años anteriores, que solo cuentan en su nota de ejercicio.
 
 ## Carpetas y renombrados
 
@@ -213,10 +215,10 @@ replica; [ADR 0008](adr/0008-ia-local-en-nextcloud.md)). Guía de operación:
 |---|---|
 | `internal/render` | Golden de cada tipo de nota (`testdata/vault/*.md`; regenerar con `go test ./internal/render -update`), nombres y rutas, etiquetas, ficheros fijos. |
 | `internal/adapters/vault` | Escritura sin cambios (sin tocar la carpeta), actualización, copias editadas, rutas fuera del vault, retirada, movimiento de carpetas, bootstrap. |
-| `internal/app` | Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío, directorio sin `.obsidian/`, borrado masivo y `Forzar`; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
+| `internal/app` | Notas parciales: ejercicio que se queda sin recibos y retirada de la póliza con sus partes. Regeneración en cascada sin repetir notas, republicación sin cambios, renombrado de cliente con sus documentos, evento fallido, retirada, bootstrap. Réplica: primera subida, segunda sin operaciones, borrados y cambios de tipo, fallos parciales, vault vacío, directorio sin `.obsidian/`, borrado masivo y `Forzar`; el worker replica al arrancar y tras publicar, y espacia los reintentos. |
 | `internal/render` (`markdown_puro_test.go`) | Conversión: sin front matter ni etiquetas, wikilinks con alias (también `\|` en tablas), encabezados, embebidos de PDF e imagen, enlaces sin destino como texto, callouts, código intacto, escapes y codificación de rutas, portada; vallas largas o con texto, tildes, callouts anidados, tamaño de imagen, ancla de bloque, comentarios `%%`, `:` en el primer segmento. |
 | `internal/render` (`paneles_test.go`, `bases_expr_test.go`) | Paneles: filtros del panel y de la vista, `and`/`or`, notas editadas excluidas, columnas con enlaces relativos y alias, `displayName`, orden descendente, agrupación con resumen por grupo y total, `Sum`/`Average`/`Checked`, `limit`, vista no tabla, escapes de celdas, avisos (YAML roto, filtro desconocido, expresión mal formada, función desconocida, sin vistas). Expresiones: propiedades, `file.*`, fechas y duraciones, aritmética, nulos, listas, métodos, fórmulas, errores de sintaxis y de evaluación; front matter. |
-| `internal/app` (`markdown_puro_test.go`) | Exportación: borrado masivo y `Forzar`, `MARKDOWN_DIR` por enlace simbólico al vault, marca que no es fichero, `.obsidian` que no es carpeta; ficheros generados, panel `.base` convertido en nota con su tabla y en la portada, sin ocultos, segunda pasada sin escrituras, retirada con poda de carpetas, fichero que pasa a carpeta, réplica con la marca; directorio ajeno, anidado o vault sin `.obsidian/`. |
+| `internal/app` (`markdown_puro_test.go`) | Exportación: borrado masivo y `Forzar`, `MARKDOWN_DIR` por enlace simbólico al vault, marca que no es fichero, `.obsidian` que no es carpeta; ficheros generados, panel `.base` convertido en nota con su tabla y en la portada, sin ocultos, segunda pasada sin escrituras, retirada con poda de carpetas, fichero que pasa a carpeta, réplica con la marca; directorio ajeno, anidado o vault sin `.obsidian/`. Paneles partidos (ADR 0009): índice y ficheros por mes y por compañía, índice DGSFP de ejercicios, otro día sin cambios solo reescribe `Paneles/Actualización.md`, un cobro solo reescribe su parte y el índice y borra el mes vacío. |
 | `internal/platform` | `NEXTCLOUD_CANALES` (con `contactos` por defecto si hay `DB_DSN`). |
 | `internal/render` (`vcard_test.go`) | Tarjetas: contactos con `pref`, grupos por tomador, `RELATED` con el tomador primero, persona jurídica, escapes, plegado a 75 octetos sin partir UTF-8, huella determinista que cambia con los datos, una línea por póliza en la nota. |
 | `internal/app` (`contactos_test.go`) | Sincronización: alta, sin cambios no sube nada, sustitución en su `href`, borrado de personas que ya no están, tarjetas del usuario intactas, agenda vacía, borrado masivo y `Forzar`, fallo parcial. Cascada de fichas relacionadas (`publicador_test.go`). |

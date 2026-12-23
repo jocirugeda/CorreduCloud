@@ -54,16 +54,23 @@ WHERE siniestro_id = $1
 ORDER BY vault_path;
 
 -- name: GetNotaAgregado :one
--- Nota que el publicador generó para un agregado.
+-- Nota que el publicador generó para un agregado ('' la principal, o una
+-- parte: 'recibos/2026', 'ramo/2101'…).
 SELECT * FROM documento
-WHERE agregado = $1 AND agregado_id = $2;
+WHERE agregado = $1 AND agregado_id = $2 AND parte = $3;
+
+-- name: ListPartesAgregado :many
+-- Notas parciales publicadas de un agregado (sin la principal).
+SELECT parte, vault_path, sha256 FROM documento
+WHERE agregado = $1 AND agregado_id = $2 AND parte <> ''
+ORDER BY parte;
 
 -- name: UpsertNotaAgregado :one
 INSERT INTO documento (
     cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado,
-    agregado, agregado_id
-) VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8)
-ON CONFLICT (agregado, agregado_id) WHERE agregado IS NOT NULL DO UPDATE
+    agregado, agregado_id, parte
+) VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9)
+ON CONFLICT (agregado, agregado_id, parte) WHERE agregado IS NOT NULL DO UPDATE
     SET cliente_id   = EXCLUDED.cliente_id,
         poliza_id    = EXCLUDED.poliza_id,
         siniestro_id = EXCLUDED.siniestro_id,
@@ -74,7 +81,7 @@ RETURNING id;
 
 -- name: DeleteNotaAgregado :exec
 DELETE FROM documento
-WHERE agregado = $1 AND agregado_id = $2;
+WHERE agregado = $1 AND agregado_id = $2 AND parte = $3;
 
 -- name: DeleteEtiquetasDocumento :exec
 DELETE FROM documento_etiqueta

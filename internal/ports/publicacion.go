@@ -265,10 +265,21 @@ type NotaPublicada struct {
 	SHA256 string
 }
 
+// Partes de las notas partidas (ADR 0009): un agregado publica, además de su
+// nota principal (parte ""), notas parciales con su propia ruta. La parte
+// identifica la nota dentro del agregado: "recibos/2026", "ramo/2101"…
+const (
+	ParteRecibosAnio  = "recibos/"    // POLIZA: recibos de un ejercicio
+	ParteMovimiento   = "movimiento/" // SINIESTRO: un objeto EIAC recibido
+	ParteMensaje      = "mensaje/"    // SINIESTRO: un mensaje de tramitación
+	ParteRamoCompania = "ramo/"       // COMPANIA: pólizas de un ramo
+)
+
 // NotaAGuardar registra en la BD la nota publicada de un agregado.
 type NotaAGuardar struct {
 	Agregado    string
 	AgregadoID  uuid.UUID
+	Parte       string // "" la nota principal; si no, una nota parcial (ADR 0009)
 	Tipo        string // DocumentoFicha, DocumentoRecibo o DocumentoInforme
 	ClienteID   *uuid.UUID
 	PolizaID    *uuid.UUID
@@ -295,12 +306,17 @@ type PublicacionRepo interface {
 	Informe(ctx context.Context, id uuid.UUID) (InformeVault, error)
 	Compania(ctx context.Context, id uuid.UUID) (NotaCompaniaVault, error)
 
-	// NotaPublicada devuelve la nota publicada de un agregado, si la hay.
-	NotaPublicada(ctx context.Context, agregado string, id uuid.UUID) (NotaPublicada, bool, error)
+	// NotaPublicada devuelve la nota publicada de un agregado (parte "" la
+	// principal, o una nota parcial), si la hay.
+	NotaPublicada(ctx context.Context, agregado string, id uuid.UUID, parte string) (NotaPublicada, bool, error)
+	// PartesPublicadas devuelve las notas parciales publicadas de un
+	// agregado, por parte (sin la principal).
+	PartesPublicadas(ctx context.Context, agregado string, id uuid.UUID) (map[string]NotaPublicada, error)
 	// GuardarNota registra la nota publicada de un agregado y sus etiquetas.
 	GuardarNota(ctx context.Context, n NotaAGuardar) error
-	// BorrarNota olvida la nota publicada de un agregado.
-	BorrarNota(ctx context.Context, agregado string, id uuid.UUID) error
+	// BorrarNota olvida una nota publicada de un agregado (parte "" la
+	// principal).
+	BorrarNota(ctx context.Context, agregado string, id uuid.UUID, parte string) error
 
 	// FijarCarpeta registra la carpeta de un cliente, póliza o siniestro. Si
 	// antes tenía otra (anterior != ""), actualiza las rutas guardadas por
@@ -341,6 +357,10 @@ type VaultNotas interface {
 	Existe(ctx context.Context, rel string) (bool, error)
 	// EscribirSiNoExiste escribe un fichero solo si no existe (bootstrap).
 	EscribirSiNoExiste(ctx context.Context, rel string, contenido []byte) (bool, error)
+	// SustituirSiCoincide sustituye un fichero por contenido solo si existe y
+	// su SHA-256 es uno de anteriores (una versión generada que nadie ha
+	// editado). Devuelve si lo ha sustituido.
+	SustituirSiCoincide(ctx context.Context, rel string, contenido []byte, anteriores []string) (bool, error)
 	// ComprobarEscritura verifica que se puede escribir y renombrar en el vault.
 	ComprobarEscritura(ctx context.Context) error
 }

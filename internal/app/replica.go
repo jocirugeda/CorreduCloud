@@ -67,6 +67,7 @@ type Replicador struct {
 // ResumenReplica cuenta lo hecho en una réplica.
 type ResumenReplica struct {
 	Ficheros, Subidos, Iguales, Carpetas, Borrados, Fallidos int
+	BytesSubidos                                             int64 // ADR 0009
 }
 
 type ficheroLocal struct {
@@ -196,11 +197,13 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		if err := r.subir(ctx, p, f); err != nil {
+		n, err := r.subir(ctx, p, f)
+		if err != nil {
 			fallo("subir "+p, err)
 			continue
 		}
 		res.Subidos++
+		res.BytesSubidos += n
 	}
 
 	return res, errors.Join(errs...)
@@ -209,13 +212,13 @@ func (r *Replicador) Replicar(ctx context.Context) (ResumenReplica, error) {
 // subir lee el fichero entero y sube esos mismos bytes con su SHA-1: si el
 // publicador lo ha reescrito desde leerVault, se sube la versión nueva con su
 // suma, en lugar de fallar por un tamaño o una suma que ya no casan.
-func (r *Replicador) subir(ctx context.Context, rel string, f ficheroLocal) error {
+func (r *Replicador) subir(ctx context.Context, rel string, f ficheroLocal) (int64, error) {
 	datos, err := os.ReadFile(f.abs)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	suma := sha1.Sum(datos) //nolint:gosec // ver import
-	return r.Destino.Subir(ctx, rel, bytes.NewReader(datos), int64(len(datos)), hex.EncodeToString(suma[:]))
+	return int64(len(datos)), r.Destino.Subir(ctx, rel, bytes.NewReader(datos), int64(len(datos)), hex.EncodeToString(suma[:]))
 }
 
 // ficherosABorrar cuenta los ficheros remotos que se borrarían (los de sobran

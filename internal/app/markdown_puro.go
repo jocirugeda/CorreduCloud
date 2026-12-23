@@ -32,10 +32,13 @@ var ErrDestinoAjeno = errors.New("el directorio de la versión Markdown tiene fi
 //   - las notas .md convertidas con render.MarkdownPuro (sin propiedades ni
 //     etiquetas, enlaces relativos, sin callouts);
 //   - Inicio.md sustituido por render.InicioMarkdownPuro (índices de clientes
-//     e informes de ingesta);
+//     y los últimos informes de ingesta);
 //   - los paneles .base (Bases de Obsidian) evaluados con
-//     render.PanelMarkdown sobre las propiedades de las notas y publicados
-//     como notas .md con tablas, a fecha de la exportación;
+//     render.PanelMarkdownPartido sobre las propiedades de las notas y
+//     publicados como notas .md con tablas; los de render.PanelesPartidos,
+//     como un índice y un fichero por mes, año o compañía, y los DGSFP sin
+//     año, como un índice de sus ejercicios (ADR 0009). La fecha de los datos
+//     va solo en Paneles/Actualización.md;
 //   - los demás ficheros (adjuntos, documentación de usuarios) copiados tal
 //     cual;
 //   - sin ficheros ni carpetas ocultos.
@@ -59,6 +62,11 @@ type ResumenExportacion struct {
 	Notas, Ficheros, Escritos, Iguales, Borrados int
 	Enlaces, SinResolver                         int
 	Paneles, FilasPaneles, AvisosPaneles         int
+	// PartesPaneles son los ficheros de los paneles partidos; BytesEscritos,
+	// los bytes de los ficheros escritos (los que cambian), la medida de lo
+	// que se sincroniza después (ADR 0009).
+	PartesPaneles int
+	BytesEscritos int64
 }
 
 // Exportar deja Dir al día con el vault.
@@ -139,6 +147,21 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 				"panel", rel, "nota", destino)
 			continue
 		}
+		// Un panel DGSFP sin año, con ejercicios: índice de sus ejercicios.
+		var anuales []string
+		for _, otro := range bases {
+			if render.PanelDGSFPAnual(rel, otro) {
+				anuales = append(anuales, render.RutaPanel(otro))
+			}
+		}
+		if len(anuales) > 0 {
+			generado[destino], salida[destino] = render.IndiceDGSFPMarkdown(rel, anuales), ""
+			ocupadas[strings.ToLower(destino)] = true
+			paneles = append(paneles, destino)
+			res.Notas++
+			res.Paneles++
+			continue
+		}
 		datos, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(rel)))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -146,10 +169,21 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 		if err != nil {
 			return res, err
 		}
-		md, r := render.PanelMarkdown(rel, datos, notas, idx.resolver, ahora)
+		md, partes, r := render.PanelMarkdownPartido(rel, datos, notas, idx.resolver, ahora, render.PanelesPartidos[rel])
 		generado[destino], salida[destino] = md, ""
 		ocupadas[strings.ToLower(destino)] = true
 		paneles = append(paneles, destino)
+		for _, pm := range partes {
+			if ocupadas[strings.ToLower(pm.Ruta)] {
+				e.log().WarnContext(ctx, "versión Markdown: parte de panel sin publicar, ya hay una nota con su nombre",
+					"panel", rel, "nota", pm.Ruta)
+				continue
+			}
+			generado[pm.Ruta], salida[pm.Ruta] = pm.Contenido, ""
+			ocupadas[strings.ToLower(pm.Ruta)] = true
+			res.Notas++
+			res.PartesPaneles++
+		}
 		res.Notas++
 		res.Paneles++
 		res.FilasPaneles += r.Filas
@@ -159,6 +193,12 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 		for _, a := range r.Avisos {
 			e.log().WarnContext(ctx, "versión Markdown: panel incompleto", "panel", rel, "aviso", a)
 		}
+	}
+
+	// La fecha de los datos, en una sola nota pequeña (ADR 0009).
+	if !ocupadas[strings.ToLower(render.RutaActualizacion)] {
+		generado[render.RutaActualizacion], salida[render.RutaActualizacion] = render.ActualizacionMarkdownPuro(ahora), ""
+		res.Notas++
 	}
 
 	sort.Strings(clientes)
@@ -213,6 +253,7 @@ func (e *ExportadorMarkdown) Exportar(ctx context.Context) (ResumenExportacion, 
 		}
 		if cambiado {
 			res.Escritos++
+			res.BytesEscritos += int64(len(datos))
 		} else {
 			res.Iguales++
 		}

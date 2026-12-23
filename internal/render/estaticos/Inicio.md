@@ -4,12 +4,12 @@
 
 ## Paneles
 
-- [[Vencimientos.base|Vencimientos]]: pólizas vigentes que vencen en los próximos 60 días.
+- [[Vencimientos.base|Vencimientos]]: pólizas vigentes que vencen en los próximos 60 días y todas por fecha de vencimiento.
 - [[Nueva producción.base|Nueva producción]]: pólizas en su primer año, hasta la primera renovación.
-- [[Recibos pendientes.base|Recibos pendientes]]: recibos pendientes de cobro o devueltos.
+- [[Recibos pendientes.base|Recibos pendientes]]: recibos pendientes de cobro y devueltos, por separado, y por compañía para conciliar con su liquidación.
 - [[Siniestros abiertos.base|Siniestros abiertos]]: siniestros abiertos o en trámite.
 - [[Clientes.base|Clientes]]: todos los clientes, con email y teléfono.
-- [[Compañías.base|Compañías]]: compañías con pólizas en cartera; cada una enlaza a su nota de `Compañías/` con el desglose por ramos y sus pólizas.
+- [[Compañías.base|Compañías]]: compañías con pólizas en cartera; cada una enlaza a su carpeta de `Compañías/`, con una nota de resumen por ramos y una nota por ramo con sus pólizas.
 - [[Informes de ingesta.base|Informes de ingesta]]: ficheros EIAC recibidos y sus incidencias.
 
 ## Declaración anual a la DGSFP
@@ -24,6 +24,11 @@ Paneles con los datos de cartera que piden los módulos de la declaración anual
 - [[Distribución territorial.base|Distribución territorial]] (D_MOD24_DISTRIBUCION_TERRITORIAL_CCAA): por comunidad autónoma del tomador.
 
 Por ejercicio: para cada año con recibos, la carpeta `Paneles/DGSFP/<año>/` tiene los mismos paneles con ese año fijo y una nota índice ("DGSFP 2025", "DGSFP 2024"…).
+
+## Organización de las notas
+
+- Cada póliza tiene sus recibos en `Recibos/<año>/`, con una nota por ejercicio ("Recibos 2026 …") con la tabla y los totales. La nota de la póliza lleva los recibos por cobrar, el último ejercicio y un resumen de los demás.
+- Cada siniestro tiene un índice y una nota por objeto EIAC recibido (`Movimientos/`) y por mensaje de tramitación (`Tramitación/`).
 
 ## Etiquetas
 

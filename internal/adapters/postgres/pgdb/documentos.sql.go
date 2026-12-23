@@ -29,7 +29,7 @@ func (q *Queries) AddDocumentoEtiqueta(ctx context.Context, arg AddDocumentoEtiq
 }
 
 const getDocumentoByVaultPath = `-- name: GetDocumentoByVaultPath :one
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte FROM documento
 WHERE vault_path = $1
 `
 
@@ -51,12 +51,13 @@ func (q *Queries) GetDocumentoByVaultPath(ctx context.Context, vaultPath string)
 		&i.ClaseEiac,
 		&i.Agregado,
 		&i.AgregadoID,
+		&i.Parte,
 	)
 	return i, err
 }
 
 const listDocumentosCliente = `-- name: ListDocumentosCliente :many
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte FROM documento
 WHERE cliente_id = $1
 ORDER BY creado_en DESC
 `
@@ -85,6 +86,7 @@ func (q *Queries) ListDocumentosCliente(ctx context.Context, clienteID uuid.Null
 			&i.ClaseEiac,
 			&i.Agregado,
 			&i.AgregadoID,
+			&i.Parte,
 		); err != nil {
 			return nil, err
 		}
@@ -97,7 +99,7 @@ func (q *Queries) ListDocumentosCliente(ctx context.Context, clienteID uuid.Null
 }
 
 const listDocumentosNotaSiniestro = `-- name: ListDocumentosNotaSiniestro :many
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte FROM documento
 WHERE nota_siniestro_id = $1
 ORDER BY vault_path
 `
@@ -126,6 +128,7 @@ func (q *Queries) ListDocumentosNotaSiniestro(ctx context.Context, notaSiniestro
 			&i.ClaseEiac,
 			&i.Agregado,
 			&i.AgregadoID,
+			&i.Parte,
 		); err != nil {
 			return nil, err
 		}
@@ -207,7 +210,7 @@ INSERT INTO documento (
 ) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (vault_path) DO UPDATE
     SET sha256 = EXCLUDED.sha256
-RETURNING id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id
+RETURNING id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte
 `
 
 type UpsertDocumentoParams struct {
@@ -249,6 +252,7 @@ func (q *Queries) UpsertDocumento(ctx context.Context, arg UpsertDocumentoParams
 		&i.ClaseEiac,
 		&i.Agregado,
 		&i.AgregadoID,
+		&i.Parte,
 	)
 	return i, err
 }

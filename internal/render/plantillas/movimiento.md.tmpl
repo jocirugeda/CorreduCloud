@@ -1,0 +1,20 @@
+{{- $s := .V.S -}}
+{{- $m := .V.M -}}
+---
+tipo: siniestro_movimiento
+siniestro: {{enlace (nombreSiniestro $s.SiniestroVault)}}
+poliza: {{enlace (nombrePoliza $s.Poliza)}}
+numero_siniestro: {{q $s.Numero}}
+orden: {{$m.N}}
+objeto: {{q $m.Objeto.Objeto.Nombre}}
+fichero: {{q $m.Objeto.Fichero}}
+recibido: {{hora $m.Objeto.Recibido}}
+{{template "cierre" .}}
+
+# {{$m.Nombre}}
+
+{{template "aviso"}}
+
+Movimiento {{$m.N}} del siniestro [[{{nombreSiniestro $s.SiniestroVault}}]].
+
+{{datosEIAC $m.Objeto 2}}

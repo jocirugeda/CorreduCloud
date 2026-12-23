@@ -11,9 +11,9 @@ privacidad: "minimizada"
 
 - [Cartera](resumen/cartera.md): totales y desgloses por compañía, ramo y estado
 - [Recibos por año](resumen/anios.md): recibos, primas y comisiones por año
-- [Vencimientos](resumen/vencimientos.md): pólizas vigentes por fecha de vencimiento
-- [Recibos pendientes y devueltos](resumen/recibos-pendientes.md): recibos por cobrar
-- [Siniestros](resumen/siniestros.md): siniestros por fecha
+- [Vencimientos](resumen/vencimientos.md): pólizas vigentes por mes de vencimiento (un fichero por mes)
+- [Recibos pendientes y devueltos](resumen/recibos-pendientes.md): recibos por cobrar por mes de efecto y por compañía (conciliación)
+- [Siniestros](resumen/siniestros.md): siniestros por año de ocurrencia (un fichero por año)
 
 ## Fichas
 

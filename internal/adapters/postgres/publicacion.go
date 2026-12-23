@@ -293,17 +293,32 @@ func (r *Repository) Compania(ctx context.Context, id uuid.UUID) (ports.NotaComp
 }
 
 // NotaPublicada implementa ports.PublicacionRepo.
-func (r *Repository) NotaPublicada(ctx context.Context, agregado string, id uuid.UUID) (ports.NotaPublicada, bool, error) {
+func (r *Repository) NotaPublicada(ctx context.Context, agregado string, id uuid.UUID, parte string) (ports.NotaPublicada, bool, error) {
 	d, err := pgdb.New(r.db).GetNotaAgregado(ctx, pgdb.GetNotaAgregadoParams{
-		Agregado: texto(agregado), AgregadoID: uuid.NullUUID{UUID: id, Valid: true},
+		Agregado: texto(agregado), AgregadoID: uuid.NullUUID{UUID: id, Valid: true}, Parte: parte,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ports.NotaPublicada{}, false, nil
 	}
 	if err != nil {
-		return ports.NotaPublicada{}, false, infra(err, "nota publicada de %s %s", agregado, id)
+		return ports.NotaPublicada{}, false, infra(err, "nota publicada de %s %s %s", agregado, id, parte)
 	}
 	return ports.NotaPublicada{Path: d.VaultPath, SHA256: d.Sha256.String}, true, nil
+}
+
+// PartesPublicadas implementa ports.PublicacionRepo.
+func (r *Repository) PartesPublicadas(ctx context.Context, agregado string, id uuid.UUID) (map[string]ports.NotaPublicada, error) {
+	filas, err := pgdb.New(r.db).ListPartesAgregado(ctx, pgdb.ListPartesAgregadoParams{
+		Agregado: texto(agregado), AgregadoID: uuid.NullUUID{UUID: id, Valid: true},
+	})
+	if err != nil {
+		return nil, infra(err, "notas parciales de %s %s", agregado, id)
+	}
+	out := make(map[string]ports.NotaPublicada, len(filas))
+	for _, f := range filas {
+		out[f.Parte] = ports.NotaPublicada{Path: f.VaultPath, SHA256: f.Sha256.String}
+	}
+	return out, nil
 }
 
 // GuardarNota implementa ports.PublicacionRepo.
@@ -319,6 +334,7 @@ func (r *Repository) GuardarNota(ctx context.Context, n ports.NotaAGuardar) erro
 			Sha256:      texto(n.SHA256),
 			Agregado:    texto(n.Agregado),
 			AgregadoID:  uuid.NullUUID{UUID: n.AgregadoID, Valid: true},
+			Parte:       n.Parte,
 		})
 		if err != nil {
 			return infra(err, "guardar la nota %s", n.Path)
@@ -346,9 +362,9 @@ func (r *Repository) GuardarNota(ctx context.Context, n ports.NotaAGuardar) erro
 }
 
 // BorrarNota implementa ports.PublicacionRepo.
-func (r *Repository) BorrarNota(ctx context.Context, agregado string, id uuid.UUID) error {
+func (r *Repository) BorrarNota(ctx context.Context, agregado string, id uuid.UUID, parte string) error {
 	err := pgdb.New(r.db).DeleteNotaAgregado(ctx, pgdb.DeleteNotaAgregadoParams{
-		Agregado: texto(agregado), AgregadoID: uuid.NullUUID{UUID: id, Valid: true},
+		Agregado: texto(agregado), AgregadoID: uuid.NullUUID{UUID: id, Valid: true}, Parte: parte,
 	})
 	if err != nil {
 		return infra(err, "borrar la nota de %s %s", agregado, id)

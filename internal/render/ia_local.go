@@ -923,17 +923,7 @@ func (w *wikiIA) fichaPoliza(p *ports.PolizaIA) {
 	} else {
 		d.linea("Total sin anulados: prima %s €, comisión %s €.", primaRecibos.String(), comision.String())
 		d.linea("")
-		d.linea("| Recibo | Tipo | Estado | Efecto | Vencimiento | Prima neta | Impuestos | Prima total | Comisión | Liquidado |")
-		d.linea("|---|---|---|---|---|---|---|---|---|---|")
-		for _, r := range p.Recibos {
-			liq := "no"
-			if r.LiquidadoCia {
-				liq = "sí"
-			}
-			d.linea("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |", celdaIA(r.Numero), celdaIA(r.Tipo), r.Estado,
-				fechaIA(r.FechaEfecto), fechaIA(r.FechaVencimiento), importeIA(r.PrimaNeta), importeIA(r.Impuestos),
-				importeIA(r.PrimaTotal), importeIA(r.Comision), liq)
-		}
+		w.recibosPolizaIA(&d, p, cod, rel)
 	}
 	d.linea("")
 
@@ -1118,12 +1108,19 @@ func (w *wikiIA) fichaGrupo(g *grupoIA, esCompania bool) {
 	for _, s := range sub {
 		destino := rutaCompaniaIA(s.clave)
 		if esCompania {
-			destino = rutaRamoIA(s.clave)
+			// Las pólizas de la compañía en cada ramo, en su fichero (ADR 0009).
+			destino = rutaCompaniaRamoIA(g.clave, s.clave)
+			w.ramoCompaniaIA(g, s)
 		}
 		st := totalesDe(s.polizas)
 		d.linea("| %s | %d | %d | %s |", enlace(s.nombre, rel, destino), st.polizas, st.vigentes, st.primaVigente.String())
 	}
 	d.linea("")
+	if esCompania {
+		d.linea("Cada ramo enlaza a su fichero con las pólizas de la compañía en él.")
+		w.out[rel] = d.Bytes()
+		return
+	}
 
 	d.linea("## Pólizas")
 	d.linea("")
@@ -1397,172 +1394,6 @@ func (w *wikiIA) anios() {
 	w.out[rel] = d.Bytes()
 }
 
-func (w *wikiIA) vencimientos() {
-	const rel = "resumen/vencimientos.md"
-	var vig []*ports.PolizaIA
-	for _, p := range w.todas() {
-		if p.Estado == string(domain.PolizaVigente) {
-			vig = append(vig, p)
-		}
-	}
-	slices.SortStableFunc(vig, func(a, b *ports.PolizaIA) int {
-		switch {
-		case a.FechaVencimiento == nil && b.FechaVencimiento == nil:
-			return 0
-		case a.FechaVencimiento == nil:
-			return 1
-		case b.FechaVencimiento == nil:
-			return -1
-		}
-		return a.FechaVencimiento.Compare(*b.FechaVencimiento)
-	})
-	var d documento
-	d.cabecera("tipo", "resumen", "contenido", yamlStr("vencimientos"), "polizas_vigentes", strconv.Itoa(len(vig)))
-	d.linea("# Vencimientos de las pólizas vigentes")
-	d.linea("")
-	d.linea("**Resumen:** pólizas vigentes (%d), de la que vence antes a la que vence después (las que no tienen fecha, al final). Compara con la fecha de hoy para saber cuáles vencen pronto.",
-		len(vig))
-	d.linea("")
-	mes := ""
-	for _, p := range vig {
-		m := "Sin fecha de vencimiento"
-		if p.FechaVencimiento != nil {
-			m = p.FechaVencimiento.Format("2006-01")
-		}
-		if m != mes {
-			if mes != "" {
-				d.linea("")
-			}
-			mes = m
-			d.linea("## %s", m)
-			d.linea("")
-			d.linea("| Vencimiento | Póliza | Compañía | Ramo | Tomador | Prima total |")
-			d.linea("|---|---|---|---|---|---|")
-		}
-		cod := w.codPoliza[p.ID]
-		tom := "—"
-		if id, ok := w.tomadorDe(p); ok {
-			tom = w.personaIA(id, rel)
-		}
-		d.linea("| %s | %s %s | %s | %s | %s | %s |", fechaIA(p.FechaVencimiento), enlace(cod, rel, rutaPolizaIA(cod)),
-			celdaIA(referenciaIA(p)), celdaIA(p.CompaniaNombre), celdaIA(p.RamoNombre), tom, importeIA(p.PrimaTotal))
-	}
-	w.out[rel] = d.Bytes()
-}
-
-func (w *wikiIA) recibosPendientes() {
-	const rel = "resumen/recibos-pendientes.md"
-	type fila struct {
-		p *ports.PolizaIA
-		r ports.ReciboIA
-	}
-	var filas []fila
-	var pdt, dev domain.Importe
-	for _, p := range w.todas() {
-		for _, r := range p.Recibos {
-			switch domain.EstadoRecibo(r.Estado) {
-			case domain.ReciboPendiente:
-				suma(r.PrimaTotal, &pdt)
-			case domain.ReciboDevuelto:
-				suma(r.PrimaTotal, &dev)
-			default:
-				continue
-			}
-			filas = append(filas, fila{p, r})
-		}
-	}
-	slices.SortStableFunc(filas, func(a, b fila) int {
-		fa, fb := a.r.FechaEfecto, b.r.FechaEfecto
-		switch {
-		case fa == nil && fb == nil:
-			return 0
-		case fa == nil:
-			return 1
-		case fb == nil:
-			return -1
-		}
-		return fa.Compare(*fb)
-	})
-	var d documento
-	d.cabecera("tipo", "resumen", "contenido", yamlStr("recibos pendientes"), "recibos", strconv.Itoa(len(filas)),
-		"prima_pendiente", pdt.String(), "prima_devuelta", dev.String())
-	d.linea("# Recibos pendientes y devueltos")
-	d.linea("")
-	d.linea("**Resumen:** %s sin cobrar: pendientes por %s € y devueltos por %s €, por fecha de efecto.",
-		plural(len(filas), "recibo", "recibos"), pdt.String(), dev.String())
-	d.linea("")
-	if len(filas) == 0 {
-		d.linea("No hay recibos pendientes ni devueltos.")
-	} else {
-		d.linea("| Efecto | Recibo | Estado | Póliza | Compañía | Tomador | Prima total |")
-		d.linea("|---|---|---|---|---|---|---|")
-		for _, f := range filas {
-			cod := w.codPoliza[f.p.ID]
-			tom := "—"
-			if id, ok := w.tomadorDe(f.p); ok {
-				tom = w.personaIA(id, rel)
-			}
-			d.linea("| %s | %s | %s | %s %s | %s | %s | %s |", fechaIA(f.r.FechaEfecto), celdaIA(f.r.Numero), f.r.Estado,
-				enlace(cod, rel, rutaPolizaIA(cod)), celdaIA(referenciaIA(f.p)), celdaIA(f.p.CompaniaNombre), tom, importeIA(f.r.PrimaTotal))
-		}
-	}
-	w.out[rel] = d.Bytes()
-}
-
-func (w *wikiIA) siniestros() {
-	const rel = "resumen/siniestros.md"
-	type fila struct {
-		p *ports.PolizaIA
-		s ports.SiniestroIA
-	}
-	var filas []fila
-	salud := 0
-	for _, p := range w.todas() {
-		for _, s := range p.Siniestros {
-			if p.DatosSalud {
-				salud++
-				continue
-			}
-			filas = append(filas, fila{p, s})
-		}
-	}
-	slices.SortStableFunc(filas, func(a, b fila) int {
-		fa, fb := a.s.FechaOcurrencia, b.s.FechaOcurrencia
-		switch {
-		case fa == nil && fb == nil:
-			return 0
-		case fa == nil:
-			return 1
-		case fb == nil:
-			return -1
-		}
-		return fb.Compare(*fa) // los más recientes primero
-	})
-	var d documento
-	d.cabecera("tipo", "resumen", "contenido", yamlStr("siniestros"), "siniestros", strconv.Itoa(len(filas)+salud),
-		"siniestros_ramos_salud", strconv.Itoa(salud))
-	d.linea("# Siniestros")
-	d.linea("")
-	d.linea("**Resumen:** %s en la cartera, del más reciente al más antiguo. %s de ramos con datos de salud solo se cuentan (sin detalle).",
-		plural(len(filas)+salud, "siniestro", "siniestros"), plural(salud, "siniestro", "siniestros"))
-	d.linea("")
-	if len(filas) > 0 {
-		d.linea("| Ocurrencia | Siniestro | Estado | Póliza | Compañía | Ramo | Tomador | Reserva | Pagado |")
-		d.linea("|---|---|---|---|---|---|---|---|---|")
-		for _, f := range filas {
-			cod := w.codPoliza[f.p.ID]
-			tom := "—"
-			if id, ok := w.tomadorDe(f.p); ok {
-				tom = w.personaIA(id, rel)
-			}
-			d.linea("| %s | %s | %s | %s %s | %s | %s | %s | %s | %s |", fechaIA(f.s.FechaOcurrencia), celdaIA(f.s.Numero), f.s.Estado,
-				enlace(cod, rel, rutaPolizaIA(cod)), celdaIA(referenciaIA(f.p)), celdaIA(f.p.CompaniaNombre), celdaIA(f.p.RamoNombre),
-				tom, importeIA(f.s.ImporteReserva), importeIA(f.s.ImportePagado))
-		}
-	}
-	w.out[rel] = d.Bytes()
-}
-
 // --- índice y AGENTS.md ----------------------------------------------------
 
 func (w *wikiIA) datosAFecha() string {
@@ -1587,9 +1418,9 @@ func (w *wikiIA) indice() {
 	d.linea("")
 	d.linea("- %s: totales y desgloses por compañía, ramo y estado", enlace("Cartera", rel, "resumen/cartera.md"))
 	d.linea("- %s: recibos, primas y comisiones por año", enlace("Recibos por año", rel, "resumen/anios.md"))
-	d.linea("- %s: pólizas vigentes por fecha de vencimiento", enlace("Vencimientos", rel, "resumen/vencimientos.md"))
-	d.linea("- %s: recibos por cobrar", enlace("Recibos pendientes y devueltos", rel, "resumen/recibos-pendientes.md"))
-	d.linea("- %s: siniestros por fecha", enlace("Siniestros", rel, "resumen/siniestros.md"))
+	d.linea("- %s: pólizas vigentes por mes de vencimiento (un fichero por mes)", enlace("Vencimientos", rel, "resumen/vencimientos.md"))
+	d.linea("- %s: recibos por cobrar por mes de efecto y por compañía (conciliación)", enlace("Recibos pendientes y devueltos", rel, "resumen/recibos-pendientes.md"))
+	d.linea("- %s: siniestros por año de ocurrencia (un fichero por año)", enlace("Siniestros", rel, "resumen/siniestros.md"))
 	d.linea("")
 	d.linea("## Fichas")
 	d.linea("")

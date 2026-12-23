@@ -36,9 +36,11 @@ func NombreCompaniaPoliza(p ports.PolizaVault) string {
 	return NombreCompania(ports.CompaniaVault{DGS: p.CompaniaDGS, Nombre: p.CompaniaNombre})
 }
 
-// RutaCompania es la nota de una compañía.
+// RutaCompania es la nota de carpeta de una compañía:
+// "Compañías/<Nombre> (<DGS>)/<Nombre> (<DGS>).md". Las notas de sus ramos
+// van en la misma carpeta (RamosCompania).
 func RutaCompania(c ports.CompaniaVault) string {
-	return CarpetaCompanias + "/" + NombreCompania(c) + extNota
+	return RutaNotaCarpeta(CarpetaCompania(c))
 }
 
 // RamoCompania es el desglose de un ramo en la nota de una compañía.
@@ -83,12 +85,14 @@ func Desglose(n ports.NotaCompaniaVault) DesgloseCompania {
 	return d
 }
 
-// Compania genera la nota de una compañía: su cartera desglosada por ramos,
-// con un enlace a cada póliza y a su tomador.
+// Compania genera la nota de una compañía: el resumen de su cartera por
+// ramos, con un enlace a la nota de cada ramo (RamosCompania). Su
+// `actualizado` es el de la compañía y sus pólizas: los recuentos cambian
+// con ellas.
 func Compania(n ports.NotaCompaniaVault) (Nota, error) {
 	ts := []time.Time{n.Compania.Actualizado}
 	for _, p := range n.Polizas {
-		ts = append(ts, p.Actualizado, p.Tomador.Actualizado)
+		ts = append(ts, p.Actualizado)
 	}
 	es := etiquetas(n.Compania.Etiqueta, "tipo_doc/ficha")
 	return ejecutar("compania.md.tmpl", NombreCompania(n.Compania), es, ultima(ts...), Desglose(n))

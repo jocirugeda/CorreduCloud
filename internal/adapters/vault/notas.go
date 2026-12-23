@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -221,6 +222,31 @@ func (s Store) EscribirSiNoExiste(ctx context.Context, rel string, contenido []b
 	}
 	if _, _, err := escribir(bytes.NewReader(contenido), final); err != nil {
 		return false, infra(err, "escribir %s", rel)
+	}
+	return true, nil
+}
+
+// SustituirSiCoincide implementa ports.VaultNotas.
+func (s Store) SustituirSiCoincide(ctx context.Context, rel string, contenido []byte, anteriores []string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	final, err := s.abs(rel)
+	if err != nil {
+		return false, infra(err, "sustituir %s", rel)
+	}
+	actual, err := sha256Fichero(final)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, infra(err, "leer %s", rel)
+	}
+	if !slices.Contains(anteriores, actual) {
+		return false, nil // editado o ya al día
+	}
+	if _, _, err := escribir(bytes.NewReader(contenido), final); err != nil {
+		return false, infra(err, "sustituir %s", rel)
 	}
 	return true, nil
 }

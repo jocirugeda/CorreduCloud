@@ -1,0 +1,25 @@
+{{- $c := .V.Compania -}}
+{{- $r := .V.Ramo -}}
+---
+tipo: compania_ramo
+compania: {{q $c.Nombre}}
+compania_nota: {{enlace (nombreCompania $c)}}
+compania_dgs: {{$c.DGS}}
+ramo: {{q $r.Nombre}}
+ramo_codigo: {{q $r.Codigo}}
+num_polizas: {{len $r.Polizas}}
+polizas_vigentes: {{$r.Vigentes}}
+prima_vigente: {{importe $r.PrimaVigente}}
+{{template "cierre" .}}
+
+# {{ramoCompania $c $r}}
+
+{{template "aviso"}}
+
+Pólizas de [[{{nombreCompania $c}}]] en el ramo {{celda $r.Nombre}}: {{len $r.Polizas}} ({{$r.Vigentes}} vigentes, prima vigente {{importe $r.PrimaVigente}}).
+
+| Póliza | Tomador | Estado | Efecto | Vencimiento | Prima total |
+|---|---|---|---|---|---:|
+{{- range $r.Polizas}}
+| [[{{nombrePoliza .}}]] | [[{{nombreCliente .Tomador}}]] | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
+{{- end}}

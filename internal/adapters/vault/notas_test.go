@@ -176,3 +176,21 @@ func TestBootstrapAuxiliares(t *testing.T) {
 		t.Error("queda el fichero de prueba")
 	}
 }
+
+func TestSustituirSiCoincide(t *testing.T) {
+	ctx := context.Background()
+	s := almacen(t)
+	sha := func(b string) string { h := sha256.Sum256([]byte(b)); return hex.EncodeToString(h[:]) }
+	if ok, err := s.SustituirSiCoincide(ctx, "Paneles/X.base", []byte("2"), []string{sha("1")}); err != nil || ok {
+		t.Fatalf("sin fichero no escribe: %v, %v", ok, err)
+	}
+	if _, err := s.EscribirSiNoExiste(ctx, "Paneles/X.base", []byte("1")); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SustituirSiCoincide(ctx, "Paneles/X.base", []byte("2"), []string{sha("0")}); err != nil || ok || leer(t, s, "Paneles/X.base") != "1" {
+		t.Fatalf("editado (otra versión): no se toca: %v, %v", ok, err)
+	}
+	if ok, err := s.SustituirSiCoincide(ctx, "Paneles/X.base", []byte("2"), []string{sha("0"), sha("1")}); err != nil || !ok || leer(t, s, "Paneles/X.base") != "2" {
+		t.Fatalf("versión anterior: se sustituye: %v, %v", ok, err)
+	}
+}

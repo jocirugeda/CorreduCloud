@@ -5,16 +5,9 @@ polizas_vigentes: 2
 ---
 # Vencimientos de las pólizas vigentes
 
-**Resumen:** pólizas vigentes (2), de la que vence antes a la que vence después (las que no tienen fecha, al final). Compara con la fecha de hoy para saber cuáles vencen pronto.
+**Resumen:** 2 pólizas vigentes, por mes de vencimiento. Cada mes tiene su fichero con las pólizas; compara con la fecha de hoy para saber cuáles vencen pronto.
 
-## 2027-01
-
-| Vencimiento | Póliza | Compañía | Ramo | Tomador | Prima total |
-|---|---|---|---|---|---|
-| 2027-01-01 | [POL-0000000000000000000000000000a002](../polizas/POL-0000000000000000000000000000a002.md) S-77 (certificado 3) | SANITAS | Salud | [CLI-0000000000000000000000000000c003](../clientes/CLI-0000000000000000000000000000c003.md) TALLERES \| NORTE S.L. | 900.00 |
-
-## 2027-03
-
-| Vencimiento | Póliza | Compañía | Ramo | Tomador | Prima total |
-|---|---|---|---|---|---|
-| 2027-03-01 | [POL-0000000000000000000000000000a001](../polizas/POL-0000000000000000000000000000a001.md) 0960123456 | MAPFRE ESPAÑA | Automóviles | [CLI-0000000000000000000000000000c001](../clientes/CLI-0000000000000000000000000000c001.md) | 612.40 |
+| Mes | Pólizas | Prima total |
+|---|---|---|
+| [2027-01](../resumen/vencimientos/2027-01.md) | 1 | 900.00 |
+| [2027-03](../resumen/vencimientos/2027-03.md) | 1 | 612.40 |

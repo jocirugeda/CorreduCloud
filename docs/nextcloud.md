@@ -145,12 +145,12 @@ Además, el cliente WebDAV/CardDAV hace estas comprobaciones:
 En los logs, cada canal deja una línea de resumen:
 
 ```text
-"msg":"versión Markdown generada" … "notas":520,"escritos":6,"iguales":515,"enlaces":9100,"sin_resolver":0
-"msg":"réplica en Nextcloud","canal":"markdown" … "ficheros":521,"subidos":6,"iguales":515,"borrados":0,"fallidos":0
+"msg":"versión Markdown generada" … "notas":520,"escritos":1,"bytes_escritos":412,"iguales":519,"paneles":31,"partes_paneles":120,"enlaces":9100,"sin_resolver":0
+"msg":"réplica en Nextcloud","canal":"markdown" … "ficheros":521,"subidos":1,"bytes_subidos":412,"iguales":520,"borrados":0,"fallidos":0
 "msg":"agenda de contactos en Nextcloud" … "personas":44,"subidas":0,"iguales":44,"borradas":0,"fallidas":0
 ```
 
-Una segunda pasada sin cambios debe dar `subidos: 0` y `subidas: 0`. Desde la línea de comandos:
+Una segunda pasada sin cambios debe dar `subidos: 0` y `subidas: 0`. En la versión Markdown, un día nuevo sin cambios en la cartera reescribe solo `Paneles/Actualización.md` ([ADR 0009](adr/0009-notas-partidas.md)). `bytes_escritos` y `bytes_subidos` miden lo que se sincroniza. Desde la línea de comandos:
 
 ```bash
 # Entradas del primer nivel del canal markdown (el recuento incluye la propia carpeta: resta 1)
@@ -172,7 +172,7 @@ curl -s -u "$NEXTCLOUD_USER:$NEXTCLOUD_PASSWORD" -X PROPFIND -H 'Depth: 0' -H 'C
 | `401 Unauthorized` y «revisa NEXTCLOUD_USER y NEXTCLOUD_PASSWORD» | Credenciales incorrectas, o 2FA activo con la contraseña de inicio de sesión | Crea una contraseña de aplicación (*Configuración personal › Seguridad*) |
 | `redirige a https://…: corrige NEXTCLOUD_URL` | La URL es `http` y Nextcloud redirige a `https`, o falta o sobra un prefijo | Usa la URL final, sin `/index.php` |
 | `415 Unsupported Media Type: No connection to anti virus` en cada `PUT` | La app antivirus de Nextcloud (ClamAV) no responde y bloquea las subidas de ficheros. CardDAV no se ve afectado. | Arranca o repara el antivirus y relanza `publish-nextcloud`: la réplica solo sube lo que falta |
-| `la réplica borraría más de la mitad…` | Vault o `MARKDOWN_DIR` equivocado, o un cambio masivo legítimo (por ejemplo, una regeneración completa) | Revisa la configuración; si el cambio es legítimo, `-forzar` |
+| `la réplica borraría más de la mitad…` | Vault o `MARKDOWN_DIR` equivocado, o un cambio masivo legítimo (por ejemplo, una regeneración completa o la primera publicación tras las notas partidas del [ADR 0009](adr/0009-notas-partidas.md)) | Revisa la configuración; si el cambio es legítimo, `-forzar` ([despliegue.md](despliegue.md#actualizar-una-instalación)) |
 | La libreta no aparece en la app Contactos | La app Contactos no está instalada (CardDAV funciona igual sin ella) | `occ app:install contacts`, o usa un cliente CardDAV |
 | `canal contactos: falta DB_DSN` | Se pidió el canal sin base de datos | Define `DB_DSN`, o quita `contactos` de `NEXTCLOUD_CANALES` |
 | `canal ia_local: falta DB_DSN` o `falta IA_LOCAL_DIR` | Se pidió el canal sin base de datos o sin carpeta local | Defínelas, o quita `ia_local` de `NEXTCLOUD_CANALES` |

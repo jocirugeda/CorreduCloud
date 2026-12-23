@@ -7,8 +7,20 @@ prima_devuelta: 612.40
 ---
 # Recibos pendientes y devueltos
 
-**Resumen:** 1 recibo sin cobrar: pendientes por 0.00 € y devueltos por 612.40 €, por fecha de efecto.
+**Resumen:** 1 recibo sin cobrar: 0 pendientes por 0.00 € y 1 devueltos por 612.40 €. El detalle está en un fichero por mes de efecto (pendientes y devueltos por separado) y en uno por compañía para conciliar con su liquidación.
 
-| Efecto | Recibo | Estado | Póliza | Compañía | Tomador | Prima total |
+## Pendientes por mes de efecto
+
+Ninguno.
+
+## Devueltos por mes de efecto
+
+| Mes | Recibos | Prima total |
+|---|---|---|
+| [2026-03](../resumen/recibos-devueltos/2026-03.md) | 1 | 612.40 |
+
+## Por compañía (conciliación con la liquidación)
+
+| Compañía | DGS | Pendientes | Prima pendiente | Devueltos | Prima devuelta | Comisión |
 |---|---|---|---|---|---|---|
-| 2026-03-01 | R-2026 | DEVUELTO | [POL-0000000000000000000000000000a001](../polizas/POL-0000000000000000000000000000a001.md) 0960123456 | MAPFRE ESPAÑA | [CLI-0000000000000000000000000000c001](../clientes/CLI-0000000000000000000000000000c001.md) María García López | 612.40 |
+| [MAPFRE ESPAÑA](../resumen/recibos-pendientes-por-compania/C0058.md) | C0058 | 0 | 0.00 | 1 | 612.40 | 77.00 |

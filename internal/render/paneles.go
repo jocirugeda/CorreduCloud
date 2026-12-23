@@ -7,6 +7,7 @@ import (
 	"math"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,7 +276,10 @@ func codigoEnLinea(s string) string {
 // panel es un .base preparado para evaluar.
 type panel struct {
 	def      baseDef
-	rutaMD   string
+	ruta     string // el .base
+	rutaMD   string // la nota que se escribe (el índice o una parte)
+	cfg      ConfigPanel
+	partes   []ParteMarkdown
 	resolver ResolverNota
 	hoy      time.Time
 	formulas map[string]nodo
@@ -288,18 +292,27 @@ type panel struct {
 var rePropSimple = regexp.MustCompile(`^(?:note\.)?([\p{L}_][\p{L}\p{N}_ -]*)$`)
 
 // PanelMarkdown convierte un panel .base (ruta relativa a la raíz del vault)
-// en una nota Markdown con los datos de notas, a fecha ahora.
+// en una nota Markdown con los datos de notas. ahora es el today() de las
+// expresiones; la nota no lleva la fecha (ADR 0009: un panel sin cambios en
+// sus datos no se reescribe cada día). Ver PanelMarkdownPartido.
 func PanelMarkdown(ruta string, contenido []byte, notas []NotaPanel, resolver ResolverNota, ahora time.Time) ([]byte, ResumenPanel) {
+	md, _, res := PanelMarkdownPartido(ruta, contenido, notas, resolver, ahora, ConfigPanel{})
+	return md, res
+}
+
+// PanelMarkdownPartido es PanelMarkdown con las vistas de cfg partidas en
+// ficheros (ParticionPanel): devuelve la nota índice y las partes.
+func PanelMarkdownPartido(ruta string, contenido []byte, notas []NotaPanel, resolver ResolverNota, ahora time.Time, cfg ConfigPanel) ([]byte, []ParteMarkdown, ResumenPanel) {
 	var res ResumenPanel
-	p := &panel{rutaMD: RutaPanel(ruta), resolver: resolver, hoy: ahora, res: &res,
+	p := &panel{ruta: ruta, rutaMD: RutaPanel(ruta), cfg: cfg, resolver: resolver, hoy: ahora, res: &res,
 		formulas: map[string]nodo{}, columnas: map[string]nodo{}, avisos: map[string]bool{},
 		col: collate.New(language.Spanish, collate.IgnoreCase)}
 
 	var b bytes.Buffer
 	nombre := strings.TrimSuffix(path.Base(ruta), path.Ext(ruta))
 	fmt.Fprintf(&b, "# %s\n\n", escapeTexto.Replace(nombre))
-	fmt.Fprintf(&b, "> **Información.** Panel de Obsidian (%s) convertido a tablas con los datos del %s. Se regenera en cada publicación: no lo edites.\n\n",
-		codigoEnLinea(ruta), ahora.Format("2006-01-02"))
+	fmt.Fprintf(&b, "> **Información.** Panel de Obsidian (%s) convertido a tablas con los datos de la última publicación (%s). Se regenera en cada publicación: no lo edites.\n\n",
+		codigoEnLinea(ruta), "["+NotaActualizacion+"]("+RutaRelativa(path.Dir(p.rutaMD), RutaActualizacion)+")")
 	if c := comentariosIniciales(string(contenido)); c != "" {
 		b.WriteString(c + "\n\n")
 	}
@@ -310,7 +323,7 @@ func PanelMarkdown(ruta string, contenido []byte, notas []NotaPanel, resolver Re
 	}
 	if err != nil {
 		p.avisar(&b, fmt.Sprintf("el panel no se puede convertir: %v", err))
-		return b.Bytes(), res
+		return b.Bytes(), nil, res
 	}
 	if p.def.Filters != nil {
 		b.WriteString("**Filtro del panel:**\n\n")
@@ -323,7 +336,7 @@ func PanelMarkdown(ruta string, contenido []byte, notas []NotaPanel, resolver Re
 	for i := range p.def.Views {
 		p.vista(&b, &p.def.Views[i], notas)
 	}
-	return append(bytes.TrimRight(b.Bytes(), "\n"), '\n'), res
+	return append(bytes.TrimRight(b.Bytes(), "\n"), '\n'), p.partes, res
 }
 
 // avisar deja constancia en la nota y en el resumen.
@@ -389,6 +402,11 @@ func (p *panel) vista(b *bytes.Buffer, v *vistaDef, notas []NotaPanel) {
 	if titulo == "" {
 		titulo = fmt.Sprintf("Vista %d", p.res.Vistas)
 	}
+	if slices.Contains(p.cfg.Omitir, v.Name) {
+		fmt.Fprintf(b, "## %s\n\nEsta vista depende de la fecha de hoy y cambiaría cada día: solo está en Obsidian. Aquí, las demás vistas tienen los mismos datos partidos por periodo.\n\n",
+			escapeTexto.Replace(titulo))
+		return
+	}
 	// Filas: las notas que cumplen el filtro del panel y el de la vista.
 	// Una nota cuyo filtro no se puede evaluar (un dato con otro tipo) no
 	// cumple, como en Obsidian, pero queda constancia: no tumba la vista.
@@ -443,6 +461,10 @@ func (p *panel) vista(b *bytes.Buffer, v *vistaDef, notas []NotaPanel) {
 		columnas = []string{"file.name"}
 	}
 	resumenes := p.resumenes(v, columnas)
+	if part, ok := p.cfg.particion(v.Name); ok {
+		p.vistaPartida(b, part, titulo, filas, columnas, resumenes)
+		return
+	}
 	if len(filas) == 0 {
 		b.WriteString("Sin resultados.\n\n")
 		return

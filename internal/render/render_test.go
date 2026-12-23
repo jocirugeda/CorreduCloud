@@ -98,6 +98,13 @@ var (
 			},
 			{IDMensaje: "M-0002", Fecha: time.Date(2026, 11, 19, 11, 0, 0, 0, time.UTC), Texto: "Perito asignado."},
 		},
+		Objetos: []ports.ObjetoEIACVault{{
+			Fichero: "3_siniestros_C0058.xml", Recibido: time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC),
+			Objeto: domain.NodoEIAC{Nombre: "Siniestro", Hijos: []domain.NodoEIAC{
+				{Nombre: "IdSiniestro", Valor: "2026-0042"},
+				{Nombre: "Situacion", Hijos: []domain.NodoEIAC{{Nombre: "CodigoSituacion", Valor: "AP"}}},
+			}},
+		}},
 	}
 	informe = ports.InformeVault{
 		ID:             uuid.MustParse("00000000-0000-0000-0000-00000000e001"),
@@ -160,10 +167,28 @@ func TestNotas(t *testing.T) {
 		t.Errorf("etiquetas del cliente = %v, want %v", nota.Etiquetas, want)
 	}
 
-	nota, err = render.Poliza(ports.NotaPolizaVault{
-		Poliza: poliza, Recibos: []ports.ReciboVault{recibo}, Siniestros: []ports.SiniestroVault{siniestro},
-	})
+	// Póliza con recibos de dos ejercicios: la nota lleva el pendiente, el
+	// último ejercicio y el resumen; cada ejercicio tiene su nota (ADR 0009).
+	cobrado := recibo
+	cobrado.ID = uuid.MustParse("00000000-0000-0000-0000-00000000b009")
+	cobrado.Numero, cobrado.Estado, cobrado.Tipo = "R00042", "COBRADO", "CARTERA"
+	cobrado.FechaEfecto, cobrado.FechaVencimiento = dia("2025-03-15"), nil
+	np := ports.NotaPolizaVault{
+		Poliza: poliza, Recibos: []ports.ReciboVault{recibo, cobrado}, Siniestros: []ports.SiniestroVault{siniestro},
+	}
+	nota, err = render.Poliza(np)
 	comparar(t, "poliza.md", nota, err)
+	anuales, err := render.RecibosAnuales(np, "P")
+	if err != nil || len(anuales) != 2 {
+		t.Fatalf("RecibosAnuales: %d, %v", len(anuales), err)
+	}
+	if anuales[0].Parte != "recibos/2026" || anuales[0].Ruta != "P/Recibos/2026/Recibos 2026 MAPFRE-0960123456 (auto).md" {
+		t.Errorf("recibos de 2026: %s %s", anuales[0].Parte, anuales[0].Ruta)
+	}
+	comparar(t, "recibos_anio.md", anuales[1].Nota, nil)
+	if want := []string{"anio/2025", "compania/MAPFRE", "ramo/auto", "tipo_doc/recibos_ejercicio"}; !slices.Equal(anuales[1].Nota.Etiquetas, want) {
+		t.Errorf("etiquetas de los recibos de un ejercicio = %v, want %v", anuales[1].Nota.Etiquetas, want)
+	}
 
 	nota, err = render.Recibo(recibo)
 	comparar(t, "recibo.md", nota, err)
@@ -173,6 +198,18 @@ func TestNotas(t *testing.T) {
 
 	nota, err = render.Siniestro(siniestro)
 	comparar(t, "siniestro.md", nota, err)
+	partes, err := render.PartesSiniestro(siniestro, "S")
+	if err != nil || len(partes) != len(siniestro.Objetos)+len(siniestro.Mensajes) {
+		t.Fatalf("PartesSiniestro: %d, %v", len(partes), err)
+	}
+	for _, np := range partes {
+		switch {
+		case np.Parte == "movimiento/001":
+			comparar(t, "siniestro_movimiento.md", np.Nota, nil)
+		case np.Parte == "mensaje/M-0001" && strings.HasPrefix(np.Ruta, "S/Tramitación/"):
+			comparar(t, "siniestro_mensaje.md", np.Nota, nil)
+		}
+	}
 
 	nota, err = render.Informe(informe)
 	comparar(t, "informe.md", nota, err)
@@ -193,6 +230,22 @@ func TestNotas(t *testing.T) {
 	comparar(t, "compania.md", nota, err)
 	if nota.Nombre != "MAPFRE ESPAÑA (C0058)" {
 		t.Errorf("nombre de la compañía = %q", nota.Nombre)
+	}
+	ramos, err := render.RamosCompania(ports.NotaCompaniaVault{
+		Compania: ports.CompaniaVault{ID: uuid.MustParse("00000000-0000-0000-0000-00000000d001"),
+			DGS: "C0058", Nombre: "MAPFRE ESPAÑA", Etiqueta: "compania/MAPFRE"},
+		Polizas: []ports.PolizaVault{poliza, anulada, hogar},
+	})
+	if err != nil || len(ramos) != 2 {
+		t.Fatalf("RamosCompania: %d, %v", len(ramos), err)
+	}
+	if ramos[0].Ruta != "Compañías/MAPFRE ESPAÑA (C0058)/MAPFRE ESPAÑA (C0058) - Incendio y elementos naturales (281).md" ||
+		ramos[0].Parte != "ramo/281" {
+		t.Errorf("ramo: %s %s", ramos[0].Parte, ramos[0].Ruta)
+	}
+	comparar(t, "compania_ramo.md", ramos[0].Nota, nil)
+	if got := render.RutaCompania(ports.CompaniaVault{DGS: "C0058", Nombre: "MAPFRE ESPAÑA"}); got != "Compañías/MAPFRE ESPAÑA (C0058)/MAPFRE ESPAÑA (C0058).md" {
+		t.Errorf("nota de la compañía: %q", got)
 	}
 
 	sin := ports.SiniestroVault{Poliza: poliza, Numero: "S-1", Estado: "CERRADO", FechaOcurrencia: dia("2025-01-02")}
@@ -222,7 +275,7 @@ func TestNombres(t *testing.T) {
 	if got := render.RutaNotaCarpeta(carpeta); got != carpeta+"/MAPFRE-AB-12-3-0007 (auto).md" {
 		t.Errorf("nota de carpeta: %q", got)
 	}
-	if got := render.RutaRecibo("P", recibo); got != "P/Recibos/2026-03 MAPFRE-0960123456 R00123.md" {
+	if got := render.RutaRecibo("P", recibo); got != "P/Recibos/2026/2026-03 MAPFRE-0960123456 R00123.md" {
 		t.Errorf("recibo: %q", got)
 	}
 	if got := render.CarpetaSiniestro("C", siniestro); got != "C/Siniestros/2026-0042 MAPFRE-0960123456" {
