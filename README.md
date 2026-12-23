@@ -33,7 +33,7 @@ Procesa las dos versiones de EIAC que conviven desde el 16/11/2026, **V06 y V07.
 | Recibos (`<Recibo>`) | ✅ | ✅ | Nota del recibo |
 | Siniestros (`<Siniestro>`: declaraciones, movimientos y pagos) | ✅ | ✅ | Nota del siniestro, con su estado, fechas, reservas y pagos |
 | Mensajes de siniestro (`<Mensaje>`, proceso 601) | — | ✅ | **Notas de tramitación** dentro de la nota del siniestro, con sus adjuntos enlazados (en `_EIAC/Adjuntos/`) |
-| Liquidaciones y cuenta de efectivo | ❌ | ❌ | Sin lector: el fichero queda RECHAZADO con `SIN_LECTOR` (V2) |
+| Liquidaciones y cuenta de efectivo | ❌ | ❌ | Sin lector (V2): un fichero de solo liquidaciones queda RECHAZADO con `SIN_LECTOR`; dentro de un MIXTO solo se rechaza esa parte (`PARTE_RECHAZADO`) y el resto se procesa |
 
 El vault es un **árbol de directorios con ficheros Markdown** que funciona como una wiki: de la ficha del cliente se pasa a sus pólizas, recibos y siniestros, y de vuelta por los enlaces entrantes (*backlinks*). Cada nota tiene un **nombre único** en todo el vault y los generadores enlazan con **`[[wikilinks]]` por nombre**, nunca con rutas absolutas ni URLs, de modo que los enlaces siguen funcionando aunque una carpeta se mueva. Los metadatos van en **propiedades YAML** y las etiquetas son anidadas (`compania/MAPFRE`, `estado/vigente`), lo que permite filtrar con la búsqueda, el panel de etiquetas y las vistas **Bases** de Obsidian. El back-end escribe el vault en un directorio (`VAULT_DIR`); cómo se distribuye a los equipos queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 
