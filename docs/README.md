@@ -30,7 +30,7 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Puerto `EIACReader` y detección de cabecera | ✅ | `internal/ports`, `internal/adapters/eiac` |
 | Lector EIAC V06 de pólizas | ✅ | `internal/adapters/eiac/v06` |
 | Lector EIAC V07.1 de pólizas | ✅ | `internal/adapters/eiac/v071` |
-| Mensajes de siniestro V07.1 y sus adjuntos en el vault | ✅ | [ingesta.md](ingesta.md#mensajes-de-siniestro-y-adjuntos-v071) |
+| Mensajes de siniestro V07.1 (notas de tramitación del siniestro) y sus adjuntos en el vault | ✅ | [ingesta.md](ingesta.md#mensajes-de-siniestro-y-adjuntos-v071) |
 | Lector de recibos V06 y V07.1 | ✅ | [eiac-v06.md](eiac-v06.md#recibos-v06-y-v071) |
 | Lector de siniestros V06 y V07.1 | ✅ | [eiac-v06.md](eiac-v06.md#siniestros-v06-y-v071) |
 | Repositorio, caso de uso de ingesta, buzón y validador XSD | ✅ | `internal/adapters/postgres`, `internal/app`, `internal/adapters/xsd` |

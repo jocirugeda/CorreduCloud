@@ -1,6 +1,6 @@
 # Ingesta de ficheros EIAC
 
-Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault la hace después el publicador ([publicador.md](publicador.md)).
+Recorrido de un fichero desde que llega al buzón hasta que sus datos quedan en el repositorio unificado (PENDIENTES 3.1, 3.2, 3.3 y 3.10). La lectura del XML la hace el lector de su versión, V06 o V07.1 ([eiac-v06.md](eiac-v06.md)); la publicación en el vault la hace después el publicador ([publicador.md](publicador.md)). Qué objetos se cargan de cada versión (pólizas, recibos y siniestros en V06 y V07.1; mensajes de siniestro V07.1 como notas de tramitación): tabla del [README](../README.md#03-descripción-breve-del-proyecto).
 
 ## Uso
 

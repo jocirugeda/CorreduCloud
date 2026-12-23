@@ -16,7 +16,7 @@ Entra en el MVP:
 |---|---|---|
 | PostgreSQL 16 | Repositorio unificado, fuente de verdad | ✅ Migraciones `000001`–`000014` y semillas |
 | Migración y semillas | Servicios de un solo uso al arrancar (`corredu-migrate`, `corredu-seed`) | ✅ En el compose del MVP (D2) |
-| Motor de ingesta (`correducloud ingest -vigilar`) | Lee el buzón, valida con XSD y carga pólizas, recibos y siniestros V06 y V07.1 | ✅ Implementado y probado |
+| Motor de ingesta (`correducloud ingest -vigilar`) | Lee el buzón, valida con XSD y carga pólizas, recibos y siniestros V06 y V07.1, y los mensajes de siniestro V07.1 como notas de tramitación con sus adjuntos | ✅ Implementado y probado |
 | Publicador (`correducloud worker`) | Vacía la outbox: vault de Obsidian, versión Markdown y réplica en Nextcloud | ✅ Implementado y probado |
 | Nextcloud 34 + Markdown Wiki | Interfaz de consulta: carpetas `eiac` (vault) y `markEiac` (wiki), compartidas en solo lectura con el grupo de la correduría | ✅ `deploy/nextcloud/docker-compose.yml`, desplegado y probado en local |
 | Imagen del motor y compose único | `Dockerfile` y `deploy/docker-compose.yml`, que incluye el de Nextcloud ([despliegue.md](despliegue.md), [ADR 0007](adr/0007-contenedores-y-ci.md)) | ✅ D1 y D2: `make stack-up` y `make stack-demo` publican la cartera de ejemplo en `markEiac` |
@@ -73,7 +73,7 @@ Las PR fusionadas desde la revisión (#7 a #20) han llevado el proyecto mucho m�
 | R7 | `api/openapi.yaml` vacío | ✅ El contrato está ahora en [api/openapi.yaml](../api/openapi.yaml); el README §4 lo resume y enlaza. La validación de handlers con `kin-openapi` llegará con la API (V2). |
 | R8 | Falta un `CLAUDE.md` con las reglas de arquitectura y convenciones | ✅ [CLAUDE.md](../CLAUDE.md): dependencias de la arquitectura hexagonal, sqlc, incidencias con XPath, plantillas y goldens, y mantener al día el README y `docs/PENDIENTES.md`. Importa `AGENTS.md`, con las reglas de proceso. |
 | R9 | Despliegue: falta el Dockerfile, el compose completo con Nextcloud y el CI | ✅ D1 a D3 hechos (PR #22): [`Dockerfile`](../Dockerfile), [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) y [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). |
-| R10 | Probar Nextcloud de verdad (`nextcloud:30`) con un test de integración: una ficha se crea, se etiqueta y no genera versión nueva al republicarla | ⏳ Parcial. Probado a mano con Nextcloud 34 (la versión estable actual; la 30 ya no tiene soporte). Las «etiquetas» ya no son etiquetas OCS de Nextcloud: desde el ADR 0002 son propiedades y etiquetas del vault dentro de cada nota. Falta automatizar el test (D4). |
+| R10 | Probar Nextcloud de verdad (`nextcloud:34`) con un test de integración: una ficha se crea, se etiqueta y no genera versión nueva al republicarla | ⏳ Parcial. Probado a mano con `nextcloud:34-apache`, la imagen de referencia del compose. Las «etiquetas» ya no son etiquetas OCS de Nextcloud: desde el ADR 0002 son propiedades y etiquetas del vault dentro de cada nota. Falta automatizar el test (D4). |
 | R11 | Revisión automática de PR | ✅ El subagente `adversarial-reviewer` revisa cada PR antes de cerrarla (regla de `AGENTS.md`). La CI (D3) comprueba ya formato, lint, tests, migraciones y seguridad en cada PR; la revisión adversarial sigue siendo local. |
 
 ## 4. Pendientes para cerrar el MVP
