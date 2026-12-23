@@ -161,44 +161,42 @@ El diseño detallado del vault está en [docs/obsidian-vault.md](docs/obsidian-v
 
 ### **1.4. Instrucciones de instalación:**
 
-**Requisitos:** Docker ≥ 24 y Docker Compose v2, Go ≥ 1.25 (solo para desarrollo), `make`, y [Obsidian](https://obsidian.md) 1.15 para abrir el vault.
+**Requisitos:** Docker ≥ 24 y Docker Compose ≥ 2.20, `make`, los XSD oficiales EIAC en `./xsd/{v06,v07_1}` y, para desarrollo, Go ≥ 1.26. [Obsidian](https://obsidian.md) 1.15 si se quiere abrir el vault.
+
+**MVP en contenedores** (motor EIAC + Nextcloud, guía completa en [docs/despliegue.md](docs/despliegue.md)):
 
 ```bash
 # 1. Clonar
 git clone <url-repositorio> correducloud && cd correducloud
 
-# 2. Variables de entorno
-cp .env.example .env
-#   VAULT_DIR=./data/vault   → vault de Obsidian destino
-#   DB_DSN=postgres://corredu:***@db:5432/corredu?sslmode=disable
-#   EIAC_INBOX=/data/inbox  EIAC_XSD_DIR=/app/xsd
+# 2. XSD oficiales (no se redistribuyen): comprueba qué falta e instálalos
+make fetch-xsd                               # ver docs/ci.md#xsd-oficiales-make-fetch-xsd
 
-# 3. Entorno local (PostgreSQL + back-end)
-docker compose -f deploy/docker-compose.dev.yml up -d
+# 3. Variables de entorno: un único fichero para el motor y Nextcloud
+cp deploy/.env.example deploy/.env           # cambia TODAS las contraseñas
 
-# 4. Migraciones y datos semilla (compañías, ramos, etiquetas)
-make migrate-up
-make seed
+# 4. Arrancar: PostgreSQL, migraciones, semillas, vault, ingesta, publicador y Nextcloud
+make stack-up
 
-# 5. Inicializar el vault (carpetas raíz, Inicio.md, paneles Bases y configuración de Obsidian)
-docker compose exec backend correducloud bootstrap-vault
-
-# 6. Probar con ficheros EIAC de ejemplo: el ingestor los carga y el worker
-#    publica la outbox en el vault (correducloud ingest -vigilar / worker)
-cp testdata/eiac/v06/*.xml ./data/inbox/
-docker compose logs -f backend
-
-# 7. Abrir ./data/vault en Obsidian ("Abrir carpeta como vault")
-
-# Desarrollo
-make test        # go test ./... -race
-make lint        # golangci-lint run
-make run         # go run ./cmd/correducloud serve
+# 5. Cartera de ejemplo al buzón: aparece en Nextcloud (http://localhost:8080, carpeta markEiac)
+make stack-demo
+make stack-logs
 ```
 
-API: `http://localhost:8081/api/v1`.
+**Desarrollo:**
 
-> Los XSD y ejemplos oficiales EIAC se descargan de la Biblioteca EIAC de CIMA y **no se redistribuyen** en el repositorio. `make fetch-xsd` explica cómo colocarlos en `./xsd/{v06,v07_1}`.
+```bash
+cp .env.example .env
+make db-up migrate-up seed   # PostgreSQL local con esquema y semillas
+make test                    # go test ./... -race (integración con testcontainers-go si no hay TEST_DB_DSN)
+make lint                    # golangci-lint v2.15.0 con .golangci.yml
+go run ./cmd/correducloud ingest        # procesa los ficheros de EIAC_INBOX
+go run ./cmd/correducloud worker -una-vez   # publica la outbox en VAULT_DIR
+```
+
+La API (`serve`, `http://localhost:8081/api/v1`) es V2: aún no tiene código.
+
+> Los XSD y ejemplos oficiales EIAC se descargan de la Biblioteca EIAC de CIMA y **no se redistribuyen** en el repositorio. `make fetch-xsd` comprueba cuáles faltan en `./xsd/{v06,v07_1}` y los instala desde una URL o un fichero, comprobando su SHA-256.
 
 ---
 
@@ -351,8 +349,12 @@ correducloud/
 │   └── seed/                  # compañías, ramos, etiquetas
 ├── api/openapi.yaml           # Contrato de la API administrativa (V2)
 ├── testdata/eiac/             # Ficheros EIAC sintéticos (anonimizados)
-├── deploy/                    # docker-compose dev/prod, Caddyfile, scripts de backup
+├── deploy/                    # docker-compose.yml (MVP: motor + Nextcloud), docker-compose.dev.yml, .env.example
 │   └── nextcloud/             # Nextcloud + Markdown Wiki (segundo canal, ADR 0003)
+├── scripts/                   # generador de la cartera de ejemplo, fetch_xsd.py
+├── .github/workflows/         # CI (ci.yml) y fuzzing nocturno (fuzz.yml)
+├── Dockerfile                 # imagen del motor (debian:bookworm-slim + xmllint, sin root)
+├── .golangci.yml              # linters fijados
 ├── docs/                      # ADRs y diagramas
 ├── Makefile
 ├── README.md
@@ -403,14 +405,14 @@ flowchart TB
     VAULT -->|"restic diario"| BCK
 ```
 
-- **MVP:** un único Docker Compose con el motor (servicios `ingest` y `worker`, PostgreSQL y migraciones) y Nextcloud. El buzón es un volumen del compose. Tareas D1 a D6 en [docs/ajuste_alcance_Pendientes.md](docs/ajuste_alcance_Pendientes.md). Lo que sigue describe el despliegue completo previsto para producción (V2), con otros nombres de servicio.
+- **MVP (implementado):** un único Docker Compose, [`deploy/docker-compose.yml`](deploy/docker-compose.yml), con el motor (`corredu-db`, `corredu-migrate`, `corredu-seed`, `corredu-vault`, `corredu-ingest` y `corredu-worker`) que incluye el compose de Nextcloud. El buzón es un volumen del compose. Guía en [docs/despliegue.md](docs/despliegue.md), decisión en [ADR 0007](docs/adr/0007-contenedores-y-ci.md); tareas pendientes (D4 a D6) en [docs/ajuste_alcance_Pendientes.md](docs/ajuste_alcance_Pendientes.md). Lo que sigue describe el despliegue completo previsto para producción (V2), con otros nombres de servicio.
 - **VPS:** back-end en Docker Compose (`backend`, `postgres`, `caddy`; el captador CIMA se añadirá como servicio `capture` que comparte con `backend` el volumen `EIAC_INBOX`), con el vault en un volumen propio (`VAULT_DIR`), que incluye también los datos de salud.
 - **Nextcloud (segundo canal, opcional):** Docker Compose propio en [`deploy/nextcloud/`](deploy/nextcloud/README.md) (Nextcloud 34, PostgreSQL, Redis, cron) que instala y configura Markdown Wiki con la carpeta `markEiac` como raíz. El back-end replica en Nextcloud el vault (`eiac`) y su versión Markdown puro (`markEiac`) por WebDAV, y sincroniza la agenda de contactos por CardDAV (ADR [0003](docs/adr/0003-publicacion-nextcloud.md), [0004](docs/adr/0004-version-markdown-puro.md) y [0005](docs/adr/0005-agenda-carddav.md); guía en [docs/nextcloud.md](docs/nextcloud.md)).
 - **Puestos:** Obsidian ≥ 1.9 abre una copia del vault. El mecanismo de distribución (Git, Syncthing, Obsidian Sync, carpeta de red…) queda fuera del alcance actual ([ADR 0002](docs/adr/0002-vault-obsidian.md)).
 - **CI/CD (GitHub Actions):**
-  1. En cada PR: `gofmt`, `golangci-lint`, `go test -race ./...` y tests de integración con `testcontainers-go` (PostgreSQL) y un vault en un directorio temporal.
-  2. En *merge* a `main`: construcción de la imagen multi-arch del motor (`debian:bookworm-slim` con `xmllint` y usuario sin privilegios: *distroless* no trae `xmllint`, que usa el validador XSD) y publicación en GHCR con etiqueta `sha` + `semver`.
-  3. Despliegue: *job* manual (`workflow_dispatch`) que entra por SSH en el VPS y hace `docker compose pull && docker compose up -d`. Las migraciones se ejecutan al arrancar con *advisory lock*.
+  1. En cada PR (**implementado**, [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [docs/ci.md](docs/ci.md)): `gofmt`, `go vet`, `golangci-lint`, `go test -race ./...` con PostgreSQL, migraciones arriba y abajo, `sqlc compile`, `govulncheck`, `gitleaks`, construcción de la imagen y validación del compose. Cada noche, *fuzzing* de `FuzzEIACDecoder` ([`fuzz.yml`](.github/workflows/fuzz.yml)).
+  2. En *merge* a `main` (V2): construcción de la imagen multi-arch del motor (`debian:bookworm-slim` con `xmllint` y usuario sin privilegios: *distroless* no trae `xmllint`, que usa el validador XSD) y publicación en GHCR con etiqueta `sha` + `semver`.
+  3. Despliegue (V2): *job* manual (`workflow_dispatch`) que entra por SSH en el VPS y hace `docker compose pull && docker compose up -d`. Las migraciones se ejecutan al arrancar con *advisory lock*.
 - **Backups:** `restic` diario de PostgreSQL (`pg_dump`) y del vault a almacenamiento S3 externo, con retención 7 d / 4 s / 12 m. Las notas generadas se pueden regenerar desde la BD, pero `Documentos/` y `Documentación/` (ficheros de usuarios) no. Restauración probada trimestralmente.
 
 ### **2.5. Seguridad**
@@ -438,7 +440,7 @@ Se tratan **datos personales y, en salud y vida, datos de categoría especial** 
 |---|---|---|
 | Unitarios (dominio) | Validación NIF/NIE/CIF, reglas de estado de recibo y póliza, cálculo de próximo vencimiento | `TestNormalizeTaxID` con tabla de casos válidos e inválidos. |
 | Unitarios (mappers EIAC) | V06 y V07.1 → dominio con ficheros *golden* en `testdata/` | `TestV06PolizaMapper_Autos`: compara la entidad resultante con `.golden.json`. |
-| Integración repositorio | *Upsert* idempotente, deduplicación, outbox | `testcontainers-go` con PostgreSQL: ingerir el mismo fichero dos veces produce 0 cambios. |
+| Integración repositorio | *Upsert* idempotente, deduplicación, outbox | PostgreSQL efímero con `testcontainers-go` (o `TEST_DB_DSN`): ingerir el mismo fichero dos veces produce 0 cambios. |
 | Integración vault | Escritura atómica, propiedades, etiquetas, enlaces, renombrados y ediciones de usuario | Vault en `t.TempDir()`: se publica un cliente, se comprueban las notas con *golden files* y que los wikilinks resuelven a notas existentes; republicar sin cambios no modifica ningún fichero. |
 | *Fuzzing* | Robustez del parser frente a XML malformado | `FuzzEIACDecoder` (Go nativo). |
 | API | Contrato OpenAPI y autorización | `httptest` + validación del esquema con `kin-openapi`. |
@@ -1094,3 +1096,5 @@ Todas en [jocirugeda/CorreduCloud](https://github.com/jocirugeda/CorreduCloud/pu
 | #16 | Paneles DGSFP por ejercicio: integración en `main` (continúa la #11) |
 | #17, #18, #20 | Integración en `main` de las ramas apiladas de #5, #10 y #11 |
 | #19 | Captura desde CIMA e historias de usuario: integración en `main` (continúa la #5) |
+| #21 | Ajuste del alcance del MVP tras la revisión de la primera entrega, `CLAUDE.md` y `api/openapi.yaml` |
+| #22 | Infraestructura, CI y calidad: Dockerfile, compose único con Nextcloud, GitHub Actions, testcontainers-go, `.golangci.yml`, `fetch-xsd` y *fuzzing* nocturno (ADR 0007) |

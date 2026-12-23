@@ -560,6 +560,23 @@ revisa el contenido del fichero y haz un fichero que se llame ajuste_alcance_Pen
   - estructura y lista real de PR.
 - `docs/PENDIENTES.md` y `docs/README.md` al día.
 
+**Prompt 29** (infraestructura, CI y calidad: PENDIENTES 4.1 a 4.7, Claude Code):
+
+```
+quiero que se desarrollen los temas pendientes relacionados con el punto 4 Infreestructura y, CI y calidad 4.1 - 4.7
+```
+
+*Resultado:* PR #22 (apilada sobre la #21), [ADR 0007](docs/adr/0007-contenedores-y-ci.md):
+
+- 4.4 / D1: `Dockerfile` multi-etapa (`debian:bookworm-slim` + `xmllint`, usuario sin privilegios) y `.dockerignore`.
+- 4.3 / D2: `deploy/docker-compose.yml`, que incluye el de Nextcloud y añade `corredu-db`, `corredu-migrate`, `corredu-seed`, `corredu-vault`, `corredu-ingest` y `corredu-worker`; `deploy/.env.example` único; `make stack-up`, `stack-demo`, `stack-logs` y `stack-down`. Probado en local: 12 ficheros de la cartera de ejemplo y 504 notas replicadas en `eiac` y `markEiac`.
+- 4.1 / D3: `.github/workflows/ci.yml` (formato, lint, tests con PostgreSQL, migraciones arriba y abajo, sqlc, `govulncheck`, `gitleaks` e imagen).
+- 4.2: tests de integración con `testcontainers-go` cuando no hay `TEST_DB_DSN`.
+- 4.5: `.golangci.yml`, con los avisos nuevos corregidos.
+- 4.6: `make fetch-xsd` con `scripts/fetch_xsd.py` (comprobación, instalación desde URL https o fichero, SHA-256 obligatorio).
+- 4.7: `make fuzz` y `.github/workflows/fuzz.yml` nocturno.
+- Guías `docs/despliegue.md` y `docs/ci.md`; README, `CLAUDE.md`, `docs/PENDIENTES.md` y `docs/ajuste_alcance_Pendientes.md` al día.
+
 ---
 
 ### 7. Pull Requests

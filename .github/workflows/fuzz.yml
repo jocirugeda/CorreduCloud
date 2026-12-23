@@ -1,0 +1,59 @@
+# Fuzzing nocturno del decodificador EIAC (PENDIENTES 4.7, docs/ci.md).
+# El corpus que genera Go se conserva entre ejecuciones en la caché de
+# Actions; si aparece un fallo, el caso mínimo queda como artefacto para
+# añadirlo a internal/adapters/eiac/v06/testdata/fuzz/FuzzEIACDecoder/.
+name: Fuzzing
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # todas las noches, 02:17 UTC
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "Duración (formato de go test -fuzztime)"
+        default: "10m"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: FuzzEIACDecoder
+    runs-on: ubuntu-latest
+    timeout-minutes: 75 # fuzztime a mano: como mucho unos 60m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # go.mod fija el mínimo; stable trae los parches de seguridad
+      - name: Directorio del corpus generado
+        id: corpus
+        run: echo "dir=$(go env GOCACHE)/fuzz" >> "$GITHUB_OUTPUT"
+      - name: Recupera el corpus de ejecuciones anteriores
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.corpus.outputs.dir }}
+          key: fuzz-eiac-${{ github.run_id }}
+          restore-keys: fuzz-eiac-
+      - name: go test -fuzz
+        env:
+          FUZZTIME: ${{ inputs.fuzztime || '10m' }}
+        run: make fuzz FUZZTIME="$FUZZTIME"
+      - name: Guarda el corpus
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.corpus.outputs.dir }}
+          key: fuzz-eiac-${{ github.run_id }}
+      - name: Casos que fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-fallos
+          path: internal/adapters/eiac/v06/testdata/fuzz/
+          retention-days: 30
+          if-no-files-found: ignore

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"regexp"
 	"strings"
@@ -27,6 +29,10 @@ func mixto(t *testing.T) (original, mezclado []byte) {
 		t.Fatal(err)
 	}
 	recibos, err := os.ReadFile("../../../xsd/v06/EIAC_Ejemplo_recibos_V06.xml")
+	if errors.Is(err, fs.ErrNotExist) {
+		// Los ejemplos oficiales de CIMA no se redistribuyen (make fetch-xsd).
+		t.Skip("falta el ejemplo oficial xsd/v06/EIAC_Ejemplo_recibos_V06.xml")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

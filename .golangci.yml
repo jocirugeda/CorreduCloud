@@ -1,0 +1,37 @@
+# golangci-lint v2 (make lint; versión fijada en el Makefile: LINT_VERSION).
+# Los linters estándar (errcheck, govet, ineffassign, staticcheck, unused) y
+# los que vigilan los riesgos propios del proyecto: E/S de red y de BD sin
+# cerrar o sin contexto, errores envueltos con %w y conversiones inútiles.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - bodyclose     # cuerpos HTTP (WebDAV, CardDAV, OCS) sin cerrar
+    - errorlint     # errors.Is/As y %w en lugar de comparar o %v
+    - nilerr        # devolver nil con un err != nil a mano
+    - noctx         # peticiones HTTP sin contexto (cancelación)
+    - rowserrcheck  # rows.Err() sin comprobar
+    - sqlclosecheck # rows/stmt sin cerrar
+    - unconvert     # conversiones de tipo innecesarias
+    - wastedassign  # asignaciones que nunca se leen
+    - copyloopvar   # copias de variables de bucle innecesarias (Go ≥ 1.22)
+    - durationcheck # multiplicar dos time.Duration
+    - makezero      # append sobre un slice creado con longitud
+  settings:
+    errorlint:
+      # Los mensajes de error se componen a veces con %v a propósito (sin
+      # exponer la cadena de errores al usuario); exige solo Is/As.
+      errorf: false
+  exclusions:
+    generated: strict # internal/adapters/postgres/pgdb (sqlc)
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt

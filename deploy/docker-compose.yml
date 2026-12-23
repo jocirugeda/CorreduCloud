@@ -1,0 +1,149 @@
+# CorreduCloud MVP: un único Docker Compose con el motor de procesamiento de
+# ficheros EIAC y Nextcloud (docs/ajuste_alcance_Pendientes.md, D2;
+# docs/despliegue.md).
+#
+#   cp deploy/.env.example deploy/.env     # y cambia TODAS las contraseñas
+#   make stack-up                           # docker compose … up -d --build
+#
+# Flujo: los ficheros EIAC se dejan en el volumen del buzón (make stack-demo
+# copia la cartera de ejemplo) → corredu-ingest los valida (XSD), los lee y
+# los guarda en PostgreSQL con su evento en la outbox → corredu-worker
+# publica el vault y la versión Markdown, y los replica en Nextcloud por
+# WebDAV (carpetas eiac y markEiac, compartidas en solo lectura con el grupo
+# de lectores).
+name: correducloud
+
+# Nextcloud, su base de datos, Redis, cron y nc-setup (deploy/nextcloud/).
+# Lee sus variables (NC_*, CORREDU_NC_*) del mismo deploy/.env.
+include:
+  - path: nextcloud/docker-compose.yml
+    project_directory: nextcloud
+    env_file: .env
+
+x-motor: &motor
+  image: correducloud:${CORREDU_VERSION:-dev}
+  build:
+    context: ..
+    args:
+      VERSION: ${CORREDU_VERSION:-dev}
+  restart: unless-stopped
+  environment: &motor-env
+    DB_DSN: postgres://${POSTGRES_USER:-corredu}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en deploy/.env}@corredu-db:5432/${POSTGRES_DB:-corredu}?sslmode=disable
+    EIAC_INBOX: /data/inbox
+    EIAC_XSD_DIR: /app/xsd
+    EIAC_MAX_MB: ${EIAC_MAX_MB:-100}
+    VAULT_DIR: /data/vault
+    TZ: ${TZ:-Europe/Madrid}
+
+services:
+  # Repositorio unificado (fuente de verdad). Sin puerto publicado.
+  corredu-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-corredu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-corredu}
+    volumes:
+      - corredu-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Migraciones (golang-migrate, la misma versión que el Makefile). Termina.
+  corredu-migrate:
+    image: migrate/migrate:v4.18.1
+    restart: "no"
+    depends_on:
+      corredu-db:
+        condition: service_healthy
+    volumes:
+      - ../db/migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=postgres://${POSTGRES_USER:-corredu}:${POSTGRES_PASSWORD}@corredu-db:5432/${POSTGRES_DB:-corredu}?sslmode=disable
+      - up
+
+  # Catálogos semilla (ramos, compañías, etiquetas); idempotentes. Termina.
+  corredu-seed:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      corredu-migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: corredu-db
+      PGUSER: ${POSTGRES_USER:-corredu}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-corredu}
+    volumes:
+      - ../db/seed:/seed:ro
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /seed/*.sql; do echo "seed: $$f"; psql -v ON_ERROR_STOP=1 -q -f "$$f" || exit 1; done'
+
+  # Prepara el vault (.obsidian, plantillas) si no lo está. Termina.
+  corredu-vault:
+    <<: *motor
+    restart: "no"
+    command: ["bootstrap-vault"]
+    volumes:
+      - corredu-vault:/data/vault
+
+  # Ingesta: vigila el buzón y mueve cada fichero a procesados/AAAA-MM/ o
+  # rechazados/. Los XSD oficiales se montan en solo lectura.
+  corredu-ingest:
+    <<: *motor
+    depends_on:
+      corredu-seed:
+        condition: service_completed_successfully
+      corredu-vault:
+        condition: service_completed_successfully
+    command: ["ingest", "-vigilar", "-intervalo", "${EIAC_INTERVALO:-1m}"]
+    volumes:
+      - corredu-inbox:/data/inbox
+      - corredu-vault:/data/vault
+      # Sin crearla si no existe: mejor un error al arrancar que una carpeta
+      # vacía de root y cada fichero rechazado con XSD_NO_DISPONIBLE.
+      - type: bind
+        source: ${CORREDU_XSD_DIR:-../xsd}
+        target: /app/xsd
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Publicador: vacía la outbox en el vault, genera la versión Markdown y
+  # replica ambas en Nextcloud por la red interna (http://nextcloud).
+  corredu-worker:
+    <<: *motor
+    depends_on:
+      corredu-seed:
+        condition: service_completed_successfully
+      corredu-vault:
+        condition: service_completed_successfully
+      nextcloud:
+        condition: service_healthy
+    command: ["worker"]
+    environment:
+      <<: *motor-env
+      MARKDOWN_DIR: /data/markdown
+      NEXTCLOUD_URL: http://nextcloud
+      NEXTCLOUD_USER: ${CORREDU_NC_USER:-correducloud}
+      # Mejor una contraseña de aplicación del usuario de servicio; si no se
+      # define, la de inicio de sesión que crea el hook de Nextcloud.
+      NEXTCLOUD_PASSWORD: ${NEXTCLOUD_PASSWORD:-${CORREDU_NC_PASSWORD:?define CORREDU_NC_PASSWORD en deploy/.env}}
+      NEXTCLOUD_DIR: ${CORREDU_NC_DIR:-eiac}
+      NEXTCLOUD_MD_DIR: ${CORREDU_NC_MD_DIR-markEiac}
+      NEXTCLOUD_CANALES: ${NEXTCLOUD_CANALES:-obsidian,markdown}
+    volumes:
+      - corredu-vault:/data/vault
+      - corredu-markdown:/data/markdown
+
+volumes:
+  corredu-db:
+  corredu-inbox:
+  corredu-vault:
+  corredu-markdown:

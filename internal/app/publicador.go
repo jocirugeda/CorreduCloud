@@ -112,7 +112,7 @@ func (p *Publicador) Vigilar(ctx context.Context, intervalo time.Duration) error
 	for {
 		res, err := p.ProcesarUnaVez(ctx)
 		if ctx.Err() != nil {
-			return nil
+			return nil //nolint:nilerr // cancelado: parada ordenada, no un error
 		}
 		if err != nil {
 			p.log().ErrorContext(ctx, "pasada del publicador con errores", "error", err)
@@ -127,7 +127,7 @@ func (p *Publicador) Vigilar(ctx context.Context, intervalo time.Duration) error
 		if replicaPendiente && time.Since(ultimoFallo) >= espera {
 			if err := p.TrasPublicar(ctx); err != nil {
 				if ctx.Err() != nil {
-					return nil
+					return nil //nolint:nilerr // cancelado: parada ordenada, no un error
 				}
 				ultimoFallo = time.Now()
 				espera = min(max(2*espera, ReintentoReplica), ReintentoReplicaMax)

@@ -13,8 +13,10 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [obsidian-vault.md](obsidian-vault.md) | Diseño del vault de Obsidian que genera el publicador y puntos abiertos (CC-21) |
 | [publicador.md](publicador.md) | Publicador: worker de outbox, escritura de notas, renombrados, `bootstrap-vault`, réplica en Nextcloud, versión Markdown puro, agenda CardDAV y tests (CC-21) |
 | [ia-local.md](ia-local.md) | **Wiki para la IA local** (guía de operación): canal `ia_local`, estructura de la wiki, `AGENTS.md`, minimización de datos personales, configuración y cómo conectarla a una IA local |
+| [despliegue.md](despliegue.md) | **Despliegue del MVP** (guía de operación): compose único con el motor y Nextcloud, servicios, `deploy/.env`, buzón, demo y problemas frecuentes |
+| [ci.md](ci.md) | **CI y calidad**: trabajos de GitHub Actions y cómo reproducirlos, tests de integración con testcontainers-go, `.golangci.yml`, *fuzzing* nocturno y `make fetch-xsd` |
 | [nextcloud.md](nextcloud.md) | **Publicación en Nextcloud** (guía de operación): canales `obsidian`, `markdown` y `contactos`, configuración, comandos, salvaguardas, comprobación y problemas frecuentes |
-| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md); [0003 · réplica del vault en Nextcloud](adr/0003-publicacion-nextcloud.md); [0004 · versión en Markdown puro](adr/0004-version-markdown-puro.md); [0005 · agenda de contactos por CardDAV](adr/0005-agenda-carddav.md); [0006 · wiki de la cartera para una IA local](adr/0006-wiki-ia-local.md) |
+| `adr/` | Registros de decisiones de arquitectura: [0002 · publicación en un vault de Obsidian](adr/0002-vault-obsidian.md) (vigente), que sustituye a [0001 · buckets de GCP montados en Nextcloud](adr/0001-almacenamiento-gcs-externo.md); [0003 · réplica del vault en Nextcloud](adr/0003-publicacion-nextcloud.md); [0004 · versión en Markdown puro](adr/0004-version-markdown-puro.md); [0005 · agenda de contactos por CardDAV](adr/0005-agenda-carddav.md); [0006 · wiki de la cartera para una IA local](adr/0006-wiki-ia-local.md); [0007 · imagen del motor, compose único y CI](adr/0007-contenedores-y-ci.md) |
 
 ## Estado de la implementación
 
@@ -41,7 +43,8 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Despliegue de Nextcloud con Markdown Wiki | ✅ | [deploy/nextcloud/](../deploy/nextcloud/README.md) |
 | Contrato de la API administrativa | ✅ | [`api/openapi.yaml`](../api/openapi.yaml) |
 | API REST y subcomandos `serve` y `reprocess` | ⏳ V2 | PENDIENTES 3.8 y 3.9 |
-| Dockerfile del motor, compose único con Nextcloud y CI | ⏳ MVP | [ajuste_alcance_Pendientes.md](ajuste_alcance_Pendientes.md#4-pendientes-para-cerrar-el-mvp) (D1–D3) |
+| Dockerfile del motor y compose único con Nextcloud (MVP, D1 y D2) | ✅ | [`Dockerfile`](../Dockerfile), [`deploy/docker-compose.yml`](../deploy/docker-compose.yml); ver [despliegue.md](despliegue.md) |
+| CI (GitHub Actions), *fuzzing* nocturno y `.golangci.yml` (D3) | ✅ | [`.github/workflows/`](../.github/workflows/ci.yml); ver [ci.md](ci.md) |
 
 ## Estructura del repositorio
 
@@ -70,19 +73,34 @@ testdata/eiac/ejemplo/     cartera sintética 2024-2026 (make ejemplo-eiac, scri
 testdata/vault/            notas golden de cada tipo y vault completo del test de integración
 testdata/ia_local/         wiki IA golden en los dos niveles de privacidad
 xsd/                       XSD y ejemplos oficiales (no se suben a git)
-deploy/                    docker-compose de desarrollo; deploy/nextcloud/: Nextcloud + Markdown Wiki
+deploy/                    docker-compose.yml: MVP (motor + Nextcloud); docker-compose.dev.yml: PostgreSQL de desarrollo; deploy/nextcloud/: Nextcloud + Markdown Wiki
+scripts/                   generador de la cartera de ejemplo y fetch_xsd.py (make fetch-xsd)
+.github/workflows/         CI (ci.yml) y fuzzing nocturno (fuzz.yml)
+Dockerfile                 imagen del motor (debian:bookworm-slim + xmllint)
 docs/                      esta documentación
 ```
 
 ## Requisitos y comandos
 
-Go ≥ 1.25 (lo exige pgx v5), Docker, `make` y `xmllint` (libxml2), que usa el validador XSD de la ingesta. Opcional: `psql` para las semillas.
+Go ≥ 1.26 (lo exige testcontainers-go), Docker, `make` y `xmllint` (libxml2), que usa el validador XSD de la ingesta. Opcional: `psql` para las semillas.
+
+MVP completo en contenedores (detalle en [despliegue.md](despliegue.md)):
+
+```bash
+cp deploy/.env.example deploy/.env   # cambia las contraseñas
+make stack-up                        # motor EIAC + Nextcloud
+make stack-demo                      # cartera de ejemplo al buzón
+```
+
+Desarrollo:
 
 ```bash
 cp .env.example .env
 make db-up migrate-up seed   # PostgreSQL local con esquema y semillas
 make test                    # go test ./... -race
-make lint                    # golangci-lint v2.15.0 (versión fijada)
+make lint                    # golangci-lint v2.15.0 (versión fijada, .golangci.yml)
+make vuln                    # govulncheck
+make fuzz                    # fuzzing del decodificador EIAC (FUZZTIME=2m)
 make sqlc                    # regenera el acceso a datos
 go run ./cmd/correducloud ingest   # procesa los ficheros de EIAC_INBOX
 make help                    # resto de tareas
@@ -103,10 +121,10 @@ Wiki para la IA local (detalle en [ia-local.md](ia-local.md)):
 make export-ia               # genera la wiki de la cartera en IA_LOCAL_DIR (DB_DSN)
 ```
 
-Tests de integración de base de datos:
+Tests de integración de base de datos: con Docker, `make test` levanta un PostgreSQL efímero (testcontainers-go). Para usar uno propio, ya migrado y con semillas:
 
 ```bash
 TEST_DB_DSN=postgres://corredu:corredu@localhost:5432/corredu?sslmode=disable make test
 ```
 
-Los XSD y ejemplos oficiales EIAC se descargan de la Biblioteca EIAC de CIMA y se copian en `xsd/v06` y `xsd/v07_1`. Están excluidos de git porque no se redistribuyen.
+Los XSD y ejemplos oficiales EIAC se descargan de la Biblioteca EIAC de CIMA y van en `xsd/v06` y `xsd/v07_1`, excluidos de git porque no se redistribuyen. `make fetch-xsd` comprueba cuáles faltan y los instala comprobando su SHA-256 ([ci.md](ci.md#xsd-oficiales-make-fetch-xsd)).
