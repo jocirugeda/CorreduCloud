@@ -5,6 +5,8 @@ Al cerrar un tema, bórralo de esta lista o márcalo con ✅ y la PR que lo resu
 
 Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para el MVP; **Baja** es una mejora.
 
+> **Alcance (23/12/2026).** El MVP es un único Docker Compose con el motor de procesamiento y Nextcloud. Lo que falta para cerrarlo (tareas D1 a D6), lo que pasa a la V2 y el estado de cada punto de la revisión de la primera entrega están en [ajuste_alcance_Pendientes.md](ajuste_alcance_Pendientes.md). Los temas marcados **V2** de esta lista no bloquean el MVP.
+
 ## 1. Datos por confirmar con fuentes oficiales
 
 | # | Tema | Dónde | Prioridad |
@@ -32,6 +34,7 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 2.5 | ✅ **Tabla `auditoria`.** Migración `000007`: trigger `auditar()` en las tablas de clientes, pólizas, recibos, siniestros y documentos; guarda acción, autor (`correducloud.autor`, fijado con `SetAutorAuditoria`), fecha y solo los campos cambiados. Consultas para exportar y suprimir el rastro de un cliente (RGPD). | Media |
 | 2.6 | ✅ **Contacto principal.** Es el del tomador: el lector marca como principal el primer contacto de cada tipo del tomador (`domain.MarcarPrincipales`); `ClearContactoPrincipal` + `UpsertContactoCliente` lo guardan sin que un contacto de asegurado o conductor le quite la marca. | Baja |
 | 2.7 | ✅ **Unificación de nombres.** Regla en `domain.NombreMuyDistinto` (palabras sin tildes, signos ni partículas; coincidencia de más de la mitad con tolerancia a erratas). Si el nombre es muy distinto se conserva el guardado y se registra el aviso `NOMBRE_DISCREPANTE`. La aplica el repositorio al guardar cada cliente (3.1). | Media |
+| 2.8 | ✅ **Liquidaciones.** Fuera de alcance como entidad: solo se guarda el estado de liquidación de cada recibo (`liquidado_cia`, `fecha_liquidacion`, `retenido_cia`, 1.8). Un fichero EIAC de solo liquidaciones se rechaza con `SIN_LECTOR`; dentro de un fichero `MIXTO` solo se rechaza esa parte. | Media |
 
 ## 3. Implementación pendiente
 
@@ -44,20 +47,20 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 3.5 | ✅ Lector de **siniestros** V06 (`v06.NewLectorSiniestros()`) y V07.1 (`v071.NewLectorSiniestros()`, el mismo lector), registrados en `ingest`. Como los recibos, el siniestro se vincula a una póliza ya cargada; si no está, ERROR `POLIZA_DESCONOCIDA`. | CC-14 | Alta |
 | 3.6 | ✅ Lector **V07.1 de pólizas** (`internal/adapters/eiac/v071`): reutiliza el de V06, que admite los dos nodos que cambian (`CodigoEntidad` y `Numero`); registrado en `ingest`. Ver [eiac-v06.md](eiac-v06.md#lector-v071-de-pólizas-internaladapterseiacv071-cc-15). Lector V07.1 de **mensajes de siniestro** (1.11) con sus adjuntos. Lectores V07.1 de recibos (3.4) y siniestros (3.5). Los mensajes se guardan si su siniestro ya está cargado; si no, ERROR `SINIESTRO_DESCONOCIDO` (los siniestros deben llegar antes que sus mensajes). | CC-15 | Alta |
 | 3.7 | ✅ **Publicador** ([ADR 0002](adr/0002-vault-obsidian.md), [publicador.md](publicador.md)): worker de outbox (`correducloud worker`, con reserva por plazo y backoff), notas de cliente, póliza, recibo, siniestro (con sus mensajes y adjuntos `![[nombre]]`) e informe de ingesta generadas con plantillas (`internal/render`), propiedades y etiquetas (registradas en `documento_etiqueta`), escritura atómica sin reescribir lo que no cambia, copia de las ediciones de usuario, renombrado de carpetas con regeneración de las notas que enlazan, y `bootstrap-vault` con los paneles Bases y la configuración de Obsidian. Migración `000011`. Decisiones de [obsidian-vault.md](obsidian-vault.md): 6.1 a 6.4 y 6.7 cerradas (Obsidian 1.15). Falta la prueba de concepto con Obsidian abierto (6.5, 6.6). | CC-21 | Alta |
-| 3.8 | **Subcomandos** de `cmd/correducloud`: ✅ `ingest` (una pasada del buzón, o `-vigilar` cada `-intervalo`), ✅ `worker` (`-una-vez`, `-intervalo`) y ✅ `bootstrap-vault`. Siguen como stub `serve` (depende de 3.9) y `reprocess` (por decidir: reprocesar un fichero ya registrado choca con la detección de duplicados por SHA-256). | — | Media |
-| 3.9 | **API REST** y `api/openapi.yaml` (vacío; el contrato está en la sección 4 del README). Antes, decidir cómo se emiten y guardan los tokens con *scopes* (README 2.5): tabla, alta y revocación. | — | Media |
+| 3.8 | **Subcomandos** de `cmd/correducloud`: ✅ `ingest` (una pasada del buzón, o `-vigilar` cada `-intervalo`), ✅ `worker` (`-una-vez`, `-intervalo`), ✅ `bootstrap-vault`, ✅ `export-markdown`, ✅ `export-ia` y ✅ `publish-nextcloud`. Siguen como stub `serve` (depende de 3.9) y `reprocess` (por decidir: reprocesar un fichero ya registrado choca con la detección de duplicados por SHA-256). | — | Media |
+| 3.9 | **V2.** **API REST** (`serve`). ✅ El contrato está ya en `api/openapi.yaml` (con los tipos `MIXTO` y `MENSAJE`); el README §4 lo resume. Antes de implementarla, decidir cómo se emiten y guardan los tokens con *scopes* (README 2.5): tabla, alta y revocación. | — | Media |
 | 3.10 | ✅ **Límite de tamaño de fichero**: `EIAC_MAX_MB` (100 MB por defecto); un fichero mayor se registra como RECHAZADO con `FICHERO_DEMASIADO_GRANDE` sin leerlo. | — | Media |
 | 3.11 | **Exportación y supresión de datos de un cliente** (RGPD). Antes, confirmar con el DPD qué se suprime y qué se conserva por obligación legal (pólizas y recibos vigentes, plazos de la normativa de distribución de seguros) y si se borra o se anonimiza. | — | Media |
-| 3.12 | **Captador CIMA** (README 1.1, historias de usuario 4 a 7): *polling* del WS de descarga de CIMA (pendientes, descarga, escritura `.tmp` + `fsync` + renombrado en `EIAC_INBOX`, acuse `DESCARGADO`), subcomando `capture`, registro de descargas con `id_fichero` y trazabilidad con `fichero_eiac`. **Bloqueado por un requisito externo** hasta tener la adhesión a CIMA y los contratos (WSDL/OpenAPI, códigos de retorno, certificados) de `homologacioncima.tirea.es`. Mientras tanto los ficheros se dejan en el buzón a mano o por SFTP. | — | Alta |
+| 3.12 | **V2.** **Captador CIMA** (README 1.1, historias de usuario 4 a 7): *polling* del WS de descarga de CIMA (pendientes, descarga, escritura `.tmp` + `fsync` + renombrado en `EIAC_INBOX`, acuse `DESCARGADO`), subcomando `capture`, registro de descargas con `id_fichero` y trazabilidad con `fichero_eiac`. **Bloqueado por un requisito externo** hasta tener la adhesión a CIMA y los contratos (WSDL/OpenAPI, códigos de retorno, certificados) de `homologacioncima.tirea.es`. Mientras tanto los ficheros se dejan en el buzón a mano o por SFTP. | — | Alta |
 
 ## 4. Infraestructura, CI y calidad
 
 | # | Tema | Prioridad |
 |---|---|---|
-| 4.1 | **CI en GitHub Actions**: `gofmt`, `make lint`, `go test -race`, `govulncheck`, `gitleaks`, migraciones up/down y `sqlc-vet`. | Alta |
+| 4.1 | **MVP (D3).** **CI en GitHub Actions**: `gofmt`, `make lint`, `go test -race`, `govulncheck`, `gitleaks`, migraciones up/down y `sqlc-vet`. | Alta |
 | 4.2 | **Tests de integración con `testcontainers-go`** (como indica el README), en lugar de depender de `TEST_DB_DSN`. | Media |
-| 4.3 | **Entorno de desarrollo completo**: `deploy/docker-compose.dev.yml` solo levanta PostgreSQL; falta el back-end con el volumen del vault. | Media |
-| 4.4 | **Dockerfile** del back-end (imagen *distroless* multi-arch). Debe incluir `xmllint` (libxml2), que usa el validador XSD: una imagen *distroless* sin él no sirve. | Media |
+| 4.3 | **MVP (D2).** **Docker Compose único** con el motor y Nextcloud: `deploy/docker-compose.dev.yml` solo levanta PostgreSQL y `deploy/nextcloud/` solo Nextcloud; falta un compose que los una con los servicios `ingest` y `worker`. | Alta |
+| 4.4 | **MVP (D1).** **Dockerfile** del motor. Debe incluir `xmllint` (libxml2), que usa el validador XSD. Decidido: `debian:bookworm-slim` + `libxml2-utils` con usuario sin privilegios en lugar de *distroless*, que no lo trae. | Alta |
 | 4.5 | **`.golangci.yml`**: ahora se usan los linters por defecto de golangci-lint v2.15.0. | Baja |
 | 4.6 | **`make fetch-xsd`** solo muestra instrucciones; los XSD y ejemplos oficiales se copian a mano en `xsd/` (excluidos de git). | Baja |
 | 4.7 | **Corpus de fuzzing**: ejecutar `FuzzEIACDecoder` periódicamente (p. ej. en un job nocturno). | Baja |
@@ -66,8 +69,9 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 
 | # | Tema | Prioridad |
 |---|---|---|
-| 5.1 | **README**: actualizar el ticket CC-12 (las fechas EIAC son `xs:dateTime`, no `AAAAMMDD`; los tipos del puerto están en `ports`, no en `eiac`; los importes usan `domain.Importe` en céntimos) y la sección 2.3, que cita `readme.md` en minúsculas. | Media |
-| 5.2 | **README §7 Pull Requests**: sustituir el plan por las PR reales (PR #1 de CC-05 y la de CC-12). | Media |
+| 5.1 | ✅ **README**: actualizar el ticket CC-12 (las fechas EIAC son `xs:dateTime`, no `AAAAMMDD`; los tipos del puerto están en `ports`, no en `eiac`; los importes usan `domain.Importe` en céntimos) y la sección 2.3, que cita `readme.md` en minúsculas. | Media |
+| 5.2 | ✅ **README §7 Pull Requests**: lista de las PR reales (#1 a #20). | Media |
 | 5.3 | **`prompts.md`**: completar las secciones vacías (los prompts de CC-05, CC-12, documentación y PR ya están). | Baja |
-| 5.4 | **PR #1 (CC-05)** abierta pendiente de revisión. CC-12 está en la rama `feat/cc-12-eiac-v06`, creada encima de la de CC-05: al fusionar la #1 hay que rebasarla sobre `main`. | Alta |
-| 5.5 | **Capturas o vídeo** del MVP en la sección 1.3 del README. | Baja |
+| 5.4 | ✅ **PR #1 (CC-05)** y CC-12 fusionadas en `main` (#1 a #3). | Alta |
+| 5.5 | **MVP (D6).** **Guía de despliegue con el compose y capturas o vídeo** del MVP en el README (§1.3 y §1.4). | Media |
+| 5.6 | ✅ **`CLAUDE.md`** con la regla de dependencias, sqlc, incidencias con XPath, goldens y la obligación de mantener la documentación (revisión de la primera entrega). | Media |
