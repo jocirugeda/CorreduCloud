@@ -127,18 +127,14 @@ func Cliente(f ports.FichaClienteVault) (Nota, error) {
 
 // Poliza genera la nota de una póliza.
 func Poliza(n ports.NotaPolizaVault) (Nota, error) {
-	// Muestra los pendientes, el último ejercicio entero y un resumen del
-	// resto: su `actualizado` sale de lo que muestra, no de todos los recibos,
-	// para que un cambio en un recibo de un año cerrado no la reescriba.
+	// Muestra los pendientes, el último ejercicio entero y un resumen por
+	// ejercicio (recuentos, pendientes y primas) que depende de todos los
+	// recibos: su `actualizado` es el del recibo más reciente. El detalle de
+	// cada ejercicio va en su nota «Recibos <año>».
 	res := resumenRecibos(n)
 	ts := []time.Time{actualizadoPoliza(n.Poliza)}
-	for _, r := range res.Pendientes {
+	for _, r := range n.Recibos {
 		ts = append(ts, r.Actualizado)
-	}
-	if res.Ultimo != nil {
-		for _, r := range res.Ultimo.Recibos {
-			ts = append(ts, r.Actualizado)
-		}
 	}
 	for _, s := range n.Siniestros {
 		ts = append(ts, s.Actualizado)

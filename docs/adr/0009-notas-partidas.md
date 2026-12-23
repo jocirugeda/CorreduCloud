@@ -27,8 +27,10 @@ Cada canal escribe solo los ficheros cuyo contenido cambia, y Nextcloud y su cli
    | SINIESTRO | `mensaje/<id>` | `…/<siniestro>/Tramitación/<fecha> <siniestro> <id>.md`: un mensaje con sus adjuntos |
    | COMPANIA | `ramo/<código>` | `Compañías/<compañía>/<compañía> - <ramo> (<código>).md`: pólizas del ramo |
 
+   `<siniestro>` es el nombre de la nota del siniestro, que añade al número la referencia de la póliza: el número solo es único por compañía, y los enlaces de Obsidian van por nombre.
+
 2. **Notas principales pequeñas** y `actualizado` calculado solo con lo que muestran:
-   - la **póliza** lleva los recibos por cobrar (pendientes y devueltos), el último ejercicio con recibos entero y un resumen con enlace de cada ejercicio. No usa el reloj: el «último ejercicio» es el último con recibos. Un cambio en un recibo de un año cerrado y ya cobrado solo reescribe la nota de su ejercicio;
+   - la **póliza** lleva los recibos por cobrar (pendientes y devueltos), el último ejercicio con recibos entero y un resumen con enlace de cada ejercicio. No usa el reloj: el «último ejercicio» es el último con recibos. Su `actualizado` es el del recibo más reciente, porque el resumen por ejercicio (recuentos, pendientes y primas) depende de todos. Un cambio en un recibo de un año cerrado reescribe la nota de su ejercicio y la de la póliza (ligera), pero ya no la de los demás ejercicios;
    - el **siniestro**, sus datos, el último movimiento y un índice de mensajes y movimientos;
    - la **compañía** pasa a `Compañías/<compañía>/<compañía>.md`, con el resumen por ramo.
    - Las notas de recibo pasan a `Recibos/<año>/`. Los nombres no cambian, así que los wikilinks siguen valiendo.

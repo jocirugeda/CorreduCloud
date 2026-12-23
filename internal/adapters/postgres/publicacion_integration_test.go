@@ -34,7 +34,7 @@ var (
 	reEnlace       = regexp.MustCompile(`\[\[([^\]|#\\]+)`) // el alias de las tablas va tras «\|»
 	// Notas de movimiento de un siniestro: llevan la fecha y la hora de
 	// llegada del objeto EIAC (la de la ingesta del test).
-	reNombreMovimiento = regexp.MustCompile(`\d{4}-\d{2}-\d{2}( \S+ \d{3} (?:Siniestro|Mensaje))`)
+	reNombreMovimiento = regexp.MustCompile(`\d{4}-\d{2}-\d{2}( [^\n/\[\]|]+? \d{3} (?:Siniestro|Mensaje))`)
 	reRecibidoProp     = regexp.MustCompile(`(?m)^recibido: .*$`)
 	reHoraMovimiento   = regexp.MustCompile(`(\| \d+ \| |\((?:Siniestro|Mensaje), )\d{4}-\d{2}-\d{2} \d{2}:\d{2}`)
 )

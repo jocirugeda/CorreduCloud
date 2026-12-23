@@ -113,8 +113,8 @@ Ninguna nota lleva propiedades YAML ni etiquetas: los datos ya están en el cuer
 | Recibos de un ejercicio | `…/Recibos/<AAAA>/Recibos <AAAA> <póliza>.md` | Tabla de los recibos de ese año de efecto y totales | cambia un recibo de ese año |
 | Recibo | `…/Recibos/<AAAA>/<AAAA-MM> <compañía>-<nº> <recibo>.md` | Datos del recibo, liquidación y `Datos EIAC` | cambia el recibo |
 | Siniestro | `…/Siniestros/<nº> <compañía>-<nº>/<…>.md` | Descripción, último movimiento, índice de mensajes y de movimientos | llega un movimiento o un mensaje del siniestro |
-| Movimiento | `…/Siniestros/<…>/Movimientos/<fecha> <nº> <orden> <objeto>.md` | `Datos EIAC` de un objeto recibido | nunca, una vez escrito |
-| Mensaje | `…/Siniestros/<…>/Tramitación/<fecha> <nº> <id>.md` | El mensaje V07.1 con enlace a sus adjuntos | nunca, una vez escrito |
+| Movimiento | `…/Siniestros/<…>/Movimientos/<fecha> <siniestro> <orden> <objeto>.md` | `Datos EIAC` de un objeto recibido | nunca, una vez escrito |
+| Mensaje | `…/Siniestros/<…>/Tramitación/<fecha> <siniestro> <id>.md` | El mensaje V07.1 con enlace a sus adjuntos | nunca, una vez escrito |
 | Informe de ingesta | `_EIAC/Informes/<fecha> <fichero> (<sha>).md` | Resultado del fichero e incidencias | solo al procesarse el fichero |
 
 ### Conversión de la sintaxis de Obsidian

@@ -45,6 +45,9 @@ func Estaticos() ([]FicheroFijo, error) {
 // coincide con una de ellas (nadie lo ha editado) por la versión actual; si
 // no coincide, lo deja como está. Así un vault existente recibe los paneles
 // nuevos sin perder los que un usuario haya adaptado.
+//
+// Al cambiar un fichero fijo, añade aquí el SHA-256 de la versión que se
+// sustituye (la de main), o los vaults existentes conservarán la antigua.
 var EstaticosAnteriores = map[string][]string{
 	"Inicio.md": {
 		"08265e9560abd45ad6a8f59461cd030a64be4ba95eb149892c997bab6078c389",

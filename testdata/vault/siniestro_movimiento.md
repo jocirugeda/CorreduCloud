@@ -15,7 +15,7 @@ tags:
   - tipo_doc/siniestro_movimiento
 ---
 
-# 2026-11-16 2026-0042 001 Siniestro
+# 2026-11-16 2026-0042 MAPFRE-0960123456 001 Siniestro
 
 > [!warning] Nota generada automáticamente desde CorreduCloud. No editar: los cambios se pierden en la próxima publicación.
 

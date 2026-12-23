@@ -184,11 +184,14 @@ type VistaSiniestro struct {
 
 func vistaSiniestro(s ports.SiniestroVault) VistaSiniestro {
 	v := VistaSiniestro{SiniestroVault: s}
+	// El número de siniestro solo es único por compañía: el nombre lleva la
+	// referencia de la póliza, como la nota del siniestro.
+	ref := NombreSiniestro(s)
 	for i := range s.Objetos {
 		o := &s.Objetos[i]
 		v.Movimientos = append(v.Movimientos, MovimientoSiniestro{
 			N:      i + 1,
-			Nombre: nombreNota(fmt.Sprintf("%s %s %03d %s", o.Recibido.In(Madrid).Format("2006-01-02"), s.Numero, i+1, o.Objeto.Nombre)),
+			Nombre: nombreNota(fmt.Sprintf("%s %s %03d %s", o.Recibido.In(Madrid).Format("2006-01-02"), ref, i+1, o.Objeto.Nombre)),
 			Objeto: o,
 		})
 	}
@@ -206,7 +209,7 @@ func vistaSiniestro(s ports.SiniestroVault) VistaSiniestro {
 		}
 		v.Tramites = append(v.Tramites, TramiteSiniestro{
 			Clave:        clave,
-			Nombre:       nombreNota(m.Fecha.In(Madrid).Format("2006-01-02") + " " + s.Numero + " " + clave),
+			Nombre:       nombreNota(m.Fecha.In(Madrid).Format("2006-01-02") + " " + ref + " " + clave),
 			MensajeVault: m,
 		})
 	}

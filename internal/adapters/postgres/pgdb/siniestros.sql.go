@@ -153,7 +153,7 @@ func (q *Queries) InsertNotaSiniestro(ctx context.Context, arg InsertNotaSiniest
 const listNotasSiniestro = `-- name: ListNotasSiniestro :many
 SELECT id, siniestro_id, fecha, texto, origen, id_mensaje, sistema, ambito, titulo, titulo_entidad, origen_fichero_id FROM nota_siniestro
 WHERE siniestro_id = $1
-ORDER BY fecha
+ORDER BY fecha, id
 `
 
 func (q *Queries) ListNotasSiniestro(ctx context.Context, siniestroID uuid.UUID) ([]NotaSiniestro, error) {
