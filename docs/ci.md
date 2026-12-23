@@ -16,7 +16,7 @@ Qué comprueba la integración continua, cómo reproducirlo en local, y las herr
 
 Go es `stable`: `go.mod` fija la versión mínima y `stable` trae los parches de seguridad de la biblioteca estándar, que `govulncheck` exigiría. Si tu Go local es más antiguo, `make vuln` puede avisar de vulnerabilidades del propio Go ya corregidas: actualízalo.
 
-Los XSD oficiales no están en el repositorio, así que en CI se omiten los tests que los necesitan (`TestPublicacionVault` y los del validador XSD). Ejecútalos en local con `xsd/` completo antes de tocar la ingesta o el publicador.
+Los XSD oficiales no están en el repositorio, así que en CI se omiten los tests que los necesitan (`TestPublicacionVault`, los del validador XSD, los de los ejemplos oficiales de CIMA y `TestSplitPorTipo*`). Ejecútalos en local con `xsd/` completo antes de tocar la ingesta o el publicador.
 
 ## Tests de integración con PostgreSQL
 
