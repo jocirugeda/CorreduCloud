@@ -8,6 +8,7 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | [base-de-datos.md](base-de-datos.md) | Esquema PostgreSQL, migraciones, consultas sqlc, semillas y tests (CC-05) |
 | [eiac-v06.md](eiac-v06.md) | Lector EIAC V06 de pólizas: cabecera, streaming, mapeo a dominio, incidencias y tests (CC-12) |
 | [ingesta.md](ingesta.md) | Ingesta de ficheros EIAC: buzón, validación XSD, caso de uso `IngestFile`, repositorio y estados |
+| [ajuste_alcance_Pendientes.md](ajuste_alcance_Pendientes.md) | **Alcance del MVP** tras la revisión de la primera entrega (un Docker Compose con el motor y Nextcloud), estado del proyecto, puntos de la revisión y tareas D1–D6 para cerrarlo |
 | [PENDIENTES.md](PENDIENTES.md) | Temas por confirmar, decidir o implementar |
 | [obsidian-vault.md](obsidian-vault.md) | Diseño del vault de Obsidian que genera el publicador y puntos abiertos (CC-21) |
 | [publicador.md](publicador.md) | Publicador: worker de outbox, escritura de notas, renombrados, `bootstrap-vault`, réplica en Nextcloud, versión Markdown puro, agenda CardDAV y tests (CC-21) |
@@ -38,7 +39,9 @@ Esta carpeta documenta lo que **ya está implementado** y lo que queda pendiente
 | Publicación en Nextcloud: agenda de contactos CardDAV (`contactos`, F6) | ✅ | `internal/app/contactos.go`, `internal/adapters/nextcloud/carddav.go`, `internal/render/vcard.go` |
 | Wiki de la cartera para una IA local, con datos personales minimizados (`ia_local`) | ✅ | `internal/app/ia_local.go`, `internal/render/ia_local.go`; ver [ia-local.md](ia-local.md) |
 | Despliegue de Nextcloud con Markdown Wiki | ✅ | [deploy/nextcloud/](../deploy/nextcloud/README.md) |
-| API REST y subcomandos `serve` y `reprocess` | ⏳ | PENDIENTES 3.8 y 3.9 |
+| Contrato de la API administrativa | ✅ | [`api/openapi.yaml`](../api/openapi.yaml) |
+| API REST y subcomandos `serve` y `reprocess` | ⏳ V2 | PENDIENTES 3.8 y 3.9 |
+| Dockerfile del motor, compose único con Nextcloud y CI | ⏳ MVP | [ajuste_alcance_Pendientes.md](ajuste_alcance_Pendientes.md#4-pendientes-para-cerrar-el-mvp) (D1–D3) |
 
 ## Estructura del repositorio
 

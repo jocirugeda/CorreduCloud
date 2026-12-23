@@ -1,0 +1,129 @@
+# Contrato de la API administrativa de CorreduCloud (V2: el subcomando
+# `serve` aún no está implementado; ver docs/ajuste_alcance_Pendientes.md).
+# Los handlers se validarán contra este fichero con kin-openapi.
+openapi: 3.0.3
+info:
+  title: CorreduCloud Admin API
+  version: 1.0.0
+servers:
+  - url: https://api.correducloud.example/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /eiac/files:
+    post:
+      summary: Subir un fichero EIAC para su procesamiento
+      operationId: uploadEiacFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '202':
+          description: Fichero aceptado y encolado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EiacFile' }
+        '409':
+          description: Fichero ya procesado (mismo SHA-256)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: XML inválido o versión EIAC no soportada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /eiac/files/{id}:
+    get:
+      summary: Consultar estado e incidencias de un fichero
+      operationId: getEiacFile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Estado del fichero
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EiacFile'
+                  - type: object
+                    properties:
+                      incidencias:
+                        type: array
+                        items: { $ref: '#/components/schemas/Incidencia' }
+        '404': { description: No encontrado }
+  /clientes/{documento}:
+    get:
+      summary: Vista 360º de un cliente por NIF/NIE/CIF
+      operationId: getCliente360
+      parameters:
+        - { name: documento, in: path, required: true, schema: { type: string, example: 12345678Z } }
+      responses:
+        '200':
+          description: Cliente con pólizas, recibos pendientes y siniestros abiertos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cliente360' }
+        '404': { description: Cliente no encontrado }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    EiacFile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombreOriginal: { type: string }
+        sha256: { type: string }
+        versionEiac: { type: string, enum: [V06, V07.1] }
+        tipoMensaje:
+          type: string
+          description: >-
+            Tipo de proceso EIAC del fichero. MIXTO: varios tipos en un mismo fichero,
+            que se desglosa en un fichero por tipo (cada parte tiene su propio registro).
+            LIQUIDACION está fuera de alcance: el fichero queda RECHAZADO con la
+            incidencia SIN_LECTOR.
+          enum: [POLIZA, RECIBO, SINIESTRO, LIQUIDACION, MENSAJE, MIXTO]
+        estado: { type: string, enum: [RECIBIDO, VALIDADO, PROCESADO, CON_AVISOS, RECHAZADO] }
+        registrosTotal: { type: integer }
+        registrosOk: { type: integer }
+        recibidoEn: { type: string, format: date-time }
+    Incidencia:
+      type: object
+      properties:
+        severidad: { type: string, enum: [ERROR, AVISO] }
+        codigo: { type: string }
+        mensaje: { type: string }
+        xpath: { type: string }
+    Cliente360:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        documento: { type: string }
+        nombreCompleto: { type: string }
+        notaVault: { type: string, description: Ruta de la ficha del cliente relativa a la raíz del vault }
+        polizas:
+          type: array
+          items:
+            type: object
+            properties:
+              compania: { type: string }
+              ramo: { type: string }
+              numeroPoliza: { type: string }
+              rol: { type: string }
+              estado: { type: string }
+              fechaVencimiento: { type: string, format: date }
+        recibosPendientes: { type: integer }
+        siniestrosAbiertos: { type: integer }
+    Error:
+      type: object
+      properties:
+        codigo: { type: string }
+        mensaje: { type: string }

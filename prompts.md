@@ -518,6 +518,48 @@ regenera la documentacion y  vuelve a publicar  por todos los canales incluyendo
 - La BD nueva cambia todos los UUID. Por eso las salvaguardas de `contactos` e `ia_local` detuvieron la sustitución completa, y hubo que repetirla con `-forzar`.
 - Una pasada final del worker deja todo igual, sin fallos.
 
+**Prompt 27** (desplegar el Nextcloud del repo con Docker, Claude Code):
+
+```
+donde estan los parametros de configuracion de nextcloud usuarios url etc
+```
+
+```
+despliega y ejecuta los procesos para ver el nextcloud desplegado por el docker
+```
+
+*Resultado:*
+
+- `deploy/nextcloud/.env` local, ignorado por git y con contraseñas aleatorias. Usa el puerto 18080, porque el 8080 lo ocupa el Nextcloud AIO.
+- `make nc-up` levanta Nextcloud 34 con PostgreSQL, Redis, cron y Markdown Wiki. El arranque crea el usuario `correducloud` y el grupo `correduria`, y comparte en solo lectura las carpetas `eiac` y `markEiac`.
+- El worker publica la cartera de ejemplo:
+  - 521 ficheros en `eiac` y 521 en `markEiac`, sin enlaces sin resolver;
+  - 44 tarjetas CardDAV;
+  - la wiki IA local, ya al día.
+
+**Prompt 28** (ajuste del alcance tras la revisión de la primera entrega, Claude Code):
+
+```
+revisa el contenido del fichero y haz un fichero que se llame ajuste_alcance_Pendientes.md en el que se refleje el estado del proyecto actualmente , y que se acota el alcance a montar un docker compose que incluya el motor de procesameinto de ficheros y el nextcloud . Revisa los puntos que indica el documento y actualiza la documentacion
+```
+
+(Adjunto: el PDF de la revisión de la primera entrega de AI4DEVS · LIDR.)
+
+*Resultado:*
+
+- `docs/ajuste_alcance_Pendientes.md`:
+  - el MVP queda en un único Docker Compose con el motor y Nextcloud, con lo que pasa a V2;
+  - el estado actual del proyecto;
+  - los puntos R1 a R11 de la revisión, cada uno con su estado;
+  - las tareas D1 a D6 para cerrar el MVP: Dockerfile, compose único, CI, test con Nextcloud, entrada por la carpeta de Nextcloud y demo.
+- `CLAUDE.md`: regla de dependencias, sqlc, incidencias con XPath, goldens y documentación viva; importa `AGENTS.md`.
+- `api/openapi.yaml`: el contrato sale del README e incluye `MIXTO` y `MENSAJE`.
+- README:
+  - columna MVP en las funcionalidades y liquidaciones fuera de alcance;
+  - tickets CC-05 (clave con `certificado`) y CC-12 (fechas `xs:dateTime`, `domain.Importe`) corregidos;
+  - estructura y lista real de PR.
+- `docs/PENDIENTES.md` y `docs/README.md` al día.
+
 ---
 
 ### 7. Pull Requests
