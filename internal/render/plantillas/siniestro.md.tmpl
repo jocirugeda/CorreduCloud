@@ -15,7 +15,7 @@ importe_reserva: {{importe $s.Reserva}}
 importe_pagado: {{importe $s.Pagado}}
 {{template "cierre" .}}
 
-# {{nombreSiniestro $s}}
+# {{nombreSiniestro $s.SiniestroVault}}
 
 {{template "aviso"}}
 
@@ -43,23 +43,31 @@ importe_pagado: {{importe $s.Pagado}}
 {{$s.Descripcion}}
 {{- end}}
 
-## Tramitación
-{{if $s.Mensajes}}
-{{- range $s.Mensajes}}
-> [!note] {{horaCorta .Fecha}}{{with .IDMensaje}} · {{.}}{{end}}{{with .TituloEntidad}} · {{celda .}}{{end}}
-{{cita .Texto}}
-{{- range .Adjuntos}}
->
-> ![[{{base .Path}}]]{{with .Descripcion}}
-> {{celda .}}{{end}}
+{{- with $s.Ultimo}}
+
+Último movimiento: [[{{.Nombre}}]] ({{.Objeto.Objeto.Nombre}}, {{horaCorta .Objeto.Recibido}}).
 {{- end}}
 
-{{end -}}
+## Tramitación
+{{if $s.Tramites}}
+Cada mensaje está en su nota, en `Tramitación/`.
+
+| Fecha | Mensaje | Título | Adjuntos |
+|---|---|---|---:|
+{{- range $s.Tramites}}
+| {{horaCorta .Fecha}} | [[{{.Nombre}}]] | {{celda .TituloEntidad}} | {{len .Adjuntos}} |
+{{- end}}
 {{else}}
 Sin mensajes.
 {{end -}}
-{{- with $s.Objetos}}
-## Datos EIAC
+{{- with $s.Movimientos}}
+## Movimientos
 
-{{objetosEIAC . 3}}
+Cada objeto EIAC recibido está completo en su nota, en `Movimientos/`.
+
+| # | Recibido | Objeto | Fichero |
+|---:|---|---|---|
+{{- range .}}
+| {{.N}} | {{horaCorta .Objeto.Recibido}} | [[{{.Nombre}}\|{{.Objeto.Objeto.Nombre}}]] | {{celda .Objeto.Fichero}} |
+{{- end}}
 {{end -}}

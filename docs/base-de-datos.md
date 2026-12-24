@@ -19,8 +19,11 @@ db/
 │   ├── 000009_mensajes_siniestro                  # mensajes V07.1 como notas del siniestro y sus adjuntos
 │   ├── 000010_recibos_eiac                        # 11 clases de recibo, liquidado y retenido por la compañía
 │   ├── 000011_publicador                          # nota de cada agregado, informes de ingesta, vault_carpeta sin tocar actualizado_en
-│   └── 000012_poliza_nueva_produccion             # fecha de efecto inicial, primer vencimiento y nueva producción (generada)
-├── queries/        # 90 consultas para sqlc, agrupadas por área
+│   ├── 000012_poliza_nueva_produccion             # fecha de efecto inicial, primer vencimiento y nueva producción (generada)
+│   ├── 000013_objeto_eiac                         # objetos EIAC completos para la sección «Datos EIAC»
+│   ├── 000014_nota_compania                       # agregado COMPANIA: nota de compañía
+│   └── 000015_partes_nota                         # notas parciales de un agregado (ADR 0009)
+├── queries/        # 105 consultas para sqlc, agrupadas por área
 └── seed/           # datos semilla idempotentes (ramos, compañías, etiquetas)
 ```
 
@@ -74,6 +77,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 - Migración `000012` (nueva producción): en `poliza`, `fecha_efecto_inicial DATE NOT NULL` (`FechaEfectoInicial`, primer efecto del contrato; `fecha_efecto` sigue siendo el del periodo en curso), `fecha_primer_vencimiento DATE` (`FechaPrimerVencimiento`, solo cuando el primer periodo no dura un año) y la columna generada `nueva_produccion BOOLEAN`: `fecha_efecto < COALESCE(fecha_primer_vencimiento, fecha_efecto_inicial + 1 año)`, es decir, la póliza está en su primer año de vida hasta la primera renovación (definición EIAC de la clase `NP`). Depende solo de las fechas, no de `now()`: pasa a `false` cuando llega la renovación (`FechaEfectoActual` del nuevo periodo). La misma regla está en `domain.Poliza.NuevaProduccion`. Las pólizas existentes toman el efecto inicial del último `movimiento_poliza.datos_origen` y, si no consta o es posterior al efecto, el efecto actual. Índice `poliza_efecto_inicial_idx` para los listados de producción por fecha de alta (`ListNuevaProduccion`). El trigger `set_actualizado_en` excluye `nueva_produccion` de la comparación (en un trigger `BEFORE` las columnas generadas aún no están calculadas).
 
 - Migración `000013` (datos EIAC completos en las notas): tabla `objeto_eiac` con el árbol de elementos de cada `<Poliza>`, `<Recibo>`, `<Siniestro>` y `<Mensaje>` recibido (`datos JSONB`: `{"n": nombre, "v": valor, "h": hijos}`), el agregado al que pertenece (`POLIZA`, `RECIBO` o `SINIESTRO`; los mensajes van con su siniestro), el elemento, el fichero en que llegó por última vez, `recibido_en` y `huella` (SHA-256 de `datos`). Un objeto idéntico no se repite para el mismo agregado: en póliza y recibo pasa a ser el último (`UpsertObjetoEIAC` actualiza `recibido_en` y `fichero_id`); en el siniestro se ignora (`InsertObjetoEIAC`). Índice `objeto_eiac_ultimo_idx (agregado, agregado_id, recibido_en DESC, id DESC)` para `GetUltimoObjetoEIAC`. Ver [obsidian-vault.md § 2.1](obsidian-vault.md#21-datos-eiac).
+- Migración `000015` ([ADR 0009](adr/0009-notas-partidas.md), notas partidas): `documento.parte VARCHAR(120) NOT NULL DEFAULT ''` identifica una nota parcial de un agregado (`''` es la nota principal): `recibos/<año>` de una póliza, `movimiento/<n>` y `mensaje/<id>` de un siniestro, `ramo/<código>` de una compañía. El índice único `documento_agregado_uk` pasa a `(agregado, agregado_id, parte)`. Encola la republicación de recibos, pólizas, siniestros y compañías con pólizas, para mover las notas a sus rutas nuevas. Al revertirla se borran las filas de las notas parciales (los ficheros quedan en el vault hasta que se borren a mano o se regenere).
 
 ## Índices
 
@@ -99,7 +103,7 @@ El código Go generado está en `internal/adapters/postgres/pgdb` (no se edita a
 | `siniestros.sql` | `UpsertSiniestro`, `GetSiniestroByNumero`, `GetSiniestro`, `SetSiniestroVaultCarpeta`, `ListSiniestrosAbiertos`, `CountSiniestrosAbiertosCliente`, `InsertNotaSiniestro`, `ListNotasSiniestro`, `ListSiniestrosByNumero`, `UpsertNotaMensaje`, `GetNotaMensaje` |
 | `documentos.sql` | `UpsertDocumento`, `GetDocumentoByVaultPath`, `MoverDocumentosCarpeta`, `ListDocumentosCliente`, `AddDocumentoEtiqueta`, `RemoveDocumentoEtiqueta`, `ListEtiquetasDocumento`, `UpsertDocumentoAdjunto`, `ListDocumentosNotaSiniestro` |
 | `outbox.sql` | `EnqueueOutbox`, `ReservarOutbox`, `MarkOutboxPublicado`, `MarkOutboxFallido` |
-| `publicador.sql` | `GetPolizaVault`, `ListIntervinientesVault`, `ListRolesCliente`, `ListRecibosPendientesTomador`, `ListSiniestrosAbiertosTomador`, `ListSiniestrosPoliza`, `ListAdjuntosSiniestro`, `GetNotaAgregado`, `UpsertNotaAgregado`, `DeleteNotaAgregado`, `DeleteEtiquetasDocumento`, `InsertEtiquetaSiFalta`, `SetEtiquetasDocumento`, `MoverCarpetasPoliza`, `MoverCarpetasSiniestro`, `EncolarDependientesCliente`, `EncolarDependientesPoliza` |
+| `publicador.sql` | `GetPolizaVault`, `ListIntervinientesVault`, `ListRolesCliente`, `ListRecibosPendientesTomador`, `ListSiniestrosAbiertosTomador`, `ListSiniestrosPoliza`, `ListAdjuntosSiniestro`, `GetNotaAgregado`, `ListPartesAgregado`, `UpsertNotaAgregado`, `DeleteNotaAgregado`, `DeleteEtiquetasDocumento`, `InsertEtiquetaSiFalta`, `SetEtiquetasDocumento`, `MoverCarpetasPoliza`, `MoverCarpetasSiniestro`, `EncolarDependientesCliente`, `EncolarDependientesPoliza` |
 | `auditoria.sql` | `SetAutorAuditoria`, `ListAuditoriaRegistro`, `ListAuditoriaCliente`, `DeleteAuditoriaCliente` |
 
 Comportamientos a tener en cuenta:

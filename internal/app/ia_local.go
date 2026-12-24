@@ -49,6 +49,7 @@ type ExportadorIA struct {
 type ResumenIA struct {
 	render.ResumenWikiIA
 	Escritos, Iguales, Borrados int
+	BytesEscritos               int64 // de los ficheros escritos (ADR 0009)
 }
 
 // Exportar deja Dir al día con la cartera.
@@ -114,6 +115,7 @@ func (e *ExportadorIA) Exportar(ctx context.Context) (ResumenIA, error) {
 		}
 		if cambiado {
 			res.Escritos++
+			res.BytesEscritos += int64(len(generado[rel]))
 		} else {
 			res.Iguales++
 		}

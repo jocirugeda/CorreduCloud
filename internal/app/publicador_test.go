@@ -20,6 +20,7 @@ import (
 type clavePub struct {
 	agregado string
 	id       uuid.UUID
+	parte    string
 }
 
 // pubFalso es un PublicacionRepo en memoria: clientes, una póliza con sus
@@ -147,19 +148,29 @@ func (r *pubFalso) Informe(context.Context, uuid.UUID) (ports.InformeVault, erro
 	return ports.InformeVault{}, ports.ErrNoEncontrado
 }
 
-func (r *pubFalso) NotaPublicada(_ context.Context, agregado string, id uuid.UUID) (ports.NotaPublicada, bool, error) {
-	n, ok := r.notas[clavePub{agregado, id}]
+func (r *pubFalso) NotaPublicada(_ context.Context, agregado string, id uuid.UUID, parte string) (ports.NotaPublicada, bool, error) {
+	n, ok := r.notas[clavePub{agregado, id, parte}]
 	return n, ok, nil
 }
 
+func (r *pubFalso) PartesPublicadas(_ context.Context, agregado string, id uuid.UUID) (map[string]ports.NotaPublicada, error) {
+	out := map[string]ports.NotaPublicada{}
+	for k, n := range r.notas {
+		if k.agregado == agregado && k.id == id && k.parte != "" {
+			out[k.parte] = n
+		}
+	}
+	return out, nil
+}
+
 func (r *pubFalso) GuardarNota(_ context.Context, n ports.NotaAGuardar) error {
-	r.notas[clavePub{n.Agregado, n.AgregadoID}] = ports.NotaPublicada{Path: n.Path, SHA256: n.SHA256}
+	r.notas[clavePub{n.Agregado, n.AgregadoID, n.Parte}] = ports.NotaPublicada{Path: n.Path, SHA256: n.SHA256}
 	r.guardadas = append(r.guardadas, n)
 	return nil
 }
 
-func (r *pubFalso) BorrarNota(_ context.Context, agregado string, id uuid.UUID) error {
-	delete(r.notas, clavePub{agregado, id})
+func (r *pubFalso) BorrarNota(_ context.Context, agregado string, id uuid.UUID, parte string) error {
+	delete(r.notas, clavePub{agregado, id, parte})
 	return nil
 }
 
@@ -260,16 +271,19 @@ func TestPublicadorReciboRegeneraPolizaYFichas(t *testing.T) {
 		carpetaMaria + "/Documentación",
 		carpetaPol + "/MAPFRE-AUT-1 (auto).md",
 		carpetaPol + "/Documentos",
-		carpetaPol + "/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
+		carpetaPol + "/Recibos/2026/2026-03 MAPFRE-AUT-1 R-1.md",
+		carpetaPol + "/Recibos/2026/Recibos 2026 MAPFRE-AUT-1 (auto).md",
 		"Clientes/87654321X - Ruiz, Pedro/87654321X - Ruiz, Pedro.md",
-		"Compañías/MAPFRE ESPAÑA (C0058).md",
+		"Compañías/MAPFRE ESPAÑA (C0058)/MAPFRE ESPAÑA (C0058).md",
+		"Compañías/MAPFRE ESPAÑA (C0058)/MAPFRE ESPAÑA (C0058) - sin ramo.md",
 	} {
 		if !existe(t, dir, rel) {
 			t.Errorf("falta %s", rel)
 		}
 	}
-	// Recibo, póliza, compañía y dos fichas: cada nota una sola vez.
-	if len(repo.guardadas) != 5 {
+	// Recibo, póliza y sus recibos de 2026, compañía y su ramo, y dos fichas:
+	// cada nota una sola vez.
+	if len(repo.guardadas) != 7 {
 		t.Errorf("notas guardadas: %d", len(repo.guardadas))
 	}
 
@@ -357,7 +371,7 @@ func TestPublicadorRenombraCliente(t *testing.T) {
 	for _, rel := range []string{
 		nueva + "/12345678Z - García Lopez, María.md",
 		nueva + "/Documentación/dni.pdf",
-		nueva + "/Pólizas/MAPFRE-AUT-1 (auto)/Recibos/2026-03 MAPFRE-AUT-1 R-1.md",
+		nueva + "/Pólizas/MAPFRE-AUT-1 (auto)/Recibos/2026/2026-03 MAPFRE-AUT-1 R-1.md",
 	} {
 		if !existe(t, dir, rel) {
 			t.Errorf("falta %s", rel)
@@ -523,5 +537,49 @@ func TestPublicadorPanelesDGSFPNoBloquean(t *testing.T) {
 	}
 	if existe(t, dir2, "Paneles/DGSFP/2204") {
 		t.Error("ejercicio fuera de rango: sin paneles")
+	}
+}
+
+// Un ejercicio que se queda sin recibos retira su nota (ADR 0009), y retirar
+// la póliza retira también las notas de sus ejercicios.
+func TestPublicadorRetiraPartesObsoletas(t *testing.T) {
+	ctx := context.Background()
+	repo := nuevoPub()
+	dir := t.TempDir()
+	pub := &app.Publicador{Repo: repo, Vault: vault.Store{Dir: dir}}
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	if _, err := pub.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	anio2026 := carpetaPol + "/Recibos/2026/Recibos 2026 MAPFRE-AUT-1 (auto).md"
+	if !existe(t, dir, anio2026) {
+		t.Fatalf("falta %s", anio2026)
+	}
+
+	repo.recibos[0].FechaEfecto = dia("2025-03-01")
+	repo.encolar(ports.AgregadoRecibo, repo.recibos[0].ID)
+	if _, err := pub.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if existe(t, dir, anio2026) || existe(t, dir, carpetaPol+"/Recibos/2026/2026-03 MAPFRE-AUT-1 R-1.md") {
+		t.Error("quedan la nota del ejercicio 2026 o el recibo en su carpeta anterior")
+	}
+	if !existe(t, dir, carpetaPol+"/Recibos/2025/Recibos 2025 MAPFRE-AUT-1 (auto).md") {
+		t.Error("falta la nota del ejercicio 2025")
+	}
+
+	repo.cola = append(repo.cola, ports.EventoOutbox{
+		ID: int64(len(repo.cola) + 1), Agregado: ports.AgregadoPoliza, AgregadoID: repo.poliza.ID, Evento: ports.EventoDelete,
+	})
+	if _, err := pub.Vaciar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if existe(t, dir, carpetaPol+"/Recibos/2025/Recibos 2025 MAPFRE-AUT-1 (auto).md") {
+		t.Error("retirar la póliza debe retirar las notas de sus ejercicios")
+	}
+	for k := range repo.notas {
+		if k.agregado == ports.AgregadoPoliza {
+			t.Errorf("queda registrada la nota %+v", k)
+		}
 	}
 }

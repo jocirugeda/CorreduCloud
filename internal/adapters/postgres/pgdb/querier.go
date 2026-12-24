@@ -46,7 +46,8 @@ type Querier interface {
 	GetEtiquetaByNombre(ctx context.Context, nombre string) (Etiquetum, error)
 	GetFicheroEIAC(ctx context.Context, id uuid.UUID) (FicheroEiac, error)
 	GetFicheroEIACBySHA256(ctx context.Context, sha256 string) (FicheroEiac, error)
-	// Nota que el publicador generó para un agregado.
+	// Nota que el publicador generó para un agregado ('' la principal, o una
+	// parte: 'recibos/2026', 'ramo/2101'…).
 	GetNotaAgregado(ctx context.Context, arg GetNotaAgregadoParams) (Documento, error)
 	GetNotaMensaje(ctx context.Context, arg GetNotaMensajeParams) (NotaSiniestro, error)
 	GetPoliza(ctx context.Context, id uuid.UUID) (Poliza, error)
@@ -102,6 +103,8 @@ type Querier interface {
 	ListNuevaProduccion(ctx context.Context, arg ListNuevaProduccionParams) ([]ListNuevaProduccionRow, error)
 	// Todos los objetos de un agregado por orden de llegada: los del siniestro.
 	ListObjetosEIAC(ctx context.Context, arg ListObjetosEIACParams) ([]ListObjetosEIACRow, error)
+	// Notas parciales publicadas de un agregado (sin la principal).
+	ListPartesAgregado(ctx context.Context, arg ListPartesAgregadoParams) ([]ListPartesAgregadoRow, error)
 	// Pólizas de un cliente con cualquier rol, para la ficha 360º.
 	ListPolizasCliente(ctx context.Context, clienteID uuid.UUID) ([]ListPolizasClienteRow, error)
 	// Pólizas de una compañía con su ramo y su tomador (el primero por

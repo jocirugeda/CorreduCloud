@@ -70,7 +70,7 @@ views:
 	}
 	for _, want := range []string{
 		"# Primas\n",
-		"(`Paneles/DGSFP/Primas.base`) convertido a tablas con los datos del 2026-12-16",
+		"(`Paneles/DGSFP/Primas.base`) convertido a tablas con los datos de la última publicación ([Actualización](../Actualizaci%C3%B3n.md))",
 		"DGSFP: primas del ejercicio anterior. Segunda línea.",
 		"  - `fecha_efecto.year == today().year - 1`",
 		"## Todos (3)",
@@ -90,6 +90,9 @@ views:
 		if !strings.Contains(s, want) {
 			t.Errorf("falta %q en:\n%s", want, s)
 		}
+	}
+	if strings.Contains(s, "2026-12-16") { // ADR 0009: la fecha va solo en Paneles/Actualización.md
+		t.Errorf("el panel no debe llevar la fecha:\n%s", s)
 	}
 	if strings.Contains(s, "[[") || strings.Contains(s, "R4") || strings.Contains(s, "R5") {
 		t.Errorf("sobran wikilinks o notas filtradas:\n%s", s)

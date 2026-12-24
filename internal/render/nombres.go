@@ -118,9 +118,10 @@ func RutaNotaCarpeta(carpeta string) string {
 	return carpeta + "/" + path.Base(carpeta) + extNota
 }
 
-// RutaRecibo es la nota del recibo, en Recibos/ de la carpeta de su póliza.
+// RutaRecibo es la nota del recibo, en Recibos/<AAAA>/ de la carpeta de su
+// póliza, por el año de efecto (ADR 0009).
 func RutaRecibo(carpetaPoliza string, r ports.ReciboVault) string {
-	return carpetaPoliza + "/" + SubcarpetaRecibos + "/" + NombreRecibo(r) + extNota
+	return CarpetaRecibosAnio(carpetaPoliza, r.FechaEfecto.Year()) + "/" + NombreRecibo(r) + extNota
 }
 
 // RutaInforme es la nota del informe de ingesta de un fichero.

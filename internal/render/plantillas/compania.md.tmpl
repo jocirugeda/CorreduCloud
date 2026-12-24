@@ -29,18 +29,12 @@ ramos:
 
 Vigentes son las pólizas en estado VIGENTE; la prima es la prima total de la póliza (las que no la informan no suman).
 
+Las pólizas de cada ramo están en su nota, en esta misma carpeta.
+
 | Ramo | Código | Pólizas | Vigentes | Prima vigente |
 |---|---|---:|---:|---:|
 {{- range $d.Ramos}}
-| {{celda .Nombre}} | {{.Codigo}} | {{len .Polizas}} | {{.Vigentes}} | {{importe .PrimaVigente}} |
+| [[{{ramoCompania $c .}}\|{{celda .Nombre}}]] | {{.Codigo}} | {{len .Polizas}} | {{.Vigentes}} | {{importe .PrimaVigente}} |
 {{- end}}
 | **Total** | | {{len $d.Polizas}} | {{$d.Vigentes}} | {{importe $d.PrimaVigente}} |
-{{range $d.Ramos}}
-## {{celda .Nombre}} ({{.Codigo}})
 
-| Póliza | Tomador | Estado | Efecto | Vencimiento | Prima total |
-|---|---|---|---|---|---:|
-{{- range .Polizas}}
-| [[{{nombrePoliza .}}]] | [[{{nombreCliente .Tomador}}]] | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
-{{- end}}
-{{end}}

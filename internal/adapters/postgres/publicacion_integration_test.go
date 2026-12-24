@@ -31,7 +31,12 @@ var (
 	// Hora a la que llegó cada objeto EIAC (sección "Datos EIAC").
 	reRecibidoEIAC = regexp.MustCompile(`( recibido en .* el )\d{4}-\d{2}-\d{2} \d{2}:\d{2}\.`)
 	reInforme      = regexp.MustCompile(`_EIAC/Informes/\d{4}-\d{2}-\d{2} `)
-	reEnlace       = regexp.MustCompile(`\[\[([^\]|#]+)`)
+	reEnlace       = regexp.MustCompile(`\[\[([^\]|#\\]+)`) // el alias de las tablas va tras «\|»
+	// Notas de movimiento de un siniestro: llevan la fecha y la hora de
+	// llegada del objeto EIAC (la de la ingesta del test).
+	reNombreMovimiento = regexp.MustCompile(`\d{4}-\d{2}-\d{2}( [^\n/\[\]|]+? \d{3} (?:Siniestro|Mensaje))`)
+	reRecibidoProp     = regexp.MustCompile(`(?m)^recibido: .*$`)
+	reHoraMovimiento   = regexp.MustCompile(`(\| \d+ \| |\((?:Siniestro|Mensaje), )\d{4}-\d{2}-\d{2} \d{2}:\d{2}`)
 )
 
 // enlacesRotos devuelve los wikilinks de las notas del vault que no
@@ -84,7 +89,7 @@ func volcarVault(t *testing.T, dir string) string {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		arbol = append(arbol, reInforme.ReplaceAllString(rel, "_EIAC/Informes/<fecha> "))
+		arbol = append(arbol, reNombreMovimiento.ReplaceAllString(reInforme.ReplaceAllString(rel, "_EIAC/Informes/<fecha> "), "<fecha>$1"))
 		if d.IsDir() || !strings.HasSuffix(rel, ".md") || strings.HasPrefix(rel, "_EIAC/") {
 			return nil
 		}
@@ -95,7 +100,10 @@ func volcarVault(t *testing.T, dir string) string {
 		s := reUUID.ReplaceAllString(string(b), "<uuid>")
 		s = reActualizado.ReplaceAllString(s, "actualizado: <hora>")
 		s = reRecibidoEIAC.ReplaceAllString(s, "${1}<hora>.")
-		notas = append(notas, "==> "+rel+" <==\n"+s)
+		s = reNombreMovimiento.ReplaceAllString(s, "<fecha>$1")
+		s = reRecibidoProp.ReplaceAllString(s, "recibido: <hora>")
+		s = reHoraMovimiento.ReplaceAllString(s, "${1}<hora>")
+		notas = append(notas, "==> "+reNombreMovimiento.ReplaceAllString(rel, "<fecha>$1")+" <==\n"+s)
 		return nil
 	})
 	if err != nil {

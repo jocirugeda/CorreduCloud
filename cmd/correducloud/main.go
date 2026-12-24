@@ -215,12 +215,12 @@ func bootstrapVault(ctx context.Context, args []string, stderr io.Writer) error 
 
 	escritos, err := app.BootstrapVault(ctx, vault.Store{Dir: cfg.VaultDir})
 	for _, f := range escritos {
-		log.InfoContext(ctx, "fichero creado", "vault", cfg.VaultDir, "fichero", f)
+		log.InfoContext(ctx, "fichero fijo escrito (nuevo o versión anterior sin editar)", "vault", cfg.VaultDir, "fichero", f)
 	}
 	if err != nil {
 		return err
 	}
-	log.InfoContext(ctx, "vault preparado", "vault", cfg.VaultDir, "creados", len(escritos))
+	log.InfoContext(ctx, "vault preparado", "vault", cfg.VaultDir, "escritos", len(escritos))
 	return nil
 }
 
@@ -499,7 +499,7 @@ func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.
 			res, err := c.ia.Exportar(ctx)
 			log.InfoContext(ctx, "wiki para la IA local generada", "dir", c.ia.Dir, "privacidad", c.ia.Privacidad,
 				"ficheros", res.Ficheros, "clientes", res.Clientes, "polizas", res.Polizas,
-				"escritos", res.Escritos, "iguales", res.Iguales, "borrados", res.Borrados)
+				"escritos", res.Escritos, "bytes_escritos", res.BytesEscritos, "iguales", res.Iguales, "borrados", res.Borrados)
 			switch {
 			case errors.Is(err, app.ErrCorpusVacio):
 				// Instalación nueva o BD equivocada: no se toca la wiki ni su
@@ -525,8 +525,9 @@ func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.
 		if c.exportar != nil {
 			res, err := c.exportar.Exportar(ctx)
 			log.InfoContext(ctx, "versión Markdown generada", "dir", c.exportar.Dir,
-				"notas", res.Notas, "ficheros", res.Ficheros, "escritos", res.Escritos, "iguales", res.Iguales,
-				"borrados", res.Borrados, "enlaces", res.Enlaces, "sin_resolver", res.SinResolver)
+				"notas", res.Notas, "ficheros", res.Ficheros, "escritos", res.Escritos, "bytes_escritos", res.BytesEscritos,
+				"iguales", res.Iguales, "borrados", res.Borrados, "paneles", res.Paneles, "partes_paneles", res.PartesPaneles,
+				"enlaces", res.Enlaces, "sin_resolver", res.SinResolver)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))
 				continue // no se replica una versión a medias
@@ -535,7 +536,7 @@ func publicarCanales(ctx context.Context, canales []canalPublicacion, log *slog.
 		if c.rep != nil {
 			res, err := c.rep.Replicar(ctx)
 			log.InfoContext(ctx, "réplica en Nextcloud", "canal", c.nombre, "destino", c.rep.Destino.Nombre(),
-				"ficheros", res.Ficheros, "subidos", res.Subidos, "iguales", res.Iguales,
+				"ficheros", res.Ficheros, "subidos", res.Subidos, "bytes_subidos", res.BytesSubidos, "iguales", res.Iguales,
 				"carpetas", res.Carpetas, "borrados", res.Borrados, "fallidos", res.Fallidos)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("canal %s: %w", c.nombre, err))

@@ -1,6 +1,9 @@
 package render_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +58,29 @@ func TestPanelesDGSFPAnio(t *testing.T) {
 		md, res := render.PanelMarkdown(f.Path, f.Contenido, notas, func(string, string) (string, bool) { return "", false }, hoy)
 		if len(res.Avisos) != 0 || res.Filas == 0 || strings.Contains(string(md), "R25") {
 			t.Errorf("%s: %+v\n%s", f.Path, res, md)
+		}
+	}
+}
+
+// Las versiones anteriores de un fichero fijo son de un fichero que existe y
+// no incluyen la actual (si no, bootstrap-vault lo reescribiría siempre).
+func TestEstaticosAnteriores(t *testing.T) {
+	fijos, err := render.Estaticos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual := map[string]string{}
+	for _, f := range fijos {
+		h := sha256.Sum256(f.Contenido)
+		actual[f.Path] = hex.EncodeToString(h[:])
+	}
+	for rel, anteriores := range render.EstaticosAnteriores {
+		sha, ok := actual[rel]
+		if !ok {
+			t.Errorf("%s no es un fichero fijo", rel)
+		}
+		if slices.Contains(anteriores, sha) {
+			t.Errorf("%s: la versión actual figura entre las anteriores", rel)
 		}
 	}
 }

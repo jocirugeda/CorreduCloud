@@ -320,6 +320,9 @@ func partes(p string) []string {
 	return strings.Split(p, "/")
 }
 
+// MaxInformesInicio son los informes de ingesta que lista la portada.
+const MaxInformesInicio = 20
+
 // InicioMarkdownPuro genera la portada de la versión Markdown: sustituye al
 // Inicio.md del vault, cuyos paneles embebidos y etiquetas son de Obsidian,
 // por índices de paneles, clientes e informes de ingesta con enlaces
@@ -327,7 +330,8 @@ func partes(p string) []string {
 func InicioMarkdownPuro(clientes, informes, paneles []string) []byte {
 	var b bytes.Buffer
 	b.WriteString("# CorreduCloud\n\n")
-	b.WriteString("> **Información.** Versión en Markdown de la cartera de la correduría, generada por CorreduCloud a partir de la base de datos. Se regenera sola: no la edites. Los paneles (vencimientos, recibos pendientes, siniestros abiertos, declaración a la DGSFP…) son tablas a fecha de la última publicación.\n\n")
+	fmt.Fprintf(&b, "> **Información.** Versión en Markdown de la cartera de la correduría, generada por CorreduCloud a partir de la base de datos. Se regenera sola: no la edites. Los paneles (vencimientos, recibos pendientes, siniestros abiertos, declaración a la DGSFP…) son tablas con los datos de la última publicación: su fecha está en [%s](%s).\n\n",
+		NotaActualizacion, RutaRelativa(".", RutaActualizacion))
 	lista := func(titulo string, rutas []string, vacio string) {
 		fmt.Fprintf(&b, "## %s (%d)\n\n", titulo, len(rutas))
 		for _, r := range rutas {
@@ -340,6 +344,19 @@ func InicioMarkdownPuro(clientes, informes, paneles []string) []byte {
 	}
 	lista("Paneles", paneles, "Sin paneles.")
 	lista("Clientes", clientes, "Sin clientes publicados.")
-	lista("Informes de ingesta", informes, "Sin informes.")
+	// Solo los últimos informes: la portada no cambia con cada fichero
+	// recibido más que en esta lista corta (ADR 0009). Todos, por mes, en el
+	// panel Informes de ingesta.
+	if len(informes) > MaxInformesInicio {
+		fmt.Fprintf(&b, "## Últimos informes de ingesta (%d de %d)\n\n", MaxInformesInicio, len(informes))
+		fmt.Fprintf(&b, "Todos, por mes de recepción, en [Informes de ingesta](%s).\n\n",
+			RutaRelativa(".", CarpetaPaneles+"/Informes de ingesta.md"))
+		for _, r := range informes[:MaxInformesInicio] {
+			fmt.Fprintf(&b, "- [%s](%s)\n", escapeTexto.Replace(strings.TrimSuffix(path.Base(r), ".md")), RutaRelativa(".", r))
+		}
+		b.WriteString("\n")
+	} else {
+		lista("Informes de ingesta", informes, "Sin informes.")
+	}
 	return append(bytes.TrimRight(b.Bytes(), "\n"), '\n')
 }

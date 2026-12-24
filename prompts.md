@@ -620,6 +620,57 @@ hazme una propuesta de optimizacion
   - compañía por ramo;
   - informes por mes.
 
+
+**Prompt 32** (notas y paneles partidos, cartera de ejemplo como simiente base, Claude Code):
+
+```
+En la Propuesta de optimizacion :
+- se aceptan 3.1 , 3.2 , 3.3 , 3.5 ,3.6 ,3.7 , 3.8, 3.9
+- en la opcion 3.4 además ,implementar una vista por compañía, útil para la conciliación con la liquidación.
+- la 3.10 se descarta
+
+Hacer una regeneracion completa de todos los canales, aumentando el volumen global de informacion al menos tres años (2024-2026 ) 100 clientes , 400 polizas , recibos y siniestros , y dejarlo como simiente base
+```
+
+*Resultado:* [ADR 0009](docs/adr/0009-notas-partidas.md):
+
+- Migración `000015`: `documento.parte`, para que un agregado tenga notas parciales. El publicador escribe y retira las partes.
+- Vault:
+  - recibos en `Recibos/<año>/`, con una nota por ejercicio; la póliza lleva los recibos por cobrar, el último ejercicio y un resumen;
+  - siniestro con una nota por movimiento (`Movimientos/`) y por mensaje (`Tramitación/`);
+  - compañía en su carpeta, con una nota por ramo;
+  - vistas nuevas en Vencimientos y Recibos pendientes, esta con la vista «Por compañía» para la conciliación;
+  - `bootstrap-vault` pone al día los paneles fijos sin editar.
+- Markdown puro:
+  - sin fecha en los paneles (`Paneles/Actualización.md`);
+  - vencimientos, pendientes, devueltos e informes por mes, siniestros abiertos por año y pendientes por compañía;
+  - índices DGSFP de ejercicios;
+  - la portada lista los 20 últimos informes.
+- Wiki IA: los mismos cortes (recibos por ejercicio, compañía por ramo, resúmenes por mes o año y por compañía) y `AGENTS.md` al día.
+- Métrica `bytes_escritos` y `bytes_subidos` en los registros.
+- Cartera de ejemplo determinista como simiente base: 100 tomadores, 400 pólizas, 1.982 recibos 2024-2026, 102 siniestros y 61 mensajes en 27 ficheros validados con los XSD.
+- Revisión adversarial: nombres de movimiento y mensaje únicos entre compañías, `actualizado` de póliza con todos sus recibos y orden de mensajes determinista.
+
+Seguimiento, para regenerar el stack desde cero:
+
+```
+fuerza el stop de los contenedores , recrealos de nuevo y lanza la recarga de los ficheros
+```
+
+```
+sí, borra los volúmenes y recarga desde cero
+```
+
+```
+fuerza la parada de todos los procesos , quiero que borres los volumenes y que regeneres de cero el Nextcloud de forma que tambien este vacio
+```
+
+*Resultado:*
+
+- Stack recreado con todos los volúmenes borrados, Nextcloud incluido, y los 27 ficheros procesados: 115 clientes, 400 pólizas, 1.982 recibos y 102 siniestros.
+- Primera réplica en el Nextcloud vacío, sin fallos: `obsidian` 4.024 ficheros (9,5 MB), `markdown` 4.098 (13,8 MB) e `ia_local` 1.680 (2,2 MB).
+- Una segunda exportación sin cambios escribe 0 bytes. Las cifras están en [markdown-puro.md](docs/markdown-puro.md#5-qué-ficheros-cambian-en-cada-pasada).
+
 ---
 
 ### 7. Pull Requests

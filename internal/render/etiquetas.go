@@ -98,3 +98,17 @@ func EtiquetasSiniestro(s ports.SiniestroVault) []string {
 func EtiquetasInforme(i ports.InformeVault) []string {
 	return etiquetas(anio(i.Recibido.In(Madrid)), "tipo_doc/informe")
 }
+
+// EtiquetasRecibosAnio: compañía, ramo, ejercicio y recibos (la nota de los
+// recibos de un ejercicio de una póliza). Sin estados: no cambian con cada
+// cobro.
+func EtiquetasRecibosAnio(p ports.PolizaVault, ejercicio int) []string {
+	return etiquetas(p.CompaniaEtiqueta, p.RamoEtiqueta, "anio/"+strconv.Itoa(ejercicio), "tipo_doc/recibos_ejercicio")
+}
+
+// EtiquetasParteSiniestro: compañía, ramo, año de ocurrencia y el tipo de la
+// nota parcial (tipo_doc/siniestro_movimiento o tipo_doc/siniestro_mensaje).
+// Sin el estado del siniestro: la nota no cambia cuando cambia el estado.
+func EtiquetasParteSiniestro(s ports.SiniestroVault, tipoDoc string) []string {
+	return etiquetas(s.Poliza.CompaniaEtiqueta, s.Poliza.RamoEtiqueta, anio(s.FechaOcurrencia), tipoDoc)
+}

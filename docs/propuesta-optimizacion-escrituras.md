@@ -1,6 +1,6 @@
 # Propuesta: menos reescrituras de ficheros grandes en los canales publicados
 
-- **Estado:** propuesta, pendiente de decidir. Cuando se apruebe, cada bloque que se implemente tendrá su ADR.
+- **Estado:** decidida e implementada en el [ADR 0009](adr/0009-notas-partidas.md). Se aceptan 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8 y 3.9, y el 3.4 con la vista por compañía para conciliar con la liquidación. Se descarta el 3.10. Este documento queda como estudio previo; la estructura vigente está en el ADR y en las guías.
 - **Fecha:** 2026-12-23
 - **Afecta a:** vault (`render/plantillas`, publicador), versión Markdown puro ([markdown-puro.md](markdown-puro.md)), wiki IA ([ia-local.md](ia-local.md)) y réplica en Nextcloud
 
@@ -148,8 +148,12 @@ Prioridad: **A**, mucho efecto y poco coste; **B**, efecto medio o coste medio; 
 | La wiki IA cambia de estructura y el `AGENTS.md` debe explicarla | Se actualizan `AGENTS.md`, `INDICE.md` y los goldens en la misma PR. |
 | Los goldens de `render` cambian mucho | Se regeneran con `go test ./internal/render -update` y se revisa el diff por bloques. |
 
-## 6. Decisión que se pide
+## 6. Decisión
 
-- ¿Qué bloques se aprueban, y en qué orden (propuesta: 3.1 con la métrica, después 3.2 y 3.3)?
-- ¿Se mantiene en la nota de póliza el ejercicio en curso además de los pendientes y devueltos, o solo pendientes, devueltos y enlaces a los años?
-- ¿Cuántas filas como máximo por fichero antes de paginar (propuesta: 500)?
+Decidida el 2026-12-23 (ADR 0009):
+
+- **Aceptados:** 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8 y 3.9, con la métrica de bytes del §2.6.
+- **3.4, con la vista por compañía:** además de los ficheros por mes de pendientes y devueltos, hay un fichero de recibos por cobrar por compañía, con prima, comisión y si está liquidado, para conciliar con la liquidación. Está en el vault (vista agrupada del `.base`), en Markdown puro y en la wiki IA.
+- **Descartado:** 3.10 (ficha del cliente).
+- **Nota de póliza:** lleva los pendientes y devueltos, el último ejercicio con recibos entero y el resumen con enlaces de los demás. «Último ejercicio con recibos» en vez de «ejercicio en curso», para no depender del reloj.
+- **Paginación por tamaño (§2.5):** no se implementa. Con la partición por periodo, los ficheros de la cartera de ejemplo (100 clientes, 400 pólizas) quedan muy por debajo de 500 filas.

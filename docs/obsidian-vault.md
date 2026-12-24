@@ -12,9 +12,9 @@ El back-end escribe en `VAULT_DIR`, un único vault que incluye también los dat
 $VAULT_DIR/
 ├── Inicio.md                                    ← portada: enlaces a paneles e informes
 ├── Paneles/
-│   ├── Vencimientos.base                        ← pólizas vigentes que vencen en 60 días
+│   ├── Vencimientos.base                        ← vigentes: próximos 60 días y todas por vencimiento
 │   ├── Nueva producción.base                    ← pólizas en su primer año
-│   ├── Recibos pendientes.base
+│   ├── Recibos pendientes.base                  ← pendientes, devueltos y por compañía (conciliación)
 │   ├── Siniestros abiertos.base
 │   ├── Clientes.base                            ← sustituye a la libreta de contactos
 │   ├── Informes de ingesta.base
@@ -29,7 +29,9 @@ $VAULT_DIR/
 │           ├── DGSFP 2025.md                    ← índice del ejercicio
 │           └── Volumen por entidad 2025.base …  ← los seis paneles, con el año fijo
 ├── Compañías/
-│   └── MAPFRE ESPAÑA (C0058).md                 ← desglose por ramos de sus pólizas
+│   └── MAPFRE ESPAÑA (C0058)/
+│       ├── MAPFRE ESPAÑA (C0058).md             ← resumen por ramos (nota de carpeta)
+│       └── MAPFRE ESPAÑA (C0058) - Automóviles (0201).md   ← pólizas del ramo (ADR 0009)
 ├── Clientes/
 │   └── 12345678Z - GARCÍA LÓPEZ, MARÍA/
 │       ├── 12345678Z - GARCÍA LÓPEZ, MARÍA.md   ← ficha 360º (nota de carpeta)
@@ -37,11 +39,17 @@ $VAULT_DIR/
 │       │   └── MAPFRE-0960123456 (auto)/
 │       │       ├── MAPFRE-0960123456 (auto).md
 │       │       ├── Recibos/
-│       │       │   └── 2026-01 MAPFRE-0960123456 R00123.md
+│       │       │   └── 2026/                    ← por año de efecto (ADR 0009)
+│       │       │       ├── Recibos 2026 MAPFRE-0960123456 (auto).md   ← tabla y totales del ejercicio
+│       │       │       └── 2026-01 MAPFRE-0960123456 R00123.md
 │       │       └── Documentos/                  ← usuarios: condicionados, suplementos
 │       ├── Siniestros/
 │       │   └── 2026-0042 MAPFRE-0960123456/
-│       │       └── 2026-0042 MAPFRE-0960123456.md
+│       │       ├── 2026-0042 MAPFRE-0960123456.md       ← datos, último movimiento e índices
+│       │       ├── Movimientos/                         ← un objeto EIAC recibido por nota
+│       │       │   └── 2026-11-16 2026-0042 001 Siniestro.md
+│       │       └── Tramitación/                         ← un mensaje V07.1 por nota
+│       │           └── 2026-11-18 2026-0042 M-0001.md
 │       └── Documentación/                       ← usuarios: DNI, correos, otros
 ├── _EIAC/
 │   ├── Informes/
@@ -57,7 +65,7 @@ $VAULT_DIR/
 | Nombres únicos | Cada nota generada tiene un nombre único en todo el vault, para que los wikilinks, el selector rápido y el grafo no sean ambiguos. |
 | Nota de carpeta | La nota principal de cada carpeta se llama como la carpeta (convención del plugin *Folder notes*; sin él funciona igual). |
 | Póliza en el tomador | La carpeta de la póliza vive en la del **tomador**. Asegurados, conductores y beneficiarios la ven enlazada desde su ficha. |
-| Nombres | Cliente: `<documento> - <APELLIDOS, NOMBRE>` (razón social en las personas jurídicas). Póliza: `<compañía>-<número> (<ramo>)`, con la compañía y el ramo de su etiqueta (`compania/MAPFRE` → `MAPFRE`, `ramo/auto` → `auto`). Recibo: `<AAAA-MM de efecto> <compañía>-<número de póliza> <número de recibo>`. Siniestro: `<número> <compañía>-<número de póliza>`. Informe: `<AAAA-MM-DD> <fichero> (<8 primeros del SHA-256>)`. Se calculan en `internal/render/nombres.go`. |
+| Nombres | Cliente: `<documento> - <APELLIDOS, NOMBRE>` (razón social en las personas jurídicas). Póliza: `<compañía>-<número> (<ramo>)`, con la compañía y el ramo de su etiqueta (`compania/MAPFRE` → `MAPFRE`, `ramo/auto` → `auto`). Recibo: `<AAAA-MM de efecto> <compañía>-<número de póliza> <número de recibo>`, en `Recibos/<AAAA>/`. Recibos de un ejercicio: `Recibos <AAAA> <póliza>`. Siniestro: `<número> <compañía>-<número de póliza>`; sus movimientos, `<AAAA-MM-DD de llegada> <número> <orden> <objeto>`, y sus mensajes, `<AAAA-MM-DD> <número> <id del mensaje>`. Ramo de una compañía: `<compañía> (<DGS>) - <ramo> (<código>)`. Informe: `<AAAA-MM-DD> <fichero> (<8 primeros del SHA-256>)`. Se calculan en `internal/render/nombres.go`. |
 | Colectivas | El certificado se añade al nombre: `MAPFRE-0960123456-0007 (vida)` (PENDIENTES 2.2). |
 | Orden | Recibos con prefijo `AAAA-MM`, para que se ordenen cronológicamente. |
 | Zonas de usuario | `Documentos/` y `Documentación/` se crean vacías y no se tocan nunca (se mueven con su carpeta si esta se renombra). Una nota generada que un usuario edita se conserva como `… (editado AAAA-MM-DD).md`; los paneles excluyen esas copias. |
@@ -105,10 +113,14 @@ Tomador: [[12345678Z - GARCÍA LÓPEZ, MARÍA]]
 | Tipo | Propiedades propias |
 |---|---|
 | `cliente` | `documento`, `tipo_documento`, `tipo_persona` (`fisica` / `juridica`), `nombre`, `fecha_nacimiento`, `email`, `telefono`, `direccion` (principales), `telefonos` y `emails` (todos), `relacionados` (enlaces a las personas con las que comparte pólizas, tomadores primero), `polizas` (lista de enlaces). En el cuerpo: «Contactos» (todos los teléfonos, emails y domicilios del documento, con el principal marcado: el que consta cuando es tomador) y «Personas relacionadas» (relación, pólizas compartidas, teléfono y email; el tomador es el contacto principal), pólizas con su rol, recibos pendientes y siniestros abiertos de las que es tomador. En Nextcloud, las mismas personas forman la agenda CardDAV ([ADR 0005](adr/0005-agenda-carddav.md)) |
-| `compania` | `compania`, `compania_dgs`, `num_polizas`, `polizas_vigentes`, `prima_vigente` (suma de la prima total de las vigentes), `ramos` (lista). Nota `Compañías/<Nombre> (<DGS>).md`, una por compañía con pólizas. En el cuerpo: resumen por ramo (pólizas, vigentes, prima vigente y total) y una sección por ramo con sus pólizas (enlace), tomador (enlace), estado, efecto, vencimiento y prima. Se regenera con cada evento de una de sus pólizas |
-| `poliza` | las del ejemplo, más `compania_nota` (enlace a la nota de la compañía; también en recibos y siniestros, y el nombre de la compañía enlaza a ella en el cuerpo de las pólizas y en la tabla de pólizas de la ficha), `compania_dgs`, `producto`, `grupo_ramo` (`Vida` / `No Vida`, por el primer dígito de la clave de ramo), `tipo_persona` (la del tomador) y `colectiva` (casilla: tiene certificado). `fecha_efecto` es el periodo en curso y `fecha_efecto_inicial`, el primer efecto; `nueva_produccion` (casilla) indica si sigue en su primer año, y entonces lleva además la etiqueta `estado/nueva_produccion`. En el cuerpo: intervinientes, recibos y siniestros |
+| `compania` | `compania`, `compania_dgs`, `num_polizas`, `polizas_vigentes`, `prima_vigente` (suma de la prima total de las vigentes), `ramos` (lista). Nota `Compañías/<Nombre> (<DGS>)/<Nombre> (<DGS>).md`, una por compañía con pólizas. En el cuerpo: resumen por ramo (pólizas, vigentes, prima vigente y total), con enlace a la nota de cada ramo |
+| `compania_ramo` | `compania`, `compania_nota`, `compania_dgs`, `ramo`, `ramo_codigo`, `num_polizas`, `polizas_vigentes`, `prima_vigente`. Nota por ramo en la carpeta de la compañía, con sus pólizas (enlace), tomador (enlace), estado, efecto, vencimiento y prima. Un cambio en una póliza solo reescribe la de su ramo (ADR 0009) |
+| `poliza` | las del ejemplo, más `compania_nota` (enlace a la nota de la compañía; también en recibos y siniestros, y el nombre de la compañía enlaza a ella en el cuerpo de las pólizas y en la tabla de pólizas de la ficha), `compania_dgs`, `producto`, `grupo_ramo` (`Vida` / `No Vida`, por el primer dígito de la clave de ramo), `tipo_persona` (la del tomador) y `colectiva` (casilla: tiene certificado). `fecha_efecto` es el periodo en curso y `fecha_efecto_inicial`, el primer efecto; `nueva_produccion` (casilla) indica si sigue en su primer año, y entonces lleva además la etiqueta `estado/nueva_produccion`. En el cuerpo: intervinientes, un resumen de recibos por ejercicio (con enlace a su nota), los recibos pendientes o devueltos de cualquier año, el último ejercicio con recibos entero, y los siniestros |
+| `recibos_ejercicio` | `poliza`, `cliente`, `compania`, `compania_nota`, `ejercicio`, `num_recibos`, `recibos_pendientes`, `prima_total`, `comision`. Una nota por póliza y año de efecto, en `Recibos/<AAAA>/`, con la tabla de sus recibos y los totales. Su `actualizado` es el de sus recibos: un ejercicio cerrado no se vuelve a escribir |
 | `recibo` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `ramo`, `grupo_ramo`, `tipo_persona` (la del tomador), `ccaa` (comunidad autónoma del domicilio del tomador, con su código INE: `13 Comunidad de Madrid`, o `Extranjero`), `nueva_produccion` (el efecto del recibo es anterior a la primera renovación de la póliza; a diferencia de la de la póliza, no cambia al renovarse), `numero_recibo`, `tipo_recibo` (clase EIAC; `tipo` es el tipo de nota), `estado`, `fecha_efecto`, `fecha_vencimiento`, `prima_neta`, `impuestos`, `prima_total`, `comision`, `liquidado_cia`, `fecha_liquidacion`, `retenido_cia` |
-| `siniestro` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `numero_siniestro`, `estado`, `fecha_ocurrencia`, `fecha_apertura`, `fecha_cierre`, `importe_reserva`, `importe_pagado`. En el cuerpo, los mensajes de tramitación (`nota_siniestro`) por fecha, cada uno en un *callout* con sus adjuntos incrustados (`![[2026-11-18 C0058 M-0001 parte_amistoso.pdf]]`) |
+| `siniestro` | `poliza` (enlace), `cliente` (enlace al tomador), `compania`, `numero_siniestro`, `estado`, `fecha_ocurrencia`, `fecha_apertura`, `fecha_cierre`, `importe_reserva`, `importe_pagado`. En el cuerpo, el último movimiento y dos índices con enlace: los mensajes de tramitación y los objetos EIAC recibidos |
+| `siniestro_movimiento` | `siniestro`, `poliza`, `numero_siniestro`, `orden`, `objeto`, `fichero`, `recibido`. Una nota por objeto EIAC recibido (`<Siniestro>` o `<Mensaje>`), en `Movimientos/`, con su `Datos EIAC`. No cambia una vez escrita |
+| `siniestro_mensaje` | `siniestro`, `poliza`, `numero_siniestro`, `id_mensaje`, `fecha`, `titulo`, `entidad`, `origen`. Un mensaje de tramitación (`nota_siniestro`) por nota, en `Tramitación/`, en un *callout* con sus adjuntos incrustados (`![[2026-11-18 C0058 M-0001 parte_amistoso.pdf]]`) |
 | `informe_ingesta` | `fichero`, `sha256`, `version_eiac`, `tipo_mensaje`, `compania_dgs`, `estado`, `registros_total`, `registros_ok`, `recibido`, `procesado`. En el cuerpo, las incidencias |
 
 Fechas en ISO (`AAAA-MM-DD`) e importes como número, para que Bases pueda filtrar y ordenar. `bootstrap-vault` declara sus tipos en `.obsidian/types.json` (fecha, número, casilla).
@@ -121,7 +133,7 @@ Las notas de póliza, recibo y siniestro terminan con la sección **`## Datos EI
 - La estructura sigue la del esquema, con los nombres de sus elementos. Los campos (elementos hoja) de cada bloque van en una tabla *Campo | Valor*; cada bloque hijo es un encabezado un nivel por debajo de su padre (`### DatosPoliza`, `#### DatosRamo`…), y los que se repiten llevan su posición (`#### Riesgo 1`, `#### Riesgo 2`). Los encabezados se pueden plegar en Obsidian.
 - Markdown no tiene encabezados por debajo del nivel 6: a partir de ahí el bloque se vuelca en una sola tabla con la ruta de cada campo (`Conductor 1 › DatosConductor › Nombre`).
 - Los valores se muestran tal cual llegan (claves EIAC sin traducir, fechas `AAAA-MM-DDThh:mm:ss`), con los caracteres que Obsidian interpretaría (enlaces, etiquetas, HTML, tablas, fórmulas) escapados y los saltos de línea como `<br>`.
-- **Póliza y recibo** muestran el **último objeto recibido**, que es una foto completa. **Siniestro** muestra **todos** los objetos que han llegado (el `<Siniestro>` de cada fichero distinto y sus `<Mensaje>` V07.1), numerados por orden de llegada, porque cada uno puede traer movimientos y pagos distintos.
+- **Póliza y recibo** muestran el **último objeto recibido**, que es una foto completa. **Siniestro**: cada objeto que ha llegado (el `<Siniestro>` de cada fichero distinto y sus `<Mensaje>` V07.1) tiene su nota en `Movimientos/`, numerada por orden de llegada, porque cada uno puede traer movimientos y pagos distintos. La nota del siniestro solo los enlaza (ADR 0009).
 - Encima de cada objeto se indica el fichero en que llegó y cuándo. Un objeto idéntico al último no cambia la nota; uno distinto, aunque los datos del modelo no cambien (por ejemplo, el mismo contenido en V06 y en V07.1, que dan forma distinta a `CodigoEntidad`), sí la republica.
 - Las pólizas y recibos ingeridos antes de la migración `000013` no tienen objeto guardado: la sección aparece cuando vuelve a llegar el objeto (renovación, cartera, reingesta del fichero con otro nombre).
 - La sección incluye datos personales y bancarios (IBAN, documentos de asegurados y beneficiarios) y, en los ramos con `datos_salud`, lo que la compañía envíe de salud: aplican las decisiones 6.1 a 6.3 sobre distribución y acceso al vault.
@@ -151,29 +163,36 @@ filters:
   and:
     - tipo == "poliza"
     - estado == "VIGENTE"
-    - fecha_vencimiento <= today() + "60d"
     - '!file.name.contains("(editado ")'
 views:
   - type: table
     name: Próximos 60 días
+    filters:
+      and:
+        - fecha_vencimiento <= today() + "60d"
     order:
       - file.name
       - note.cliente
-      - note.compania
+      - note.compania_nota
       - note.ramo
       - note.fecha_vencimiento
       - note.prima_total
     sort:
       - property: note.fecha_vencimiento
         direction: ASC
+  - type: table
+    name: Por vencimiento
+    # … las mismas columnas, sin el filtro de 60 días y con la suma de primas
 ```
+
+La condición que depende de hoy va en la vista, no en el filtro del panel: así la versión Markdown puro puede partir el panel por mes sin que cambie cada día (ADR 0009).
 
 | Panel | Filtro | Sustituye a |
 |---|---|---|
-| Vencimientos | pólizas `VIGENTE` con vencimiento en 60 días | calendario "Vencimientos" (CalDAV) y widget del *Dashboard* |
+| Vencimientos | pólizas `VIGENTE`: vistas «Próximos 60 días» y «Por vencimiento» (todas, con la suma de primas) | calendario "Vencimientos" (CalDAV) y widget del *Dashboard* |
 | Nueva producción | pólizas con `nueva_produccion` (primer año, hasta la primera renovación), por efecto inicial descendente | — |
-| Recibos pendientes | recibos `PENDIENTE` o `DEVUELTO` | calendario "Recibos pendientes" (CalDAV) |
-| Siniestros abiertos | siniestros `ABIERTO` o `EN_TRAMITE` | widget "Siniestros abiertos" |
+| Recibos pendientes | recibos `PENDIENTE` o `DEVUELTO`: vistas «Pendientes» y «Devueltos» por fecha de efecto, y «Por compañía», agrupada con la suma de prima y comisión y la columna «liquidado», para conciliar con la liquidación de cada compañía | calendario "Recibos pendientes" (CalDAV) |
+| Siniestros abiertos | siniestros `ABIERTO` o `EN_TRAMITE`, por fecha de apertura, con la suma de la reserva | widget "Siniestros abiertos" |
 | Compañías | notas `tipo: compania` (las compañías con pólizas), con número de pólizas, vigentes, prima vigente y ramos | — |
 | Clientes | notas `tipo: cliente`, con email y teléfono | libreta "Clientes" (en Nextcloud, la libreta CardDAV del canal `contactos`, ADR 0005) |
 | Informes de ingesta | notas `tipo: informe_ingesta`, las más recientes primero | — |
@@ -204,16 +223,16 @@ Los porcentajes (`NRAT…`) se calculan a partir de estos totales. **No se puede
 - **Fallos y erratas:** son un extra y nunca bloquean la publicación.
   - Si no se pueden escribir, se registra un aviso y el recibo, su póliza y las fichas se publican igual; se reintenta con el siguiente recibo de ese año.
   - Un año fuera de 1990…(año actual + 1), que sería una errata en la fecha de efecto, no crea carpetas.
-- **Markdown puro:** la exportación los convierte como el resto de paneles (`Paneles/DGSFP/<año>/*.md`).
+- **Markdown puro:** la exportación los convierte como el resto de paneles (`Paneles/DGSFP/<año>/*.md`), y los seis paneles sin año son un índice que enlaza los de cada ejercicio ([markdown-puro.md](markdown-puro.md), ADR 0009).
 
 Las propiedades `ccaa`, `tipo_persona` y `grupo_ramo` de un recibo se calculan al publicarlo: si cambia el domicilio del tomador, el recibo se actualiza la próxima vez que se publique.
 
 ## 5. `bootstrap-vault`
 
-Idempotente; no sobrescribe nada que ya exista.
+Idempotente; no sobrescribe nada que un usuario haya editado.
 
 1. Crea `VAULT_DIR` con `Clientes/`, `Paneles/`, `_EIAC/Informes/` y `_EIAC/Adjuntos/`.
-2. Escribe `Inicio.md` y los paneles `.base` que falten.
+2. Escribe `Inicio.md` y los paneles `.base` que falten. Un fichero fijo que es una versión anterior **sin editar** (su SHA-256 está en `render.EstaticosAnteriores`) se sustituye por la actual: así un vault existente recibe las vistas nuevas de la [ADR 0009](adr/0009-notas-partidas.md). Uno editado se deja como está; para adoptar la versión nueva, se borra y se vuelve a ejecutar.
 3. Si no existe `.obsidian/`, escribe una configuración mínima: plugins principales *Bases*, *Propiedades*, *Etiquetas*, *Enlaces entrantes* y *Grafo* activados (`core-plugins.json`); enlaces nuevos como wikilinks por nombre más corto y sin actualización automática de enlaces al renombrar (`app.json`); tipos de las propiedades (`types.json`).
 4. Comprueba que el proceso puede escribir y renombrar dentro del vault.
 

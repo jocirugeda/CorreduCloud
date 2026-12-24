@@ -147,8 +147,9 @@ func (p *Publicador) Vigilar(ctx context.Context, intervalo time.Duration) error
 }
 
 // BootstrapVault crea la estructura del vault, los paneles y, si no existe
-// .obsidian/, una configuración mínima. No sobrescribe nada. Devuelve los
-// ficheros escritos.
+// .obsidian/, una configuración mínima. Solo sobrescribe un fichero fijo que
+// es una versión anterior sin editar (render.EstaticosAnteriores). Devuelve
+// los ficheros escritos.
 func BootstrapVault(ctx context.Context, v ports.VaultNotas) ([]string, error) {
 	for _, c := range []string{render.CarpetaClientes, render.CarpetaPaneles, render.CarpetaInformes, render.CarpetaAdjuntos} {
 		if err := v.AsegurarCarpeta(ctx, c); err != nil {
@@ -171,6 +172,12 @@ func BootstrapVault(ctx context.Context, v ports.VaultNotas) ([]string, error) {
 		ok, err := v.EscribirSiNoExiste(ctx, f.Path, f.Contenido)
 		if err != nil {
 			return escritos, err
+		}
+		if !ok && len(render.EstaticosAnteriores[f.Path]) > 0 {
+			// Una versión anterior sin editar se pone al día.
+			if ok, err = v.SustituirSiCoincide(ctx, f.Path, f.Contenido, render.EstaticosAnteriores[f.Path]); err != nil {
+				return escritos, err
+			}
 		}
 		if ok {
 			escritos = append(escritos, f.Path)
@@ -336,6 +343,17 @@ func (s *pasada) poliza(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	// Los recibos de cada ejercicio, en su nota (ADR 0009).
+	anuales, err := render.RecibosAnuales(n, carpeta)
+	if err != nil {
+		return err
+	}
+	err = s.escribirPartes(ctx, anuales, ports.NotaAGuardar{
+		Agregado: ports.AgregadoPoliza, AgregadoID: id, Tipo: ports.DocumentoRecibo, PolizaID: &id,
+	})
+	if err != nil {
+		return err
+	}
 	if err := s.p.Vault.AsegurarCarpeta(ctx, carpeta+"/"+render.SubcarpetaDocumentos); err != nil {
 		return err
 	}
@@ -374,10 +392,16 @@ func (s *pasada) compania(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	err = s.escribir(ctx, render.RutaCompania(n.Compania), nota, ports.NotaAGuardar{
-		Agregado: ports.AgregadoCompania, AgregadoID: id, Tipo: ports.DocumentoFicha,
-	})
+	reg := ports.NotaAGuardar{Agregado: ports.AgregadoCompania, AgregadoID: id, Tipo: ports.DocumentoFicha}
+	if err := s.escribir(ctx, render.RutaCompania(n.Compania), nota, reg); err != nil {
+		return err
+	}
+	// Las pólizas de cada ramo, en su nota (ADR 0009).
+	ramos, err := render.RamosCompania(n)
 	if err != nil {
+		return err
+	}
+	if err := s.escribirPartes(ctx, ramos, reg); err != nil {
 		return err
 	}
 	s.hechos[k] = true
@@ -469,10 +493,16 @@ func (s *pasada) siniestro(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	err = s.escribir(ctx, render.RutaNotaCarpeta(carpeta), nota, ports.NotaAGuardar{
-		Agregado: ports.AgregadoSiniestro, AgregadoID: id, Tipo: ports.DocumentoFicha, SiniestroID: &id,
-	})
+	reg := ports.NotaAGuardar{Agregado: ports.AgregadoSiniestro, AgregadoID: id, Tipo: ports.DocumentoFicha, SiniestroID: &id}
+	if err := s.escribir(ctx, render.RutaNotaCarpeta(carpeta), nota, reg); err != nil {
+		return err
+	}
+	// Cada movimiento y cada mensaje, en su nota (ADR 0009).
+	partes, err := render.PartesSiniestro(sv, carpeta)
 	if err != nil {
+		return err
+	}
+	if err := s.escribirPartes(ctx, partes, reg); err != nil {
 		return err
 	}
 	s.hechos[k] = true
@@ -550,7 +580,7 @@ func (s *pasada) actual(ruta string) string {
 // escribir publica la nota de un agregado en rel. Si antes estaba en otra
 // ruta, retira la anterior. Solo registra la nota en la BD si cambia.
 func (s *pasada) escribir(ctx context.Context, rel string, nota render.Nota, reg ports.NotaAGuardar) error {
-	prev, ok, err := s.p.Repo.NotaPublicada(ctx, reg.Agregado, reg.AgregadoID)
+	prev, ok, err := s.p.Repo.NotaPublicada(ctx, reg.Agregado, reg.AgregadoID, reg.Parte)
 	if err != nil {
 		return err
 	}
@@ -580,17 +610,60 @@ func (s *pasada) escribir(ctx context.Context, rel string, nota render.Nota, reg
 	return s.p.Repo.GuardarNota(ctx, reg)
 }
 
-func (s *pasada) retirar(ctx context.Context, agregado string, id uuid.UUID) error {
-	prev, ok, err := s.p.Repo.NotaPublicada(ctx, agregado, id)
-	if err != nil || !ok {
-		return err
+// escribirPartes publica las notas parciales de un agregado y retira las que
+// ya no le corresponden (p. ej. un ejercicio que se ha quedado sin recibos).
+// reg da los datos comunes del registro; cada parte pone la suya.
+func (s *pasada) escribirPartes(ctx context.Context, partes []render.NotaParcial, reg ports.NotaAGuardar) error {
+	vigentes := make(map[string]bool, len(partes))
+	for _, np := range partes {
+		r := reg
+		r.Parte = np.Parte
+		if err := s.escribir(ctx, np.Ruta, np.Nota, r); err != nil {
+			return fmt.Errorf("nota parcial %s: %w", np.Parte, err)
+		}
+		vigentes[np.Parte] = true
 	}
-	copia, err := s.p.Vault.RetirarNota(ctx, prev.Path, prev.SHA256)
+	publicadas, err := s.p.Repo.PartesPublicadas(ctx, reg.Agregado, reg.AgregadoID)
 	if err != nil {
 		return err
 	}
-	s.avisarCopia(ctx, prev.Path, copia)
-	return s.p.Repo.BorrarNota(ctx, agregado, id)
+	for parte, prev := range publicadas {
+		if vigentes[parte] {
+			continue
+		}
+		if err := s.retirarNota(ctx, reg.Agregado, reg.AgregadoID, parte, prev); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// retirar retira la nota de un agregado y todas sus notas parciales.
+func (s *pasada) retirar(ctx context.Context, agregado string, id uuid.UUID) error {
+	partes, err := s.p.Repo.PartesPublicadas(ctx, agregado, id)
+	if err != nil {
+		return err
+	}
+	for parte, prev := range partes {
+		if err := s.retirarNota(ctx, agregado, id, parte, prev); err != nil {
+			return err
+		}
+	}
+	prev, ok, err := s.p.Repo.NotaPublicada(ctx, agregado, id, "")
+	if err != nil || !ok {
+		return err
+	}
+	return s.retirarNota(ctx, agregado, id, "", prev)
+}
+
+func (s *pasada) retirarNota(ctx context.Context, agregado string, id uuid.UUID, parte string, prev ports.NotaPublicada) error {
+	ruta := s.actual(prev.Path)
+	copia, err := s.p.Vault.RetirarNota(ctx, ruta, prev.SHA256)
+	if err != nil {
+		return err
+	}
+	s.avisarCopia(ctx, ruta, copia)
+	return s.p.Repo.BorrarNota(ctx, agregado, id, parte)
 }
 
 func (s *pasada) avisarCopia(ctx context.Context, nota, copia string) {

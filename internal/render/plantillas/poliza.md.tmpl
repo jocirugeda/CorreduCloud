@@ -62,12 +62,34 @@ datos_salud: {{$p.DatosSalud}}
 {{- end}}
 
 ## Recibos
-{{if .V.Recibos}}
+{{if .V.Ejercicios}}
+Cada ejercicio tiene su nota con todos sus recibos y sus totales.
+
+| Ejercicio | Recibos | Pendientes | Prima total |
+|---|---:|---:|---:|
+{{- range .V.Ejercicios}}
+| [[{{.Nombre}}\|{{.Anio}}]] | {{len .Recibos}} | {{.Pendientes}} | {{importe .PrimaTotal}} |
+{{- end}}
+
+### Pendientes y devueltos
+{{if .V.Pendientes}}
+| Recibo | Estado | Efecto | Vencimiento | Importe |
+|---|---|---|---|---:|
+{{- range .V.Pendientes}}
+| [[{{nombreRecibo .}}]] | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
+{{- end}}
+{{else}}
+Ninguno.
+{{end}}
+{{- with .V.Ultimo}}
+### Ejercicio {{.Anio}}
+
 | Recibo | Tipo | Estado | Efecto | Vencimiento | Importe |
 |---|---|---|---|---|---:|
-{{- range .V.Recibos}}
+{{- range .Recibos}}
 | [[{{nombreRecibo .}}]] | {{titulo .Tipo}} | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} |
 {{- end}}
+{{end}}
 {{else}}
 Ninguno.
 {{end}}

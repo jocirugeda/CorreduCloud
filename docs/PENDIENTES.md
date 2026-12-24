@@ -52,7 +52,19 @@ Prioridad: **Alta** bloquea el uso con datos reales; **Media** es necesaria para
 | 3.10 | ✅ **Límite de tamaño de fichero**: `EIAC_MAX_MB` (100 MB por defecto); un fichero mayor se registra como RECHAZADO con `FICHERO_DEMASIADO_GRANDE` sin leerlo. | — | Media |
 | 3.11 | **Exportación y supresión de datos de un cliente** (RGPD). Antes, confirmar con el DPD qué se suprime y qué se conserva por obligación legal (pólizas y recibos vigentes, plazos de la normativa de distribución de seguros) y si se borra o se anonimiza. | — | Media |
 | 3.13 | ✅ **Wiki para la IA local en Nextcloud** ([ADR 0008](adr/0008-ia-local-en-nextcloud.md)): canal `ia_local` en `NEXTCLOUD_CANALES` (nunca por defecto) y `publish-nextcloud -canal ia_local`. La wiki se replica en `NEXTCLOUD_IA_DIR` (`ia-local`), compartida en solo lectura solo con `correduria-ia`, para sincronizarla con el cliente de escritorio. Activo en el compose del MVP. | — | Media |
-| 3.14 | **Optimizar las reescrituras de ficheros grandes** ([propuesta](propuesta-optimizacion-escrituras.md)): paneles de Markdown puro sin la fecha en el contenido, vencimientos y recibos pendientes por mes, recibos de cada póliza por años, siniestros por año y movimientos en su propio fichero, compañía por ramo e informes por mes. *Por decidir* qué bloques y en qué orden (propuesta: paneles sin fecha y métrica de bytes primero). | — | Media |
+| 3.14 | ✅ **Optimizar las reescrituras de ficheros grandes** ([ADR 0009](adr/0009-notas-partidas.md), PR #27; [propuesta](propuesta-optimizacion-escrituras.md) decidida):
+
+- paneles de Markdown puro sin fecha (`Paneles/Actualización.md`);
+- vencimientos, pendientes, devueltos e informes por mes, y siniestros abiertos por año;
+- recibos por compañía, para conciliar con la liquidación;
+- recibos de cada póliza por ejercicio;
+- movimientos y mensajes del siniestro en su propio fichero;
+- compañía por ramo;
+- DGSFP sin año como índice de ejercicios;
+- métrica de bytes.
+
+También en la wiki IA. Se descarta la 3.10 de la propuesta (ficha del cliente). *Queda abierto:* la paginación por tamaño (§2.5 de la propuesta), si una cartera real supera las 500 filas por mes. | — | Media |
+| 3.15 | **Cartera de ejemplo como simiente base** (PR #27): `scripts/gen_eiac_ejemplo.py` genera, de forma determinista, 100 tomadores, 400 pólizas, 1.982 recibos (2024-2026), 102 siniestros (V06 y V07.1) y 61 mensajes V07.1. Son 27 ficheros validados con los XSD. ✅ Hecho. *Mejora futura:* añadir liquidaciones cuando haya lector. | `testdata/eiac/ejemplo/` | Baja |
 | 3.12 | **V2.** **Captador CIMA** (README 1.1, historias de usuario 4 a 7): *polling* del WS de descarga de CIMA (pendientes, descarga, escritura `.tmp` + `fsync` + renombrado en `EIAC_INBOX`, acuse `DESCARGADO`), subcomando `capture`, registro de descargas con `id_fichero` y trazabilidad con `fichero_eiac`. **Bloqueado por un requisito externo** hasta tener la adhesión a CIMA y los contratos (WSDL/OpenAPI, códigos de retorno, certificados) de `homologacioncima.tirea.es`. Mientras tanto los ficheros se dejan en el buzón a mano o por SFTP. | — | Alta |
 
 ## 4. Infraestructura, CI y calidad

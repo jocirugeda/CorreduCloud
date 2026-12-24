@@ -24,16 +24,17 @@ func (q *Queries) DeleteEtiquetasDocumento(ctx context.Context, documentoID uuid
 
 const deleteNotaAgregado = `-- name: DeleteNotaAgregado :exec
 DELETE FROM documento
-WHERE agregado = $1 AND agregado_id = $2
+WHERE agregado = $1 AND agregado_id = $2 AND parte = $3
 `
 
 type DeleteNotaAgregadoParams struct {
 	Agregado   pgtype.Text
 	AgregadoID uuid.NullUUID
+	Parte      string
 }
 
 func (q *Queries) DeleteNotaAgregado(ctx context.Context, arg DeleteNotaAgregadoParams) error {
-	_, err := q.db.Exec(ctx, deleteNotaAgregado, arg.Agregado, arg.AgregadoID)
+	_, err := q.db.Exec(ctx, deleteNotaAgregado, arg.Agregado, arg.AgregadoID, arg.Parte)
 	return err
 }
 
@@ -95,18 +96,20 @@ func (q *Queries) GetCompaniaVault(ctx context.Context, id uuid.UUID) (Companium
 }
 
 const getNotaAgregado = `-- name: GetNotaAgregado :one
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
-WHERE agregado = $1 AND agregado_id = $2
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte FROM documento
+WHERE agregado = $1 AND agregado_id = $2 AND parte = $3
 `
 
 type GetNotaAgregadoParams struct {
 	Agregado   pgtype.Text
 	AgregadoID uuid.NullUUID
+	Parte      string
 }
 
-// Nota que el publicador generó para un agregado.
+// Nota que el publicador generó para un agregado (” la principal, o una
+// parte: 'recibos/2026', 'ramo/2101'…).
 func (q *Queries) GetNotaAgregado(ctx context.Context, arg GetNotaAgregadoParams) (Documento, error) {
-	row := q.db.QueryRow(ctx, getNotaAgregado, arg.Agregado, arg.AgregadoID)
+	row := q.db.QueryRow(ctx, getNotaAgregado, arg.Agregado, arg.AgregadoID, arg.Parte)
 	var i Documento
 	err := row.Scan(
 		&i.ID,
@@ -123,6 +126,7 @@ func (q *Queries) GetNotaAgregado(ctx context.Context, arg GetNotaAgregadoParams
 		&i.ClaseEiac,
 		&i.Agregado,
 		&i.AgregadoID,
+		&i.Parte,
 	)
 	return i, err
 }
@@ -200,7 +204,7 @@ func (q *Queries) InsertEtiquetaSiFalta(ctx context.Context, arg InsertEtiquetaS
 }
 
 const listAdjuntosSiniestro = `-- name: ListAdjuntosSiniestro :many
-SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id FROM documento
+SELECT id, cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado, creado_en, nota_siniestro_id, descripcion, clase_eiac, agregado, agregado_id, parte FROM documento
 WHERE siniestro_id = $1
   AND nota_siniestro_id IS NOT NULL
 ORDER BY vault_path
@@ -231,6 +235,7 @@ func (q *Queries) ListAdjuntosSiniestro(ctx context.Context, siniestroID uuid.Nu
 			&i.ClaseEiac,
 			&i.Agregado,
 			&i.AgregadoID,
+			&i.Parte,
 		); err != nil {
 			return nil, err
 		}
@@ -281,6 +286,44 @@ func (q *Queries) ListIntervinientesVault(ctx context.Context, polizaID uuid.UUI
 			&i.Cliente.CreadoEn,
 			&i.Cliente.ActualizadoEn,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPartesAgregado = `-- name: ListPartesAgregado :many
+SELECT parte, vault_path, sha256 FROM documento
+WHERE agregado = $1 AND agregado_id = $2 AND parte <> ''
+ORDER BY parte
+`
+
+type ListPartesAgregadoParams struct {
+	Agregado   pgtype.Text
+	AgregadoID uuid.NullUUID
+}
+
+type ListPartesAgregadoRow struct {
+	Parte     string
+	VaultPath string
+	Sha256    pgtype.Text
+}
+
+// Notas parciales publicadas de un agregado (sin la principal).
+func (q *Queries) ListPartesAgregado(ctx context.Context, arg ListPartesAgregadoParams) ([]ListPartesAgregadoRow, error) {
+	rows, err := q.db.Query(ctx, listPartesAgregado, arg.Agregado, arg.AgregadoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPartesAgregadoRow{}
+	for rows.Next() {
+		var i ListPartesAgregadoRow
+		if err := rows.Scan(&i.Parte, &i.VaultPath, &i.Sha256); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -588,9 +631,9 @@ func (q *Queries) SetEtiquetasDocumento(ctx context.Context, arg SetEtiquetasDoc
 const upsertNotaAgregado = `-- name: UpsertNotaAgregado :one
 INSERT INTO documento (
     cliente_id, poliza_id, siniestro_id, tipo, vault_path, sha256, generado,
-    agregado, agregado_id
-) VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8)
-ON CONFLICT (agregado, agregado_id) WHERE agregado IS NOT NULL DO UPDATE
+    agregado, agregado_id, parte
+) VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9)
+ON CONFLICT (agregado, agregado_id, parte) WHERE agregado IS NOT NULL DO UPDATE
     SET cliente_id   = EXCLUDED.cliente_id,
         poliza_id    = EXCLUDED.poliza_id,
         siniestro_id = EXCLUDED.siniestro_id,
@@ -609,6 +652,7 @@ type UpsertNotaAgregadoParams struct {
 	Sha256      pgtype.Text
 	Agregado    pgtype.Text
 	AgregadoID  uuid.NullUUID
+	Parte       string
 }
 
 func (q *Queries) UpsertNotaAgregado(ctx context.Context, arg UpsertNotaAgregadoParams) (uuid.UUID, error) {
@@ -621,6 +665,7 @@ func (q *Queries) UpsertNotaAgregado(ctx context.Context, arg UpsertNotaAgregado
 		arg.Sha256,
 		arg.Agregado,
 		arg.AgregadoID,
+		arg.Parte,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

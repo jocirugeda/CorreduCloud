@@ -61,6 +61,21 @@ Turismo 1234-ABC
 
 ## Recibos
 
+Cada ejercicio tiene su nota con todos sus recibos y sus totales.
+
+| Ejercicio | Recibos | Pendientes | Prima total |
+|---|---:|---:|---:|
+| [[Recibos 2026 MAPFRE-0960123456 (auto)\|2026]] | 1 | 1 | 412.50 |
+| [[Recibos 2025 MAPFRE-0960123456 (auto)\|2025]] | 1 | 0 | 412.50 |
+
+### Pendientes y devueltos
+
+| Recibo | Estado | Efecto | Vencimiento | Importe |
+|---|---|---|---|---:|
+| [[2026-03 MAPFRE-0960123456 R00123]] | Pendiente | 2026-03-01 | 2026-06-01 | 412.50 |
+
+### Ejercicio 2026
+
 | Recibo | Tipo | Estado | Efecto | Vencimiento | Importe |
 |---|---|---|---|---|---:|
 | [[2026-03 MAPFRE-0960123456 R00123]] | Cartera | Pendiente | 2026-03-01 | 2026-06-01 | 412.50 |

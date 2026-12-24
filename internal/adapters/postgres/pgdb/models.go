@@ -82,6 +82,7 @@ type Documento struct {
 	ClaseEiac       pgtype.Text
 	Agregado        pgtype.Text
 	AgregadoID      uuid.NullUUID
+	Parte           string
 }
 
 type DocumentoEtiquetum struct {

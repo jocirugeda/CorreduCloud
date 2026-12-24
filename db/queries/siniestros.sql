@@ -46,7 +46,7 @@ RETURNING *;
 -- name: ListNotasSiniestro :many
 SELECT * FROM nota_siniestro
 WHERE siniestro_id = $1
-ORDER BY fecha;
+ORDER BY fecha, id;
 
 -- name: ListSiniestrosByNumero :many
 -- Siniestros de una compañía con un número dado (el número es único por

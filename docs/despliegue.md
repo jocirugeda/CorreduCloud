@@ -89,6 +89,16 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec corredu-
 `make stack-up` aplica la imagen, las migraciones y los servicios nuevos. `deploy/.env` no se toca, así que las variables nuevas toman su valor por defecto del compose, salvo las que ya estén definidas en él:
 
 - **Wiki para la IA en Nextcloud (ADR 0008):** un `deploy/.env` copiado antes de esta versión tiene `NEXTCLOUD_CANALES=obsidian,markdown`. Con él, la wiki se genera, pero no se replica. Añade `ia_local` a la lista (o borra la línea para usar el valor por defecto) y relanza el worker. El *hook* crea la carpeta `ia-local` y el grupo en el siguiente arranque de `nextcloud`, y `nc-setup` la comparte.
+- **Notas partidas (ADR 0009):** la migración `000015` encola la republicación de recibos, pólizas, siniestros y compañías, que cambian de ruta (`Recibos/<año>/`, `Compañías/<compañía>/`, `Movimientos/` y `Tramitación/`). `corredu-vault` pone al día los paneles fijos que nadie ha editado. Cuando el worker termina de publicar, la réplica de `obsidian` y la generación de `markdown` se detienen por la salvaguarda de borrado masivo: las rutas antiguas son más de la mitad de los ficheros. Es esperado. Se hace una sola pasada forzada con el worker parado:
+
+  ```sh
+  C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+  $C stop corredu-worker
+  $C run --rm --no-deps corredu-worker publish-nextcloud -forzar
+  $C start corredu-worker
+  ```
+
+  Las siguientes pasadas ya no la necesitan. Los registros dan `bytes_escritos` y `bytes_subidos` para comprobar que, en adelante, se sube poco.
 
 ## Problemas frecuentes
 

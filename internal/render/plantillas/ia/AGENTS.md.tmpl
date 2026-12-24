@@ -24,15 +24,20 @@ Los ficheros se enlazan entre sí con rutas relativas.
 | `glosario.md` | Estados, roles, tipos de recibo y términos | Interpretar cualquier campo |
 | `resumen/cartera.md` | Totales y desgloses por compañía, ramo y estado | Preguntas de conjunto: cuántas, cuánto suma |
 | `resumen/anios.md` | Recibos por año de efecto, y por compañía en cada año | Evolución, producción y comisiones por año |
-| `resumen/vencimientos.md` | Pólizas vigentes por fecha de vencimiento | Renovaciones próximas |
-| `resumen/recibos-pendientes.md` | Recibos pendientes y devueltos | Gestión de cobro |
-| `resumen/siniestros.md` | Todos los siniestros, por fecha | Siniestralidad |
-| `companias/` | Una ficha por compañía (código DGS) con sus pólizas | Preguntas sobre una compañía |
+| `resumen/vencimientos.md` | Pólizas vigentes por mes de vencimiento; el detalle, en `resumen/vencimientos/AAAA-MM.md` | Renovaciones próximas |
+| `resumen/recibos-pendientes.md` | Recibos por cobrar: cifras por mes y por compañía | Gestión de cobro |
+| `resumen/recibos-pendientes/AAAA-MM.md`, `resumen/recibos-devueltos/AAAA-MM.md` | Pendientes y devueltos de un mes de efecto | Cobro de un mes |
+| `resumen/recibos-pendientes-por-compania/<DGS>.md` | Recibos por cobrar de una compañía, con comisión y si está liquidado | Conciliar con la liquidación de la compañía |
+| `resumen/siniestros.md` | Siniestros por año de ocurrencia; el detalle, en `resumen/siniestros/AAAA.md` | Siniestralidad |
+| `companias/` | Una ficha por compañía (código DGS) con el desglose por ramo; sus pólizas, en `companias/<DGS>/<ramo>.md` | Preguntas sobre una compañía |
 | `ramos/` | Una ficha por ramo con sus pólizas | Preguntas sobre un ramo |
 | `clientes/` | Una ficha por cliente (`CLI-…`) con sus pólizas y relacionados | Preguntas sobre un cliente |
-| `polizas/` | Una ficha por póliza (`POL-…`) con intervinientes, recibos y siniestros | Detalle de una póliza |
+| `polizas/` | Una ficha por póliza (`POL-…`) con intervinientes, recibos por cobrar, un resumen por ejercicio y siniestros; los recibos de cada ejercicio, en `polizas/POL-…/recibos-AAAA.md` | Detalle de una póliza |
 
-Cada carpeta tiene un `INDICE.md` con la lista completa de sus fichas.
+Cada carpeta tiene un `INDICE.md` con la lista completa de sus fichas. Los
+listados largos están partidos por mes, año, ramo o ejercicio: lee primero el
+índice o el resumen, que ya trae las cifras, y abre solo el fichero que
+necesites.
 
 ## Cómo responder
 

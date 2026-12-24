@@ -39,14 +39,21 @@ tags:
 
 Colisión por alcance en semáforo
 
+Último movimiento: [[2026-11-16 2026-0042 MAPFRE-0960123456 001 Siniestro]] (Siniestro, 2026-11-16 10:00).
+
 ## Tramitación
 
-> [!note] 2026-11-18 09:30 · M-0001 · Reclamación iniciada
-> Parte firmado por ambos conductores.
-> \# no es un encabezado
->
-> ![[2026-11-18 C0058 M-0001 parte_amistoso.pdf]]
-> Parte amistoso
+Cada mensaje está en su nota, en `Tramitación/`.
 
-> [!note] 2026-11-19 12:00 · M-0002
-> Perito asignado.
+| Fecha | Mensaje | Título | Adjuntos |
+|---|---|---|---:|
+| 2026-11-18 09:30 | [[2026-11-18 2026-0042 MAPFRE-0960123456 M-0001]] | Reclamación iniciada | 1 |
+| 2026-11-19 12:00 | [[2026-11-19 2026-0042 MAPFRE-0960123456 M-0002]] |  | 0 |
+
+## Movimientos
+
+Cada objeto EIAC recibido está completo en su nota, en `Movimientos/`.
+
+| # | Recibido | Objeto | Fichero |
+|---:|---|---|---|
+| 1 | 2026-11-16 10:00 | [[2026-11-16 2026-0042 MAPFRE-0960123456 001 Siniestro\|Siniestro]] | 3_siniestros_C0058.xml |

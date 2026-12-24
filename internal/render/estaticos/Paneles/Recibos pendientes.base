@@ -1,3 +1,6 @@
+# Recibos por cobrar: pendientes y devueltos por separado, y por compañía
+# para conciliar con su liquidación. En la versión Markdown puro, un fichero
+# por mes de efecto y uno por compañía (ADR 0009).
 filters:
   and:
     - tipo == "recibo"
@@ -7,14 +10,57 @@ filters:
     - '!file.name.contains("(editado ")'
 views:
   - type: table
-    name: Pendientes y devueltos
+    name: Pendientes
+    filters:
+      and:
+        - estado == "PENDIENTE"
     order:
       - file.name
       - note.cliente
       - note.poliza
-      - note.estado
+      - note.compania_nota
+      - note.fecha_efecto
       - note.fecha_vencimiento
       - note.prima_total
     sort:
-      - property: note.fecha_vencimiento
+      - property: note.fecha_efecto
         direction: ASC
+    summaries:
+      note.prima_total: Sum
+  - type: table
+    name: Devueltos
+    filters:
+      and:
+        - estado == "DEVUELTO"
+    order:
+      - file.name
+      - note.cliente
+      - note.poliza
+      - note.compania_nota
+      - note.fecha_efecto
+      - note.fecha_vencimiento
+      - note.prima_total
+    sort:
+      - property: note.fecha_efecto
+        direction: ASC
+    summaries:
+      note.prima_total: Sum
+  - type: table
+    name: Por compañía
+    groupBy:
+      property: note.compania
+      direction: ASC
+    order:
+      - file.name
+      - note.poliza
+      - note.estado
+      - note.fecha_efecto
+      - note.prima_total
+      - note.comision
+      - note.liquidado_cia
+    sort:
+      - property: note.fecha_efecto
+        direction: ASC
+    summaries:
+      note.prima_total: Sum
+      note.comision: Sum

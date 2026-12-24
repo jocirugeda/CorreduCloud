@@ -1,0 +1,27 @@
+{{- $s := .V.S -}}
+{{- $t := .V.T -}}
+---
+tipo: siniestro_mensaje
+siniestro: {{enlace (nombreSiniestro $s.SiniestroVault)}}
+poliza: {{enlace (nombrePoliza $s.Poliza)}}
+numero_siniestro: {{q $s.Numero}}
+id_mensaje: {{q $t.IDMensaje}}
+fecha: {{hora $t.Fecha}}
+titulo: {{q $t.Titulo}}
+entidad: {{q $t.TituloEntidad}}
+origen: {{q $t.Origen}}
+{{template "cierre" .}}
+
+# {{$t.Nombre}}
+
+{{template "aviso"}}
+
+Mensaje de tramitación del siniestro [[{{nombreSiniestro $s.SiniestroVault}}]].
+
+> [!note] {{horaCorta $t.Fecha}}{{with $t.IDMensaje}} · {{.}}{{end}}{{with $t.TituloEntidad}} · {{celda .}}{{end}}
+{{cita $t.Texto}}
+{{- range $t.Adjuntos}}
+>
+> ![[{{base .Path}}]]{{with .Descripcion}}
+> {{celda .}}{{end}}
+{{- end}}

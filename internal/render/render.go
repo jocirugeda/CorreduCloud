@@ -38,6 +38,7 @@ var plantillas = template.Must(template.New("").Funcs(template.FuncMap{
 	"companiaPoliza":  NombreCompaniaPoliza,
 	"nombreRecibo":    NombreRecibo,
 	"nombreSiniestro": NombreSiniestro,
+	"ramoCompania":    NombreRamoCompania,
 	"tipoPersona":     TipoPersona,
 	"grupoRamo":       GrupoRamo,
 	"ccaa":            CCAA,
@@ -126,6 +127,11 @@ func Cliente(f ports.FichaClienteVault) (Nota, error) {
 
 // Poliza genera la nota de una póliza.
 func Poliza(n ports.NotaPolizaVault) (Nota, error) {
+	// Muestra los pendientes, el último ejercicio entero y un resumen por
+	// ejercicio (recuentos, pendientes y primas) que depende de todos los
+	// recibos: su `actualizado` es el del recibo más reciente. El detalle de
+	// cada ejercicio va en su nota «Recibos <año>».
+	res := resumenRecibos(n)
 	ts := []time.Time{actualizadoPoliza(n.Poliza)}
 	for _, r := range n.Recibos {
 		ts = append(ts, r.Actualizado)
@@ -136,7 +142,7 @@ func Poliza(n ports.NotaPolizaVault) (Nota, error) {
 	if n.Objeto != nil {
 		ts = append(ts, n.Objeto.Recibido)
 	}
-	return ejecutar("poliza.md.tmpl", NombrePoliza(n.Poliza), EtiquetasPoliza(n.Poliza), ultima(ts...), n)
+	return ejecutar("poliza.md.tmpl", NombrePoliza(n.Poliza), EtiquetasPoliza(n.Poliza), ultima(ts...), VistaPoliza{n, res})
 }
 
 // Recibo genera la nota de un recibo.
@@ -148,7 +154,8 @@ func Recibo(r ports.ReciboVault) (Nota, error) {
 	return ejecutar("recibo.md.tmpl", NombreRecibo(r), EtiquetasRecibo(r), t, r)
 }
 
-// Siniestro genera la nota de un siniestro, con sus mensajes y adjuntos.
+// Siniestro genera la nota de un siniestro: sus datos, su último movimiento
+// y los índices de sus mensajes y movimientos (PartesSiniestro los escribe).
 func Siniestro(s ports.SiniestroVault) (Nota, error) {
 	ts := []time.Time{s.Actualizado, s.Poliza.Actualizado, s.Poliza.Tomador.Actualizado}
 	for _, m := range s.Mensajes {
@@ -157,7 +164,7 @@ func Siniestro(s ports.SiniestroVault) (Nota, error) {
 	for _, o := range s.Objetos {
 		ts = append(ts, o.Recibido)
 	}
-	return ejecutar("siniestro.md.tmpl", NombreSiniestro(s), EtiquetasSiniestro(s), ultima(ts...), s)
+	return ejecutar("siniestro.md.tmpl", NombreSiniestro(s), EtiquetasSiniestro(s), ultima(ts...), vistaSiniestro(s))
 }
 
 // Informe genera el informe de ingesta de un fichero EIAC.

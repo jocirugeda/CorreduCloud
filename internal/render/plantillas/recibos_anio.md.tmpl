@@ -1,0 +1,27 @@
+{{- $p := .V.Poliza -}}
+{{- $e := .V -}}
+---
+tipo: recibos_ejercicio
+poliza: {{enlace (nombrePoliza $p)}}
+cliente: {{enlace (nombreCliente $p.Tomador)}}
+compania: {{q $p.CompaniaNombre}}
+compania_nota: {{enlace (companiaPoliza $p)}}
+ejercicio: {{$e.Anio}}
+num_recibos: {{len $e.Recibos}}
+recibos_pendientes: {{$e.Pendientes}}
+prima_total: {{importe $e.PrimaTotal}}
+comision: {{importe $e.Comision}}
+{{template "cierre" .}}
+
+# {{$e.Nombre}}
+
+{{template "aviso"}}
+
+Recibos de [[{{nombrePoliza $p}}]] con efecto en {{$e.Anio}}.
+
+| Recibo | Tipo | Estado | Efecto | Vencimiento | Importe | Comisión |
+|---|---|---|---|---|---:|---:|
+{{- range $e.Recibos}}
+| [[{{nombreRecibo .}}]] | {{titulo .Tipo}} | {{titulo .Estado}} | {{fecha .FechaEfecto}} | {{fecha .FechaVencimiento}} | {{importe .PrimaTotal}} | {{importe .Comision}} |
+{{- end}}
+| **Total** | | | | | {{importe $e.PrimaTotal}} | {{importe $e.Comision}} |

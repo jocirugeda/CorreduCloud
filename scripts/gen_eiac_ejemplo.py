@@ -28,8 +28,10 @@ Salida: 1_polizas_<cia>.xml y 2_recibos_<cia>.xml por compañía (los ficheros d
 testdata/eiac/ejemplo se generan así).
 """
 import calendar
+import hashlib
+import random
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -303,6 +305,120 @@ for i, (emp, alta) in enumerate(zip(EMPLEADOS, ALTAS_COLECTIVA), 1):
                     "Accidentes convenio", {"cert": f"{i:03d}", "empleado": emp}))
 
 
+# Cartera ampliada (simiente base) ---------------------------------------
+# Clientes y pólizas generados de forma determinista (random.Random con
+# semilla fija) sobre la cartera curada de arriba, que no cambia: hasta 100
+# tomadores y 400 pólizas con efecto entre 2015 y 2026.
+RND = random.Random(20261216)
+OBJ_TOMADORES = 100
+OBJ_POLIZAS = 400
+
+NOMBRES_M = ["Alberto", "Andrés", "Ángel", "Carlos", "Diego", "Eduardo", "Enrique", "Fernando", "Francisco", "Gonzalo",
+             "Guillermo", "Ignacio", "Jaime", "Jesús", "Jorge", "José", "Juan", "Luis", "Manuel", "Marcos", "Miguel",
+             "Óscar", "Pedro", "Rafael", "Ramón", "Ricardo", "Roberto", "Rubén", "Salvador", "Tomás", "Víctor", "Xavier"]
+NOMBRES_F = ["Adriana", "Alicia", "Amparo", "Beatriz", "Carla", "Cristina", "Eva", "Gloria", "Inés", "Irene", "Julia",
+             "Lorena", "María", "Mercedes", "Mónica", "Natalia", "Noelia", "Olga", "Patricia", "Paula", "Raquel",
+             "Rocío", "Sara", "Silvia", "Sofía", "Susana", "Teresa", "Verónica", "Virginia", "Yolanda"]
+APELLIDOS = ["Aguilar", "Alonso", "Arias", "Blanco", "Bravo", "Caballero", "Campos", "Cano", "Carmona", "Castillo",
+             "Cortés", "Crespo", "Cruz", "Delgado", "Domínguez", "Durán", "Esteban", "Fuentes", "Garrido", "Gil",
+             "Giménez", "Guerrero", "Hernández", "Herrera", "Ibáñez", "Jiménez", "León", "Lorenzo", "Lozano", "Medina",
+             "Méndez", "Molina", "Montero", "Mora", "Morales", "Moreno", "Núñez", "Ortega", "Parra", "Peña", "Prieto",
+             "Ramos", "Reyes", "Rojas", "Rubio", "Sáez", "Santos", "Suárez", "Torres", "Vargas", "Vázquez", "Vega"]
+EMPRESAS = ["Distribuciones", "Talleres", "Construcciones", "Transportes", "Panadería", "Clínica Dental", "Asesoría",
+            "Ferretería", "Bodegas", "Gestoría", "Instalaciones", "Carpintería", "Óptica", "Farmacia", "Imprenta"]
+APELLIDOS_EMPRESA = ["del Norte", "Ibérica", "Levantina", "del Sur", "Atlántica", "Central", "Mediterránea",
+                     "Cantábrica", "Castellana", "Andaluza", "Aragonesa", "Gallega", "Balear", "Canaria", "Riojana"]
+# (vía, CP, población, provincia)
+LOCALIDADES = [
+    ("Alcalá", "28014", "Madrid", "28"), ("Serrano", "28006", "Madrid", "28"), ("Mayor", "28801", "Alcalá de Henares", "28"),
+    ("Aragó", "08011", "Barcelona", "08"), ("Rambla", "08202", "Sabadell", "08"), ("Ruzafa", "46006", "Valencia", "46"),
+    ("San Vicente", "03004", "Alicante", "03"), ("Asunción", "41011", "Sevilla", "41"), ("Ancha", "11001", "Cádiz", "11"),
+    ("Recogidas", "18005", "Granada", "18"), ("Cruz Conde", "14001", "Córdoba", "14"), ("Ercilla", "48011", "Bilbao", "48"),
+    ("Avenida", "20004", "San Sebastián", "20"), ("Independencia", "50004", "Zaragoza", "50"), ("Uría", "33003", "Oviedo", "33"),
+    ("Toro", "37002", "Salamanca", "37"), ("Zorrilla", "47006", "Valladolid", "47"), ("Bordadores", "36202", "Vigo", "36"),
+    ("Libreros", "15704", "Santiago de Compostela", "15"), ("Traperia", "30001", "Murcia", "30"), ("Castilla", "39009", "Santander", "39"),
+    ("Mesones", "44001", "Teruel", "44"), ("Ramblas", "38001", "Santa Cruz de Tenerife", "38"), ("Constitución", "06800", "Mérida", "06"),
+    ("Paz", "10003", "Cáceres", "10"), ("Comercio", "45001", "Toledo", "45"), ("Sant Miquel", "07002", "Palma", "07"),
+]
+
+GENERADOS = []  # claves de los clientes generados
+_docs = {c[1] for c in CLIENTES.values()} | {o[0] for o in OTROS.values()} | {e[0] for e in EMPLEADOS}
+_n_cliente = 0
+while len(CLIENTES) < OBJ_TOMADORES:
+    _n_cliente += 1
+    via, cp, pob, prov = RND.choice(LOCALIDADES)
+    if RND.random() < 0.25:
+        letra = RND.choice("AB")
+        doc = cif(letra, 4000000 + _n_cliente * 7331 % 3000000)
+        razon = f"{RND.choice(EMPRESAS)} {RND.choice(APELLIDOS_EMPRESA)} {'SA' if letra == 'A' else 'SL'}"
+        slug = razon.split()[0].lower()
+        datos = ("J", doc, razon, "", "", "", via, cp, pob, prov, f"+349{RND.randrange(10000000, 99999999)}",
+                 f"info{_n_cliente}@{slug}.example.com")
+    else:
+        mujer = RND.random() < 0.5
+        nombre = RND.choice(NOMBRES_F if mujer else NOMBRES_M)
+        a1, a2 = RND.sample(APELLIDOS, 2)
+        doc = nif(32000000 + _n_cliente * 104729 % 60000000)
+        usuario = f"{nombre}.{a1}{_n_cliente}".lower()
+        for a, b in zip("áéíóúñü", "aeiounu"):
+            usuario = usuario.replace(a, b)
+        datos = ("F", doc, nombre, a1, a2, "MU" if mujer else "HO", via, cp, pob, prov,
+                 f"+346{RND.randrange(10000000, 99999999)}", f"{usuario}@example.com")
+    if doc in _docs:
+        continue
+    _docs.add(doc)
+    clave = f"gen{_n_cliente:03d}"
+    CLIENTES[clave] = datos
+    GENERADOS.append(clave)
+
+# (ramo, peso, solo personas físicas, prima mínima, prima máxima, descripción)
+RAMOS_GEN = [
+    ("2101", 30, False, 280, 1400, "Turismo"), ("281", 20, False, 180, 3200, "Vivienda habitual"),
+    ("221", 9, True, 480, 1600, "Asistencia sanitaria"), ("111", 8, True, 180, 900, "Vida riesgo"),
+    ("2191", 8, True, 150, 450, "Decesos familiar"), ("2131", 6, False, 600, 4200, "RC general"),
+    ("2181", 4, True, 60, 140, "Asistencia en viaje"), ("2171", 4, False, 90, 240, "Defensa jurídica"),
+    ("291", 4, False, 400, 2600, "Avería de maquinaria"), ("282", 3, False, 900, 5400, "Nave industrial"),
+    ("231", 2, False, 250, 700, "Turismo"), ("2151", 2, False, 500, 2500, "Caución"),
+]
+ABREV = {"2101": "AU", "281": "MR", "221": "SA", "111": "VI", "2191": "DE", "2131": "RC", "2181": "AS",
+         "2171": "DJ", "291": "OD", "282": "IN", "231": "VT", "2151": "CA"}
+PREFIJO = {"C0058": "MAP", "C0072": "GEN", "C0109": "ALZ", "C0511": "MVI", "C0723": "AXA", "M0083": "MUT"}
+GENERADAS = set()  # números de las pólizas generadas
+
+
+def _matricula():
+    return f"{RND.randrange(1000, 9999)}-{''.join(RND.choice('BCDFGHJKLMNPRSTVWXYZ') for _ in range(3))}"
+
+
+_n_poliza = 0
+while len(POLIZAS) < OBJ_POLIZAS:
+    _n_poliza += 1
+    tom = GENERADOS[_n_poliza % len(GENERADOS)] if _n_poliza <= len(GENERADOS) else RND.choice(GENERADOS)
+    fisica = CLIENTES[tom][0] == "F"
+    opciones = [r for r in RAMOS_GEN if fisica or not r[2]]
+    ramo, _, _, pmin, pmax, desc = RND.choices(opciones, weights=[r[1] for r in opciones])[0]
+    cia = "C0511" if ramo == "111" and RND.random() < 0.6 else RND.choice(["C0058", "C0072", "C0109", "C0723", "M0083"])
+    anio = RND.choices([RND.randrange(2015, 2024), 2024, 2025, 2026], weights=[60, 13, 13, 14])[0]
+    mes = RND.randrange(1, 12 if anio == 2026 else 13)
+    ini = date(anio, mes, RND.choice([1, 15]))
+    frac = "ME" if ramo == "221" and RND.random() < 0.6 else RND.choices(["AN", "SE", "TR"], weights=[70, 15, 15])[0]
+    prima = round(RND.uniform(pmin, pmax), 2)
+    if ramo in ("2101", "231"):
+        desc = f"{desc} {_matricula()}"
+    extra = {}
+    if RND.random() < 0.08:
+        desde = max(add_months(ini, 3), DESDE)
+        if desde < date(2026, 11, 1):
+            dias = (date(2026, 11, 1) - desde).days
+            anul = desde + timedelta(days=RND.randrange(0, dias))
+            extra["anulada"] = date(anul.year, anul.month, 1)
+            if extra["anulada"] <= ini:
+                del extra["anulada"]
+    num = f"{PREFIJO[cia]}-{ABREV[ramo]}-{7000 + _n_poliza}"
+    POLIZAS.append((cia, num, ramo, tom, ini, frac, prima, desc, extra))
+    GENERADAS.add(num)
+
+
 def datos_poliza(cia, num, ramo, extra):
     cert = f"<IdAplicacion>{extra['cert']}</IdAplicacion>" if "cert" in extra else ""
     return (f"<DatosPoliza><IdPoliza>{num}</IdPoliza>{cert}{MED}"
@@ -392,6 +508,12 @@ ANULADOS = {("GEN-DE-5001", date(2024, 6, 1)), ("MVI-VI-2003", date(2025, 8, 1))
 RETENIDOS = {("AXA-AU-4010", date(2026, 10, 1))}
 
 
+def _azar(num, efecto):
+    """Número en [0, 1) fijo para un recibo (no depende del orden de generación)."""
+    h = hashlib.sha256(f"{num}|{efecto.isoformat()}".encode()).digest()
+    return int.from_bytes(h[:4], "big") / 2**32
+
+
 def recibos(p):
     """Recibos con efecto desde DESDE (y desde el alta) hasta HOY + 30 días, sin pasar de HASTA."""
     cia, num, ramo, tom, ini, frac, prima, desc, extra = p
@@ -412,13 +534,16 @@ def recibos(p):
                 sit, fsit = "RE", add_months(efecto, 1)
             elif (num, efecto) in DEVUELTOS:
                 sit, fsit = "DE", add_months(efecto, 0)
+            elif num in GENERADAS and (azar := _azar(num, efecto)) < 0.045:
+                # Pólizas generadas: devueltos (3 %), anulados y retenidos.
+                sit, fsit = ("DE", efecto) if azar < 0.03 else ("AN", efecto) if azar < 0.04 else ("RE", add_months(efecto, 1))
             elif efecto < date(2026, 1, 1):
                 sit, fsit = "LI", add_months(efecto, 1)
             else:
                 sit, fsit = "CO", efecto
             out.append((efecto, fin, clase, sit, fsit, imp))
         efecto = fin
-    if anulada:
+    if anulada and out:
         # Extorno de la parte no consumida de la anualidad anulada.
         ultimo = max(e for e, *_ in out)
         venc = add_months(ultimo, 12)
@@ -444,13 +569,155 @@ def recibos(p):
     return xs
 
 
-def fichero(cia, clave, objetos, nombre_clase):
-    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- Fichero EIAC V06 SINTÉTICO para el vault de ejemplo de CorreduCloud. Datos ficticios. -->\n'
+
+
+# Siniestros y mensajes ----------------------------------------------------
+# Para cada siniestro se generan:
+#   - la declaración (V06, ClaseSiniestro DE): situación AP y reserva inicial;
+#   - si tiene movimientos posteriores (pagos, cierre, rechazo o reapertura),
+#     un segundo objeto con la historia completa (V07.1, ClaseSiniestro MO);
+#   - si sigue vivo cuando V07.1 ya está en vigor (desde el 16/11/2026),
+#     mensajes de tramitación V07.1 (proceso 601).
+V071_DESDE = date(2026, 11, 16)
+PROB_SINIESTRO = {"2101": 0.38, "231": 0.30, "281": 0.28, "282": 0.20, "221": 0.15, "291": 0.15, "2131": 0.12}
+TIPOLOGIAS = {
+    "2101": [("1308", "Colisión entre dos vehículos"), ("1313", "Rotura de luna"), ("1315", "Daños en aparcamiento")],
+    "231": [("1313", "Rotura de luna"), ("1302", "Daños propios")],
+    "281": [("1020", "Rotura de tubería de suministro"), ("1015", "Filtraciones internas"), ("1205", "Daños por granizo"),
+            ("1101", "Asistencia de cerrajería")],
+    "282": [("1607", "Incendio en la nave"), ("1409", "Sobretensión por tormenta")],
+    "221": [("1511", "Reembolso de gastos médicos"), ("1501", "Asistencia sanitaria por accidente")],
+    "291": [("1404", "Avería de maquinaria")],
+    "2131": [("19", "Reclamación de responsabilidad civil de un tercero")],
+}
+MENSAJES = [
+    ("RC", "RC-01", "Iniciada reclamación", "Reclamación iniciada ante la compañía contraria con el parte del asegurado."),
+    ("VA", "VA-01", "Perito asignado", "Perito asignado al expediente; se pondrá en contacto con el asegurado."),
+    ("VA", "VA-05", "Informe recibido", "Recibido el informe pericial; se revisa la valoración de los daños."),
+    ("RP", "RP-08", "Reparador asignado", "Reparador asignado; cita pendiente de cerrar con el asegurado."),
+    ("TI", "TI-07", "Solicitada documentación de cliente", "Se solicita al cliente la factura y las fotografías de los daños."),
+    ("TI", "TI-12", "Nota del mediador", "El mediador confirma con el cliente la cuenta para el pago."),
+    ("IN", "IN-01", "Pago indemnizatorio parcial", "Realizado un pago a cuenta de la indemnización."),
+]
+
+
+def _fecha_entre(a, b):
+    return a + timedelta(days=RND.randrange(0, max(1, (b - a).days)))
+
+
+def _siniestros():
+    """Lista determinista de siniestros: dict con los datos de cada uno."""
+    out = []
+    for p in POLIZAS:
+        cia, num, ramo, tom, ini, frac, prima, desc, extra = p
+        if ramo not in PROB_SINIESTRO or "cert" in extra:
+            continue
+        fin = min(extra.get("anulada", HOY), HOY - timedelta(days=2))
+        desde = max(ini, DESDE)
+        if fin <= desde:
+            continue
+        for k in range(2):
+            if RND.random() >= PROB_SINIESTRO[ramo] / (k + 1):
+                break
+            ocurr = _fecha_entre(desde, fin)
+            decl = min(ocurr + timedelta(days=RND.randrange(0, 6)), HOY - timedelta(days=1))
+            tip, texto = RND.choice(TIPOLOGIAS[ramo])
+            reserva = round(RND.uniform(250, 4000 if ramo in ("2101", "281") else 9000), 2)
+            situaciones = [("AP", decl)]
+            pagos = []
+            # Antigüedad: lo anterior a junio de 2026 está casi todo cerrado.
+            if ocurr < date(2026, 6, 1):
+                r = RND.random()
+                if r < 0.80:
+                    cierre = min(decl + timedelta(days=RND.randrange(30, 150)), HOY - timedelta(days=1))
+                    situaciones.append(("CE", cierre))
+                elif r < 0.92:
+                    situaciones.append(("RC", min(decl + timedelta(days=RND.randrange(15, 60)), HOY - timedelta(days=1))))
+            elif ocurr < date(2026, 11, 1):
+                r = RND.random()
+                if r < 0.45:
+                    situaciones.append(("CE", min(decl + timedelta(days=RND.randrange(20, 90)), HOY - timedelta(days=1))))
+                elif r < 0.55:
+                    ce = min(decl + timedelta(days=RND.randrange(15, 40)), HOY - timedelta(days=20))
+                    if ce > decl:
+                        situaciones += [("CE", ce), ("RA", min(ce + timedelta(days=RND.randrange(5, 15)), HOY - timedelta(days=1)))]
+            final = situaciones[-1][0]
+            if final == "CE" or (final == "AP" and ocurr < date(2026, 11, 1) and RND.random() < 0.4):
+                limite = situaciones[-1][1] if final == "CE" else HOY - timedelta(days=1)
+                for orden in range(1, RND.randrange(2, 4)):
+                    if limite <= decl:
+                        break
+                    pagos.append((orden, _fecha_entre(decl, limite), round(reserva * RND.uniform(0.15, 0.5), 2)))
+                pagos.sort(key=lambda x: x[1])
+                pagos = [(i, f, imp) for i, (_, f, imp) in enumerate(pagos, 1)]
+            out.append({
+                "cia": cia, "num": num, "ramo": ramo, "extra": extra, "desc": desc,
+                "id": f"S-{num}-{k + 1:02d}", "ocurrencia": ocurr, "declaracion": decl,
+                "tipologia": tip, "texto": texto, "reserva": reserva, "situaciones": situaciones, "pagos": pagos,
+            })
+    return out
+
+
+SINIESTROS = _siniestros()
+
+
+def _siniestro_xml(s, v071, completo):
+    cia, num, ramo, extra = s["cia"], s["num"], s["ramo"], s["extra"]
+    entidad = cia if v071 else f"<CodigoInterno>EA01</CodigoInterno><CodigoDGS>{cia}</CodigoDGS>"
+    situaciones = s["situaciones"] if completo else s["situaciones"][:1]
+    sit = "".join(f"<Situacion><SituacionSiniestro>{c}</SituacionSiniestro><FechaSituacion>{f(d)}</FechaSituacion></Situacion>"
+                  for c, d in situaciones)
+    cerrado = situaciones[-1][0] in ("CE", "RC")
+    reserva = 0.0 if cerrado else s["reserva"]
+    pagos = ""
+    if completo and s["pagos"]:
+        pagos = "<PagosSiniestro>" + "".join(
+            f"<PagoSiniestro><NumeroOrden>{o}</NumeroOrden><FechaPago>{f(d)}</FechaPago><FechaLiquidacion>{f(d)}</FechaLiquidacion>"
+            f"<ImportePago>{imp:.2f}</ImportePago></PagoSiniestro>" for o, d, imp in s["pagos"]) + "</PagosSiniestro>"
+    return (f"<Siniestro><DatosPoliza><IdPoliza>{num}</IdPoliza>{MED}<CodigoEntidad>{entidad}</CodigoEntidad>"
+            f"<DatosRamo><RamoDGS>{ramo}</RamoDGS><RamoEntidad>R{ramo}</RamoEntidad><DescripcionRamo>{RAMOS[ramo]}</DescripcionRamo></DatosRamo></DatosPoliza>"
+            f"<DatosSiniestro><IdSiniestroEntidad>{s['id']}</IdSiniestroEntidad><FechaDeclaracion>{f(s['declaracion'])}</FechaDeclaracion>"
+            f"<FechaOcurrencia>{f(s['ocurrencia'])}</FechaOcurrencia><PosicionSiniestro>RE</PosicionSiniestro>"
+            f"<SituacionesSiniestro>{sit}</SituacionesSiniestro><DescripcionSiniestro>{escape(s['texto'])}</DescripcionSiniestro>"
+            f"<TipologiaSiniestro>{s['tipologia']}</TipologiaSiniestro><Asegurado><IdRiesgo>R01</IdRiesgo></Asegurado>"
+            f"<ImporteReserva>{reserva:.2f}</ImporteReserva>{pagos}{'<PorExpediente>false</PorExpediente>' if v071 else ''}"
+            f"</DatosSiniestro></Siniestro>")
+
+
+def con_movimientos(s):
+    return len(s["situaciones"]) > 1 or bool(s["pagos"])
+
+
+def mensajes(s):
+    """Mensajes V07.1 de un siniestro vivo después del 16/11/2026."""
+    ultimo = s["situaciones"][-1]
+    if ultimo[0] in ("CE", "RC") and ultimo[1] < V071_DESDE:
+        return []
+    desde = max(s["declaracion"], V071_DESDE)
+    hasta = HOY - timedelta(days=1)
+    if hasta <= desde:
+        return []
+    out = []
+    elegidos = RND.sample(MENSAJES, RND.randrange(1, 4))
+    fechas = sorted(_fecha_entre(desde, hasta) for _ in elegidos)
+    for i, ((amb, tit, tit_ent, texto), fch) in enumerate(zip(elegidos, fechas), 1):
+        hora = f"{fch.isoformat()}T{9 + i:02d}:{RND.choice(['00', '15', '30', '45'])}:00"
+        out.append(
+            f"<Mensaje><DatosMensaje><Fecha>{hora}</Fecha><IdMensaje>M-{s['id'][2:]}-{i}</IdMensaje>"
+            f"<Sistema>{'true' if amb == 'VA' else 'false'}</Sistema><Contenido>{escape(texto)}</Contenido>"
+            f"<ExisteAdjunto>false</ExisteAdjunto></DatosMensaje><MensajeSiniestro><IdSiniestroEntidad>{s['id']}</IdSiniestroEntidad>"
+            f"<Ambito>{amb}</Ambito><Titulo>{tit}</Titulo><TituloEntidad>{escape(tit_ent)}</TituloEntidad></MensajeSiniestro></Mensaje>")
+    return out
+
+
+def fichero(cia, clave, objetos, nombre_clase, version="6.0"):
+    etiqueta = "V06" if version == "6.0" else "V07.1"
+    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- Fichero EIAC {etiqueta} SINTÉTICO para el vault de ejemplo de CorreduCloud. Datos ficticios. -->\n'
             f'<ProcesosEIAC xmlns="http://www.tirea.es/EIAC/ProcesosEIAC">\n<Cabecera><FechaCreacion>{f(HOY)}</FechaCreacion>'
             f"<Emisor><CodigoInterno>EA01</CodigoInterno><CodigoDGS>{cia}</CodigoDGS></Emisor>"
             f"<Receptor><CodigoInterno>ME01</CodigoInterno><CodigoDGS>J9999</CodigoDGS></Receptor>"
             f"<DatosProcesos><DetalleProcesos><DetalleProceso><{nombre_clase}>{clave}</{nombre_clase}><Transaccion>OR</Transaccion><Periodo>TR</Periodo>"
-            f"</DetalleProceso></DetalleProcesos></DatosProcesos><Version>6.0</Version></Cabecera>\n<Objetos>\n"
+            f"</DetalleProceso></DetalleProcesos></DatosProcesos><Version>{version}</Version></Cabecera>\n<Objetos>\n"
             + "\n".join(objetos) + "\n</Objetos>\n</ProcesosEIAC>\n")
 
 
@@ -461,7 +728,7 @@ def main():
     numeros = {p[1] for p in POLIZAS}
     assert set(RELACIONADOS) <= numeros, set(RELACIONADOS) - numeros
     out.mkdir(parents=True, exist_ok=True)
-    total_p = total_r = 0
+    total_p = total_r = total_s = total_m = 0
     for cia in sorted({p[0] for p in POLIZAS}):
         ps = [p for p in POLIZAS if p[0] == cia]
         rs = [r for p in ps for r in recibos(p)]
@@ -469,12 +736,26 @@ def main():
         (out / f"2_recibos_{cia}.xml").write_text(fichero(cia, "MO", rs, "ClaseRecibo"), encoding="utf-8")
         total_p += len(ps)
         total_r += len(rs)
+        ss = [s for s in SINIESTROS if s["cia"] == cia]
+        if ss:
+            (out / f"3_siniestros_{cia}.xml").write_text(
+                fichero(cia, "DE", [_siniestro_xml(s, False, False) for s in ss], "ClaseSiniestro"), encoding="utf-8")
+            movs = [_siniestro_xml(s, True, True) for s in ss if con_movimientos(s)]
+            if movs:
+                (out / f"4_siniestros_{cia}.xml").write_text(fichero(cia, "MO", movs, "ClaseSiniestro", "7.1"), encoding="utf-8")
+            ms = [m for s in ss for m in mensajes(s)]
+            if ms:
+                (out / f"5_mensajes_{cia}.xml").write_text(fichero(cia, "MS", ms, "ClaseMensaje", "7.1"), encoding="utf-8")
+            total_s += len(ss)
+            total_m += len(ms)
     anios = {}
     for p in POLIZAS:
         for r in recibos(p):
             a = r[r.index("<FechaEfectoActual>") + 19:][:4]
             anios[a] = anios.get(a, 0) + 1
-    print(f"pólizas={total_p} recibos={total_r} por_ejercicio={dict(sorted(anios.items()))}")
+    abiertos = sum(1 for s in SINIESTROS if s["situaciones"][-1][0] in ("AP", "RA"))
+    print(f"tomadores={len(CLIENTES)} pólizas={total_p} recibos={total_r} por_ejercicio={dict(sorted(anios.items()))} "
+          f"siniestros={total_s} abiertos={abiertos} mensajes={total_m}")
 
 
 if __name__ == "__main__":
