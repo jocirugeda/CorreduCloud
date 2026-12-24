@@ -649,7 +649,27 @@ Hacer una regeneracion completa de todos los canales, aumentando el volumen glob
 - Wiki IA: los mismos cortes (recibos por ejercicio, compañía por ramo, resúmenes por mes o año y por compañía) y `AGENTS.md` al día.
 - Métrica `bytes_escritos` y `bytes_subidos` en los registros.
 - Cartera de ejemplo determinista como simiente base: 100 tomadores, 400 pólizas, 1.982 recibos 2024-2026, 102 siniestros y 61 mensajes en 27 ficheros validados con los XSD.
-- Regenerados todos los canales en el stack local, con una pasada `publish-nextcloud -forzar` por el cambio de rutas.
+- Revisión adversarial: nombres de movimiento y mensaje únicos entre compañías, `actualizado` de póliza con todos sus recibos y orden de mensajes determinista.
+
+Seguimiento, para regenerar el stack desde cero:
+
+```
+fuerza el stop de los contenedores , recrealos de nuevo y lanza la recarga de los ficheros
+```
+
+```
+sí, borra los volúmenes y recarga desde cero
+```
+
+```
+fuerza la parada de todos los procesos , quiero que borres los volumenes y que regeneres de cero el Nextcloud de forma que tambien este vacio
+```
+
+*Resultado:*
+
+- Stack recreado con todos los volúmenes borrados, Nextcloud incluido, y los 27 ficheros procesados: 115 clientes, 400 pólizas, 1.982 recibos y 102 siniestros.
+- Primera réplica en el Nextcloud vacío, sin fallos: `obsidian` 4.024 ficheros (9,5 MB), `markdown` 4.098 (13,8 MB) e `ia_local` 1.680 (2,2 MB).
+- Una segunda exportación sin cambios escribe 0 bytes. Las cifras están en [markdown-puro.md](docs/markdown-puro.md#5-qué-ficheros-cambian-en-cada-pasada).
 
 ---
 

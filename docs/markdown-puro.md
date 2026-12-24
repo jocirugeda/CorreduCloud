@@ -93,7 +93,7 @@ $MARKDOWN_DIR/                                    (Nextcloud: /markEiac, raíz d
 
 - **Nombres:** los del vault, con sus reglas de saneamiento y unicidad ([obsidian-vault.md §1](obsidian-vault.md#1-estructura)). Una nota se encuentra en la misma ruta en `eiac` y en `markEiac`.
 - **Qué no se publica:** ficheros y carpetas ocultos (`.obsidian/`, temporales), las copias `… (editado AAAA-MM-DD).md` no salen en los paneles, y una nota de usuario con el nombre de un panel gana al panel.
-- **Tamaño de referencia:** la cartera de ejemplo (39 clientes, 67 pólizas, 12 ficheros EIAC) da 504 notas y 3,4 MB. De ellos, 1,4 MB son paneles.
+- **Tamaño de referencia:** la cartera de ejemplo (simiente base: 115 clientes, 400 pólizas, 1.982 recibos de 2024 a 2026, 102 siniestros, 27 ficheros EIAC) da 4.099 notas y 23 MB. De ellos, 6,1 MB son paneles: 5,6 MB los DGSFP anuales y 0,5 MB los demás (68 ficheros entre índices y partes).
 
 ## 3. Contenido de cada tipo de nota
 
@@ -138,17 +138,21 @@ La tabla completa está en [publicador.md](publicador.md#versión-en-markdown-pu
 
 ## 5. Qué ficheros cambian en cada pasada
 
-El exportador solo escribe los ficheros cuyo contenido cambia, y el replicador solo sube esos. Aun así, algunos ficheros son grandes y cambian a menudo:
+El exportador solo escribe los ficheros cuyo contenido cambia, y el replicador solo sube esos. Con las notas y los paneles partidos (ADR 0009), lo que cambia a diario es pequeño. Medido con la simiente base:
 
-| Fichero | Tamaño (ejemplo de 67 pólizas) | Crece con | Cambia |
+| Fichero | Tamaño (simiente base, 400 pólizas) | Crece con | Cambia |
 |---|---|---|---|
-| 31 paneles evaluados | 1,4 MB en total, hasta 105 KB cada uno | pólizas y recibos de toda la cartera | **cada día** (llevan la fecha de los datos) y con cualquier cambio que filtren |
-| `Inicio.md` | 9,6 KB | clientes e informes de ingesta (uno por fichero, sin límite) | con cada fichero recibido |
-| Nota de compañía | hasta 5 KB | pólizas de la compañía | con cada evento de una de sus pólizas |
-| Nota de póliza | hasta 8 KB | recibos de la póliza (uno por periodo, sin límite) | con cada recibo |
-| Nota de siniestro | variable | objetos EIAC y mensajes del siniestro | con cada movimiento |
+| `Paneles/Actualización.md` | < 1 KB | nada | cada día: es el único fichero que lleva la fecha de los datos |
+| Índice de un panel partido | hasta 30 KB (`Clientes.md`, `Nueva producción.md`) | claves (meses, años, compañías) | cuando cambia el recuento o el resumen de una clave |
+| Parte de un panel (`AAAA-MM.md`, `AAAA.md`, `<Compañía>.md`) | hasta 47 KB (`Recibos pendientes/2026-12.md`) | filas de esa clave | solo con un cambio en sus filas |
+| Panel DGSFP de un año | hasta 520 KB | pólizas y recibos de ese año | solo con datos de su año; los índices DGSFP sin año ocupan < 1 KB |
+| `Inicio.md` | 22 KB | clientes (los informes, solo los 20 últimos) | con un cliente nuevo o un fichero recibido |
+| Nota de compañía | hasta 3 KB; la de un ramo, hasta 12 KB | ramos; pólizas del ramo | con un evento de una póliza de ese ramo |
+| Nota de póliza | hasta 8 KB | pendientes y ejercicios | con cada recibo |
+| `Recibos <año> <póliza>` | hasta 3 KB | recibos del ejercicio | con un recibo de su año |
+| Nota de siniestro | hasta 2,5 KB | movimientos (solo enlaces) | con cada movimiento; cada movimiento o mensaje es una nota nueva que no cambia |
 
-Con una cartera real (miles de pólizas), los paneles y la nota de compañía llegan a varios MB y se suben enteros cada día. La propuesta para partirlos por año y por estado está en [propuesta-optimizacion-escrituras.md](propuesta-optimizacion-escrituras.md).
+Una segunda pasada sin cambios en los datos escribe 0 bytes. La primera réplica en un Nextcloud vacío subió 4.024 ficheros (9,5 MB) de `obsidian`, 4.098 (13,8 MB) de `markdown` y 1.680 (2,2 MB) de `ia_local`, sin fallos.
 
 ## 6. Operación
 
